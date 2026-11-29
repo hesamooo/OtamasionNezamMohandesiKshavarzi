@@ -33,13 +33,13 @@
       if (wrappingLabel) labelText = cleanLabel(wrappingLabel);
     }
     if (!labelText && control.getAttribute('aria-labelledby')) {
-      labelText = control.getAttribute('aria-labelledby').split(/\\s+/).map(function (id) {
+      labelText = control.getAttribute('aria-labelledby').split(/\s+/).map(function (id) {
         var node = document.getElementById(id);
         return node ? cleanLabel(node) : '';
       }).filter(Boolean).join(' ');
     }
     if (!labelText) labelText = control.getAttribute('aria-label') || control.getAttribute('placeholder') || '';
-    return String(labelText || '').replace(/\\s+/g, ' ').trim();
+    return String(labelText || '').replace(/\s+/g, ' ').trim();
   }
 
   function collectItems() {
