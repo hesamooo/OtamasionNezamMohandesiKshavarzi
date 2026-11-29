@@ -1339,6 +1339,7 @@
     <button type="button" id="nav-btn-letters" class="nav-link" onclick="switchMainPane('pane-letters')">✉️ دبیرخانه</button>
     <button type="button" id="nav-btn-print" class="nav-link" onclick="switchMainPane('pane-print')">🖨️ چاپ و فرم‌ها</button>
     <button type="button" id="nav-btn-office" class="nav-link" onclick="switchMainPane('pane-office')">💼 کارتابل</button>
+    <button type="button" id="nav-btn-mechanization" class="nav-link" onclick="switchMainPane('pane-mechanization')">🚜 نرخ مکانیزاسیون</button>
     <button type="button" id="nav-btn-ai" class="nav-link" onclick="switchMainPane('pane-ai')">🤖 دستیار هوشمند</button>
     <button type="button" id="nav-btn-guide" class="nav-link" onclick="switchMainPane('pane-guide')">📘 راهنما</button>
   </nav>
@@ -3268,6 +3269,10 @@
       </div>
     </section>
 
+    <!-- بخش مستقل نرخ‌گذاری خدمات مکانیزاسیون کشاورزی -->
+    <section id="pane-mechanization" class="sec-pane">
+      <div id="nezam-mech-pricing-root"></div>
+    </section>
   </main>
 
   <!-- =====================================================================
@@ -4259,6 +4264,8 @@
     });
   })();
   </script>
+  <script src="./nezam-mechanization-pricing.js?v=20261129-pricing-r1"></script>
+
 <!-- =========================================================================
      ماژول اصلاح‌شده چیدمان: هدر تمام‌عرض + منوی راست جمع‌وجور + تب زیرمجموعه بالا
      (بدون جمع‌شدگی صفحات از سمت راست + تعمیر قطعی نقشه ماهواره‌ای Google Earth/Esri)
