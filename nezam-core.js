@@ -1033,6 +1033,7 @@ function switchMainPane(paneId) {
     "pane-letters": "nav-btn-letters",
     "pane-print": "nav-btn-print",
     "pane-office": "nav-btn-office",
+    "pane-mechanization": "nav-btn-mechanization",
     "pane-ai": "nav-btn-ai",
     "pane-guide": "nav-btn-guide"
   };
@@ -2507,7 +2508,7 @@ window.downloadStandaloneWindowsHTML = async function() {
 
     // ماژول‌ها در همان جای اصلی خود به اسکریپت داخلی تبدیل می‌شوند تا ترتیب وابستگی‌ها حفظ شود.
     var externalScripts = Array.prototype.slice.call(docClone.querySelectorAll("script[src]"));
-    var bundledNames = ["nezam-core.js", "nezam-customizer.js", "nezam-ai-assistant.js"];
+    var bundledNames = ["nezam-core.js", "nezam-customizer.js", "nezam-ai-assistant.js", "nezam-mechanization-pricing.js"];
     var bundledCount = 0;
 
     for (var i = 0; i < externalScripts.length; i++) {
