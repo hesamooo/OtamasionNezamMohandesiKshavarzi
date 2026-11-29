@@ -25,6 +25,23 @@
     var extra = [element.getAttribute('title'), element.getAttribute('data-tip')].filter(Boolean).join(' ');
     return { element: element, label: label, searchText: normalize(label + ' ' + extra), kind: kind, section: section || '' };
   }
+  function labelForControl(control) {
+    var labelText = '';
+    if (control.labels && control.labels.length) labelText = cleanLabel(control.labels[0]);
+    if (!labelText) {
+      var wrappingLabel = control.closest('label');
+      if (wrappingLabel) labelText = cleanLabel(wrappingLabel);
+    }
+    if (!labelText && control.getAttribute('aria-labelledby')) {
+      labelText = control.getAttribute('aria-labelledby').split(/\\s+/).map(function (id) {
+        var node = document.getElementById(id);
+        return node ? cleanLabel(node) : '';
+      }).filter(Boolean).join(' ');
+    }
+    if (!labelText) labelText = control.getAttribute('aria-label') || control.getAttribute('placeholder') || '';
+    return String(labelText || '').replace(/\\s+/g, ' ').trim();
+  }
+
   function collectItems() {
     var items = [];
     var groups = [
@@ -38,6 +55,27 @@
       document.querySelectorAll(group.selector).forEach(function (element) {
         var item = makeItem(element, group.kind, group.section);
         if (item) items.push(item);
+      });
+    });
+    document.querySelectorAll('input, select, textarea').forEach(function (control) {
+      if (control.closest('#nezam-ux-command-palette') || control.disabled) return;
+      var type = String(control.type || '').toLowerCase();
+      if (['hidden', 'submit', 'button', 'reset', 'image'].indexOf(type) !== -1) return;
+      var label = labelForControl(control);
+      if (!label) return;
+      var ownerPane = control.closest('.sec-pane');
+      var ownerTitle = '';
+      if (ownerPane) {
+        var heading = ownerPane.querySelector('h1, h2, h3, h4, .pane-title');
+        ownerTitle = heading ? cleanLabel(heading) : '';
+      }
+      var extra = [control.id, control.name, control.getAttribute('placeholder')].filter(Boolean).join(' ');
+      items.push({
+        element: control,
+        label: label,
+        searchText: normalize(label + ' ' + extra + ' ' + ownerTitle),
+        kind: 'فیلد فرم',
+        section: ownerTitle
       });
     });
     return items;
@@ -140,6 +178,17 @@
     if (!item || !item.element || !item.element.isConnected) return;
     var element = item.element;
     closePalette();
+    if (item.kind === 'فیلد فرم') {
+      var fieldPane = element.closest('.sec-pane');
+      var fieldSubPane = element.closest('.case-subpane');
+      if (fieldPane && typeof window.switchMainPane === 'function') window.switchMainPane(fieldPane.id);
+      if (fieldSubPane && typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab(fieldSubPane.id);
+      window.setTimeout(function () {
+        if (element.scrollIntoView) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        try { element.focus({ preventScroll: true }); } catch (e) { element.focus(); }
+      }, 110);
+      return;
+    }
     if (element.matches('nav.app-navbar .nav-link')) { element.click(); return; }
     if (element.matches('.case-subtab-btn') && typeof window.switchMainPane === 'function') {
       window.switchMainPane('pane-cases');
