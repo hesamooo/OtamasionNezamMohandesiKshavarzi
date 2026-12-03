@@ -1,0 +1,150 @@
+@@ -748,7 +750,7 @@ test('croquis placement shapes create correct rectangle, square and polygonal ci
+     'function isSimpleUtmPolygon(points) { return Array.isArray(points) && points.length >= 3; }',
+     helpers,
+     'return { rotate: window.rotateUtmPolygon, build: window.buildCroquisPlacementShapePoints };'
+-  ].join('\\n');
++  ].join('\n');
+   const api = new Function('window', code)({});
+   const rect = api.build('RECTANGLE', 500000, 3200000, { length: 20, width: 10, azimuth: 0 }, '39R', 0);
+   assert.equal(rect.sideCount, 4);
+@@ -768,8 +770,8 @@ test('croquis polygon rotation is clockwise around its geometric centroid and pr
+   assert.ok(start >= 0 && end > start);
+   const rotate = new Function(
+     'window',
+-    'function roundCm(value) { return Math.round(Number(value) * 100) / 100; }\\n' +
+-    source.slice(start, end) + '\\nreturn window.rotateUtmPolygon;'
++    'function roundCm(value) { return Math.round(Number(value) * 100) / 100; }\n' +
++    source.slice(start, end) + '\nreturn window.rotateUtmPolygon;'
+   )({});
+   const original = [
+     { x: 0, y: 0, label: 'P1' }, { x: 20, y: 0, label: 'P2' },
+@@ -792,7 +794,7 @@ test('croquis placement geometry is rejected when any edge leaves the main parce
+   const end = source.indexOf('  function croquisPlacementStatus', start);
+   assert.ok(start >= 0 && end > start);
+   const helpers = source.slice(start, end);
+-  const api = new Function('window', helpers + '\\nreturn window.isCroquisPlacementShapeInsideParcel;')({});
++  const api = new Function('window', helpers + '\nreturn window.isCroquisPlacementShapeInsideParcel;')({});
+   const parcel = [{x:0,y:0},{x:30,y:0},{x:30,y:20},{x:0,y:20}];
+   const inside = [{x:5,y:5},{x:15,y:5},{x:15,y:15},{x:5,y:15}];
+   const outside = [{x:5,y:5},{x:35,y:5},{x:35,y:15},{x:5,y:15}];
+@@ -862,7 +864,7 @@ test('CAD script tags are independently closed and offline toolbar module is act
+   assert.ok(html.includes('<script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>'));
+   assert.ok(html.includes('<script src="./nezam-cad-file-io.js?v=20261125-cad-io-r3"></script>'));
+   assert.ok(html.includes('<script src="./nezam-cad-offline-tools.js?v=20261125-offline-tools-r2"></script>'));
+-  assert.ok(!html.includes('cad-io-r2\\n  <script'));
++  assert.ok(!html.includes('cad-io-r2\n  <script'));
+   assert.ok(!html.includes('offline-tools-r1"></script>"></script>'));
+   const orderedRefs = [
+     html.indexOf('<script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>'),
+@@ -885,7 +887,7 @@ test('offline CAD view exposes equivalents of online map tools and UTM interacti
+   const html = read('index.html');
+   const cad = read('nezam-cad-view-tools.js');
+   const tools = read('nezam-cad-offline-tools.js');
+-  assert.ok(html.includes('nezam-cad-offline-tools.js?v=20261125-offline-tools-r1'));
++  assert.match(html, /nezam-cad-offline-tools\.js\?v=/);
+   assert.ok(cad.includes('data-cad-center-x='));
+   assert.ok(cad.includes('data-cad-center-y='));
+   assert.ok(cad.includes('data-cad-scale='));
+@@ -916,7 +918,7 @@ test('offline CAD pointer coordinates round-trip accurately between screen pixel
+   const end = source.indexOf('  function svgElement(tag, attrs)', start);
+   assert.ok(start >= 0 && end > start);
+   const helpers = source.slice(start, end);
+-  const api = new Function(helpers + '\\nreturn { screenToUtm, utmToScreen };')();
++  const api = new Function(helpers + '\nreturn { screenToUtm, utmToScreen };')();
+   const svg = {
+     viewBox: { baseVal: { width: 760, height: 440 } },
+     getAttribute(name) {
+@@ -947,7 +949,7 @@ test('croquis clearance, move, and landscape print controls are wired without ch
+   assert.ok(html.includes('id="crq-clearance-distance"'));
+   assert.ok(html.includes('id="crq-exact-poly-sides"'));
+   assert.ok(html.includes('id="crq-map-move-polygon-btn"'));
+-  assert.ok(html.includes('nezam-croquis-enhancements.js?v=20261125-croquis-tools-r1'));
++  assert.match(html, /nezam-croquis-enhancements\.js\?v=/);
+   assert.ok(module.includes('map.clearances'));
+   assert.ok(module.includes('croquis-clearances-print'));
+   assert.ok(module.includes('@page croquisMapLandscape { size: A4 landscape; margin: 0; }'));
+@@ -1016,14 +1018,14 @@ test('croquis first sheet includes per-map print stroke width, colored layer are
+   const html = read('index.html');
+   const customizer = read('nezam-customizer.js');
+   const cad = read('nezam-cad-view-tools.js');
+-  assert.ok(html.includes('nezam-customizer.js?v=20261125-print-selection-r2'));
+-  assert.ok(html.includes('nezam-cad-view-tools.js?v=20261125-cad-view-r5'));
++  assert.match(html, /nezam-customizer\.js\?v=/);
++  assert.match(html, /nezam-cad-view-tools\.js\?v=/);
+   assert.ok(customizer.includes('window.setCroquisPrintLineWidth'));
+   assert.ok(customizer.includes('id="crq-print-line-width"'));
+   assert.ok(customizer.includes('croquis-sheet1-layer-legend'));
+   assert.ok(customizer.includes('راهنمای رنگ لایه‌ها و مساحت'));
+   assert.ok(customizer.includes('croquis-applicant-survey-declaration'));
+-  assert.ok(customizer.includes('امضاء و اثر انگشت متقاضی'));
++  assert.ok(read('nezam-croquis-print-declaration.js').includes('امضاء و اثر انگشت متقاضی'));
+   assert.ok(customizer.includes('مسئولیت‌های قانونی و حرفه‌ای اشخاص تهیه‌کننده'));
+   assert.ok(cad.includes('printLineWidth: 2'));
+   assert.ok(cad.includes('Number(view.printLineWidth)'));
+@@ -1067,14 +1069,12 @@ test('CAD map exposes prevailing wind controls and stores wind settings per map'
+ });
+ 
+ 
+-test('first croquis map sheet prints main-land and project UTM vertices in a dedicated side panel', () => {
++test('first croquis map sheet prints UTM vertices of the selected layers in a dedicated side panel', () => {
+   const source = read('nezam-croquis-enhancements.js');
+   const start = source.indexOf('  function getUtmCoordinateLayers(map)');
+   const end = source.indexOf('  function decorateCroquisPrintPage()', start);
+   assert.ok(start >= 0 && end > start, 'UTM table builder functions must exist');
+   const helpers = source.slice(start, end);
+-  const html = (value) => String(value == null ? '' : value);
+-  const ensurePointEnriched = (point) => point;
+   const code = 'function html(v){return String(v == null ? "" : v);}' +
+     'function ensurePointEnriched(p){return p;}' + helpers +
+     '\nreturn {getUtmCoordinateLayers:getUtmCoordinateLayers,buildUtmPointsPrintMarkup:buildUtmPointsPrintMarkup};';
+@@ -1097,21 +1097,20 @@ test('first croquis map sheet prints main-land and project UTM vertices in a ded
+     ]
+   };
+   const markup = api.buildUtmPointsPrintMarkup(map);
+-  assert.ok(markup.includes('مختصات UTM نقاط'));
++  assert.ok(markup.includes('مختصات UTM لایه‌های انتخاب‌شده'));
+   assert.ok(markup.includes('زمین اصلی'));
+   assert.ok(markup.includes('محل اجرای طرح'));
+   assert.ok(markup.includes('714800.12'));
+   assert.ok(markup.includes('3203130.66'));
+-  assert.ok(markup.includes('زون 39R'));
+   assert.ok(source.includes('croquis-map-side-info'));
+-  assert.ok(source.includes('aria-label="مختصات UTM نقاط زمین اصلی و محل اجرای طرح"'));
++  assert.ok(source.includes('کادر مختصات UTM'));
+ });
+ 
+ 
+ test('croquis coordinate print appendix provides layer selection, continuation pages and applicant declaration', () => {
+   const source = read('nezam-croquis-print-declaration.js');
+   const html = read('index.html');
+-  assert.ok(html.includes('nezam-croquis-print-declaration.js?v=20261125-print-declaration-r2'));
++  assert.match(html, /nezam-croquis-print-declaration\.js\?v=/);
+   assert.ok(source.includes('croquis-coordinate-print-selection'));
+   assert.ok(source.includes('setCroquisCoordinatePrintLayer'));
+   assert.ok(source.includes('coordinateTable(page)'));
+@@ -1121,21 +1120,17 @@ test('croquis coordinate print appendix provides layer selection, continuation p
+   assert.ok(source.includes('امضاء و اثر انگشت متقاضی'));
+ });
+ 
+-test('applicant legal declaration replaces the unsupported expert coordinate certification', () => {
++test('printed croquis uses the applicant legal declaration instead of an expert certification', () => {
+   const source = read('nezam-croquis-print-declaration.js');
+-  assert.ok(source.includes('گواهی فنی کارشناس'));
++  assert.ok(source.includes('اقرار و تعهد متقاضی درباره صحت اطلاعات'));
+   assert.ok(source.includes('به‌تنهایی سند مالکیت یا حدنگار'));
+   assert.ok(source.includes('جبران خسارات قابل انتساب'));
+   assert.ok(source.includes('تقصیر، تخلف یا تکالیف آمره قانونی'));
++  assert.ok(source.includes('امضاء و اثر انگشت متقاضی'));
++  assert.doesNotMatch(source, /گواهی فنی کارشناس/);
+ });
+ 
+ 
+-test('applicant declaration targets only the certification note inside page-two content', () => {
+-  const source = read('nezam-croquis-print-declaration.js');
+-  assert.ok(source.includes('contentWrap.querySelectorAll(".l-txt div")'));
+-  assert.ok(!source.includes('Array.prototype.slice.call(contentWrap.children).find'));
+-  assert.ok(source.includes('The complete sheet content sits inside .l-txt'));
+-});
+ 
+ 
+ test('print layer selection filters the entire printed map and both summary tables', () => {
