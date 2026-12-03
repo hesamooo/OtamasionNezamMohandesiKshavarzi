@@ -2552,6 +2552,34 @@ window.downloadStandaloneWindowsHTML = async function() {
       "\n\nبرای حفظ اطلاعات، ابتدا از بخش پشتیبان‌گیری فایل JSON تهیه کنید.");
   }
 };
+/* دانلود فایل BAT همراه نسخه مستقل ویندوز؛ دکمه «پوشه‌ساز» قبلاً هیچ تابعی نداشت */
+window.downloadWindowsBatFolderCreator = function() {
+  try {
+    var batContent = "@echo off\r\n" +
+      "chcp 65001 >nul\r\n" +
+      "rem Nezam636 Windows Offline launcher\r\n" +
+      "rem این فایل را کنار Nezam636_Windows_Offline.html قرار دهید و روی آن دابل‌کلیک کنید.\r\n" +
+      "if not exist \"%~dp0Nezam636_Windows_Offline.html\" (\r\n" +
+      "  echo Nezam636_Windows_Offline.html not found next to this file.\r\n" +
+      "  pause\r\n" +
+      "  exit /b 1\r\n" +
+      ")\r\n" +
+      "start \"\" \"%~dp0Nezam636_Windows_Offline.html\"\r\n";
+    var blob = new Blob([batContent], { type: "application/octet-stream" });
+    var objectUrl = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = "Run_Windows_Offline.bat";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function() { URL.revokeObjectURL(objectUrl); }, 3000);
+    showToastMsg("✅ فایل اجرای ویندوز دانلود شد؛ آن را کنار Nezam636_Windows_Offline.html قرار دهید.");
+  } catch (error) {
+    console.error("Windows BAT download failed:", error);
+    alert("دانلود فایل اجرای ویندوز انجام نشد.");
+  }
+};
 function initAppCore() {
   var tipBox = document.getElementById("smart-mouse-tooltip");
   if (tipBox) {

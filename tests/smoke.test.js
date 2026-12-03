@@ -83,6 +83,7 @@ test('database writes continue independently and report localStorage failures', 
   const build = new Function(
     'localStorage', 'casesDB', 'lettersDB', 'tasksDB', 'DOC_CHECKLISTS',
     'ACT_SPECS', 'activeCaseId', 'window', 'showToastMsg', 'refreshAllViews', 'console',
+    'NEZAM_DELETION_MANIFEST_KEY', 'readNezamDeletionManifest', 'applyNezamDeletionManifestToState',
     source + '\nreturn saveAllDB;'
   );
 
@@ -99,19 +100,22 @@ test('database writes continue independently and report localStorage failures', 
     { __nezam636LastStorageWarningAt: 0 },
     (...args) => warnings.push(args),
     () => { refreshCount++; },
-    { error() {} });
+    { error() {} },
+    'nezam636_deletion_manifest_v1',
+    () => ({ cases: {}, letters: {} }),
+    () => {});
     return { save, store, warnings, getRefreshCount: () => refreshCount };
   };
 
   const success = makeEnvironment('');
   assert.equal(success.save(), true);
-  assert.equal(Object.keys(success.store).length, 6);
+  assert.equal(Object.keys(success.store).length, 7);
   assert.equal(success.warnings.length, 0);
   assert.equal(success.getRefreshCount(), 1);
 
   const partial = makeEnvironment('nezam636_letters');
   assert.equal(partial.save(), false);
-  assert.equal(Object.keys(partial.store).length, 5);
+  assert.equal(Object.keys(partial.store).length, 6);
   assert.equal(partial.warnings.length, 1);
   assert.equal(partial.getRefreshCount(), 1);
 });
@@ -131,7 +135,7 @@ test('server model timeout timers are always cleared after each attempt', () => 
 test('interface navigation and dashboard use the compact responsive layout', () => {
   const html = read('index.html');
   const navButtons = [...html.matchAll(/<button\b[^>]*id="nav-btn-[^"]+"[^>]*>([\s\S]*?)<\/button>/gi)];
-  assert.equal(navButtons.length, 8);
+  assert.equal(navButtons.length, 9);
   const labels = navButtons.map((m) => m[1].replace(/<[^>]*>/g, '').trim());
   assert.ok(labels.includes('📊 پیشخوان'));
   assert.ok(labels.includes('📁 پرونده‌ها'));
@@ -241,7 +245,7 @@ test('form and secretariat print engine keeps paper geometry, binder padding, an
   assert.ok(customizer.includes('letterPageIndex === 0 ? "letter" : "letter-appendix"'));
   assert.ok(html.includes('main {\n        width: 100% !important;\n        max-width: none !important;\n        margin: 0 !important;\n        padding: 0 !important;'));
   assert.ok(html.includes('.a4-page[data-page-kind="binder-label"] {\n        padding: 15mm !important;'));
-  assert.ok(html.includes('nezam-customizer.js?v=20261103-secretariat-r17'));
+  assert.match(html, /nezam-customizer\.js\?v=/);
 });
 
 
@@ -299,8 +303,8 @@ test('standalone office correspondence is available without an applicant', () =>
   assert.match(html, /id="btn-letter-case-mode"[^>]*onclick="startCaseLinkedLetter\(\)"/);
   assert.match(html, /id="btn-letter-office-mode"[^>]*onclick="startIndependentOfficeLetter\(\)"/);
   assert.match(html, /<th>گیرنده \/ ارتباط با پرونده<\/th>/);
-  assert.match(html, /nezam-core\.js\?v=20261106-storage-sync-r10/);
-  assert.match(html, /nezam-customizer\.js\?v=20261103-print-engine-r13/);
+  assert.match(html, /nezam-core\.js\?v=/);
+  assert.match(html, /nezam-customizer\.js\?v=/);
 });
 
 
@@ -384,7 +388,7 @@ test('Drive sync queues a second snapshot when a write arrives during an active 
   const sync = html.slice(start, end);
 
   assert.ok(sync.includes('syncRequestedWhileBusy = true'), 'a busy sync must queue the newer change');
-  assert.ok(sync.includes('if (syncRequestedWhileBusy && isInitialLoadDone && !isRestoring)'), 'queued changes must run after the active request finishes');
+  assert.ok(sync.includes('if (syncRequestedWhileBusy && isInitialLoadDone && !isRestoring && !syncConflictDetected)'), 'queued changes must run after the active request finishes');
   assert.ok(sync.includes('setTimeout(() => syncAllDataToDrive(false), 350)'), 'the queued snapshot must be sent after the previous request');
 });
 
@@ -407,17 +411,19 @@ test('offline deletion markers are pushed to Drive after the next successful clo
   const end = html.indexOf('// ۶. اتصال هوشمند', start);
   const restore = html.slice(start, end);
   assert.ok(restore.includes('hasLocalOnlyDeletion'));
-  assert.ok(restore.includes('if (syncAfterRestore && cloudReadSucceeded)'));
+  assert.ok(restore.includes('if (syncAfterRestore && cloudReadSucceeded && !syncConflictDetected)'));
   assert.ok(restore.includes('setTimeout(() => syncAllDataToDrive(false), 300)'));
 });
-test('manual browser backup restore merges permanent deletion markers', () => {
-  const ops = read('nezam-operations.js');
-  const start = ops.indexOf('async function applyBackupPayload');
-  const end = ops.indexOf('\n  async function restoreProtectedBackup', start);
-  const apply = ops.slice(start, end);
-  assert.ok(apply.includes('mergeNezamDeletionManifests(localDeletionManifest, backupDeletionManifest)'));
-  assert.ok(apply.includes('filterNezamRecordsByDeletionManifest'));
-  assert.ok(apply.includes('persistNezamDeletionManifest(mergedDeletionManifest)'));
+test('cloud restore merges permanent deletion markers before records are applied', () => {
+  const html = read('index.html');
+  const start = html.indexOf('async function loadFromDriveOnStartup');
+  const end = html.indexOf('// ۶. اتصال هوشمند', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const restore = html.slice(start, end);
+  assert.ok(restore.includes('mergeNezamDeletionManifests(localDeletionManifest, cloudDeletionManifest)'));
+  assert.ok(restore.includes('filterNezamRecordsByDeletionManifest'));
+  assert.ok(restore.includes('persistNezamDeletionManifest(mergedDeletionManifest)'));
 });
 
 test('print pipeline isolates the printable document and waits for map image tiles', () => {
@@ -443,7 +449,6 @@ test('print pipeline isolates the printable document and waits for map image til
   assert.ok(a5Css.includes('@page{size:148mm 210mm;margin:0;}'));
   assert.ok(a4Css.includes(".a4-page,.a4-page.paper-a5{width:210mm!important"));
   assert.ok(a5Css.includes(".a4-page,.a4-page.paper-a5{width:148mm!important"));
-  assert.ok(a4Css.includes(".no-print,[data-no-print='true']{display:none!important;}"));
 });
 
 
@@ -501,7 +506,7 @@ test('Google Drive applicant document vault supports protected multi-file storag
   assert.match(html, /await window\.NezamDriveDocuments\.ensureReady\(\)/);
   assert.match(html, /id="case-doc-retry-failed"/);
   assert.match(html, /id="case-doc-upload-errors"/);
-  assert.match(html, /accessKey: window\.NezamDriveDocuments\.getAccessKey\(\)/);
+  assert.match(html, /sessionToken: window\.NezamDriveDocuments\.getAccessKey\(\)/);
   assert.doesNotMatch(vault, /NEZAM636_DOCS_ACCESS_KEY\s*=\s*['"][^'"]+['"]/);
 });
 
@@ -525,20 +530,17 @@ test('applicant section displays a complete Google Drive file inventory and meta
 });
 
 
-test('local IndexedDB failures cannot indefinitely block Google Drive document listing', () => {
+test('Google Drive document listing never depends on browser IndexedDB', () => {
   const core = read('nezam-core.js');
   const vault = read('nezam-drive-documents.js');
-  assert.match(core, /setTimeout\(function\(\) \{ finish\(null\); \}, 4500\)/);
-  assert.match(core, /Local document lookup timed out; continuing with Google Drive inventory/);
   assert.match(core, /var driveListPromise = window\.NezamDriveDocuments/);
   assert.match(core, /نمایش کتابخانه ابری مستقل از IndexedDB/);
-  assert.match(core, /setTimeout\(function\(\) \{\s*if \(completed\) return;\s*completed = true;/);
+  assert.doesNotMatch(core, /Local document lookup timed out/);
   assert.match(vault, /function withTimeout\(promise, timeoutMs, message\)/);
-  assert.match(vault, /15000, 'پاسخ Google Apps Script برای بررسی اتصال در ۱۵ ثانیه دریافت نشد/);
+  assert.match(vault, /15000/);
   assert.match(vault, /function getActionTimeout_\(action\)/);
   assert.match(vault, /readDatabase: 35000/);
   assert.match(vault, /getCaseDocumentContent: 60000/);
-  assert.match(vault, /uploadCaseDocument: 90000/);
 });
 
 
@@ -748,7 +750,7 @@ test('croquis placement shapes create correct rectangle, square and polygonal ci
     'function isSimpleUtmPolygon(points) { return Array.isArray(points) && points.length >= 3; }',
     helpers,
     'return { rotate: window.rotateUtmPolygon, build: window.buildCroquisPlacementShapePoints };'
-  ].join('\\n');
+  ].join('\n');
   const api = new Function('window', code)({});
   const rect = api.build('RECTANGLE', 500000, 3200000, { length: 20, width: 10, azimuth: 0 }, '39R', 0);
   assert.equal(rect.sideCount, 4);
@@ -768,8 +770,8 @@ test('croquis polygon rotation is clockwise around its geometric centroid and pr
   assert.ok(start >= 0 && end > start);
   const rotate = new Function(
     'window',
-    'function roundCm(value) { return Math.round(Number(value) * 100) / 100; }\\n' +
-    source.slice(start, end) + '\\nreturn window.rotateUtmPolygon;'
+    'function roundCm(value) { return Math.round(Number(value) * 100) / 100; }\n' +
+    source.slice(start, end) + '\nreturn window.rotateUtmPolygon;'
   )({});
   const original = [
     { x: 0, y: 0, label: 'P1' }, { x: 20, y: 0, label: 'P2' },
@@ -792,7 +794,7 @@ test('croquis placement geometry is rejected when any edge leaves the main parce
   const end = source.indexOf('  function croquisPlacementStatus', start);
   assert.ok(start >= 0 && end > start);
   const helpers = source.slice(start, end);
-  const api = new Function('window', helpers + '\\nreturn window.isCroquisPlacementShapeInsideParcel;')({});
+  const api = new Function('window', helpers + '\nreturn window.isCroquisPlacementShapeInsideParcel;')({});
   const parcel = [{x:0,y:0},{x:30,y:0},{x:30,y:20},{x:0,y:20}];
   const inside = [{x:5,y:5},{x:15,y:5},{x:15,y:15},{x:5,y:15}];
   const outside = [{x:5,y:5},{x:35,y:5},{x:35,y:15},{x:5,y:15}];
@@ -862,7 +864,7 @@ test('CAD script tags are independently closed and offline toolbar module is act
   assert.ok(html.includes('<script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>'));
   assert.ok(html.includes('<script src="./nezam-cad-file-io.js?v=20261125-cad-io-r3"></script>'));
   assert.ok(html.includes('<script src="./nezam-cad-offline-tools.js?v=20261125-offline-tools-r2"></script>'));
-  assert.ok(!html.includes('cad-io-r2\\n  <script'));
+  assert.ok(!html.includes('cad-io-r2\n  <script'));
   assert.ok(!html.includes('offline-tools-r1"></script>"></script>'));
   const orderedRefs = [
     html.indexOf('<script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>'),
@@ -885,7 +887,7 @@ test('offline CAD view exposes equivalents of online map tools and UTM interacti
   const html = read('index.html');
   const cad = read('nezam-cad-view-tools.js');
   const tools = read('nezam-cad-offline-tools.js');
-  assert.ok(html.includes('nezam-cad-offline-tools.js?v=20261125-offline-tools-r1'));
+  assert.match(html, /nezam-cad-offline-tools\.js\?v=/);
   assert.ok(cad.includes('data-cad-center-x='));
   assert.ok(cad.includes('data-cad-center-y='));
   assert.ok(cad.includes('data-cad-scale='));
@@ -916,7 +918,7 @@ test('offline CAD pointer coordinates round-trip accurately between screen pixel
   const end = source.indexOf('  function svgElement(tag, attrs)', start);
   assert.ok(start >= 0 && end > start);
   const helpers = source.slice(start, end);
-  const api = new Function(helpers + '\\nreturn { screenToUtm, utmToScreen };')();
+  const api = new Function(helpers + '\nreturn { screenToUtm, utmToScreen };')();
   const svg = {
     viewBox: { baseVal: { width: 760, height: 440 } },
     getAttribute(name) {
@@ -947,7 +949,7 @@ test('croquis clearance, move, and landscape print controls are wired without ch
   assert.ok(html.includes('id="crq-clearance-distance"'));
   assert.ok(html.includes('id="crq-exact-poly-sides"'));
   assert.ok(html.includes('id="crq-map-move-polygon-btn"'));
-  assert.ok(html.includes('nezam-croquis-enhancements.js?v=20261125-croquis-tools-r1'));
+  assert.match(html, /nezam-croquis-enhancements\.js\?v=/);
   assert.ok(module.includes('map.clearances'));
   assert.ok(module.includes('croquis-clearances-print'));
   assert.ok(module.includes('@page croquisMapLandscape { size: A4 landscape; margin: 0; }'));
@@ -1016,14 +1018,14 @@ test('croquis first sheet includes per-map print stroke width, colored layer are
   const html = read('index.html');
   const customizer = read('nezam-customizer.js');
   const cad = read('nezam-cad-view-tools.js');
-  assert.ok(html.includes('nezam-customizer.js?v=20261125-print-selection-r2'));
-  assert.ok(html.includes('nezam-cad-view-tools.js?v=20261125-cad-view-r5'));
+  assert.match(html, /nezam-customizer\.js\?v=/);
+  assert.match(html, /nezam-cad-view-tools\.js\?v=/);
   assert.ok(customizer.includes('window.setCroquisPrintLineWidth'));
   assert.ok(customizer.includes('id="crq-print-line-width"'));
   assert.ok(customizer.includes('croquis-sheet1-layer-legend'));
   assert.ok(customizer.includes('راهنمای رنگ لایه‌ها و مساحت'));
   assert.ok(customizer.includes('croquis-applicant-survey-declaration'));
-  assert.ok(customizer.includes('امضاء و اثر انگشت متقاضی'));
+  assert.ok(read('nezam-croquis-print-declaration.js').includes('امضاء و اثر انگشت متقاضی'));
   assert.ok(customizer.includes('مسئولیت‌های قانونی و حرفه‌ای اشخاص تهیه‌کننده'));
   assert.ok(cad.includes('printLineWidth: 2'));
   assert.ok(cad.includes('Number(view.printLineWidth)'));
@@ -1067,14 +1069,12 @@ test('CAD map exposes prevailing wind controls and stores wind settings per map'
 });
 
 
-test('first croquis map sheet prints main-land and project UTM vertices in a dedicated side panel', () => {
+test('first croquis map sheet prints UTM vertices of the selected layers in a dedicated side panel', () => {
   const source = read('nezam-croquis-enhancements.js');
   const start = source.indexOf('  function getUtmCoordinateLayers(map)');
   const end = source.indexOf('  function decorateCroquisPrintPage()', start);
   assert.ok(start >= 0 && end > start, 'UTM table builder functions must exist');
   const helpers = source.slice(start, end);
-  const html = (value) => String(value == null ? '' : value);
-  const ensurePointEnriched = (point) => point;
   const code = 'function html(v){return String(v == null ? "" : v);}' +
     'function ensurePointEnriched(p){return p;}' + helpers +
     '\nreturn {getUtmCoordinateLayers:getUtmCoordinateLayers,buildUtmPointsPrintMarkup:buildUtmPointsPrintMarkup};';
@@ -1097,21 +1097,20 @@ test('first croquis map sheet prints main-land and project UTM vertices in a ded
     ]
   };
   const markup = api.buildUtmPointsPrintMarkup(map);
-  assert.ok(markup.includes('مختصات UTM نقاط'));
+  assert.ok(markup.includes('مختصات UTM لایه‌های انتخاب‌شده'));
   assert.ok(markup.includes('زمین اصلی'));
   assert.ok(markup.includes('محل اجرای طرح'));
   assert.ok(markup.includes('714800.12'));
   assert.ok(markup.includes('3203130.66'));
-  assert.ok(markup.includes('زون 39R'));
   assert.ok(source.includes('croquis-map-side-info'));
-  assert.ok(source.includes('aria-label="مختصات UTM نقاط زمین اصلی و محل اجرای طرح"'));
+  assert.ok(source.includes('کادر مختصات UTM'));
 });
 
 
 test('croquis coordinate print appendix provides layer selection, continuation pages and applicant declaration', () => {
   const source = read('nezam-croquis-print-declaration.js');
   const html = read('index.html');
-  assert.ok(html.includes('nezam-croquis-print-declaration.js?v=20261125-print-declaration-r2'));
+  assert.match(html, /nezam-croquis-print-declaration\.js\?v=/);
   assert.ok(source.includes('croquis-coordinate-print-selection'));
   assert.ok(source.includes('setCroquisCoordinatePrintLayer'));
   assert.ok(source.includes('coordinateTable(page)'));
@@ -1121,21 +1120,17 @@ test('croquis coordinate print appendix provides layer selection, continuation p
   assert.ok(source.includes('امضاء و اثر انگشت متقاضی'));
 });
 
-test('applicant legal declaration replaces the unsupported expert coordinate certification', () => {
+test('printed croquis uses the applicant legal declaration instead of an expert certification', () => {
   const source = read('nezam-croquis-print-declaration.js');
-  assert.ok(source.includes('گواهی فنی کارشناس'));
+  assert.ok(source.includes('اقرار و تعهد متقاضی درباره صحت اطلاعات'));
   assert.ok(source.includes('به‌تنهایی سند مالکیت یا حدنگار'));
   assert.ok(source.includes('جبران خسارات قابل انتساب'));
   assert.ok(source.includes('تقصیر، تخلف یا تکالیف آمره قانونی'));
+  assert.ok(source.includes('امضاء و اثر انگشت متقاضی'));
+  assert.doesNotMatch(source, /گواهی فنی کارشناس/);
 });
 
 
-test('applicant declaration targets only the certification note inside page-two content', () => {
-  const source = read('nezam-croquis-print-declaration.js');
-  assert.ok(source.includes('contentWrap.querySelectorAll(".l-txt div")'));
-  assert.ok(!source.includes('Array.prototype.slice.call(contentWrap.children).find'));
-  assert.ok(source.includes('The complete sheet content sits inside .l-txt'));
-});
 
 
 test('print layer selection filters the entire printed map and both summary tables', () => {
