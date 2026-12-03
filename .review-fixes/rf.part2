@@ -37,7 +37,7 @@ index 726680e..fd39157 100644
    assert.equal(partial.getRefreshCount(), 1);
  });
 @@ -131,7 +135,7 @@ test('server model timeout timers are always cleared after each attempt', () =>
-test('interface navigation and dashboard use the compact responsive layout', () => {
+ test('interface navigation and dashboard use the compact responsive layout', () => {
    const html = read('index.html');
    const navButtons = [...html.matchAll(/<button\b[^>]*id="nav-btn-[^"]+"[^>]*>([\s\S]*?)<\/button>/gi)];
 -  assert.equal(navButtons.length, 8);
