@@ -1,0 +1,61 @@
+name: apply-review-fixes
+
+on:
+  push:
+    branches:
+      - review-fixes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review-fixes
+          fetch-depth: 0
+
+      - name: Rebuild patch and apply it
+        id: apply
+        run: |
+          set -euo pipefail
+          cat .review-fixes/rf.part1 .review-fixes/rf.part2 .review-fixes/rf.part3 > /tmp/rf.patch
+          wc -c /tmp/rf.patch
+          if git apply --check --ignore-whitespace /tmp/rf.patch; then
+            git apply --ignore-whitespace /tmp/rf.patch
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git apply --check -R --ignore-whitespace /tmp/rf.patch; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "patch does not apply" >&2
+            exit 1
+          fi
+
+      - name: Setup Bun
+        if: steps.apply.outputs.changed == 'true'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        if: steps.apply.outputs.changed == 'true'
+        run: bun install
+
+      - name: Run tests
+        if: steps.apply.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit and push
+        if: steps.apply.outputs.changed == 'true'
+        run: |
+          git config user.name "freebuff-review"
+          git config user.email "freebuff-review@users.noreply.github.com"
+          git add -A
+          git reset -q -- .github .review-fixes
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "fix: repair install, add missing Windows BAT button, align tests with drive-only flow"
+            git push origin HEAD:review-fixes
+          fi
