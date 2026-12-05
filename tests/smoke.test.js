@@ -1373,7 +1373,7 @@ test('beneficiary delivery records use the shared official office letterhead for
   assert.match(printSource, /@page\{size:A4;margin:42mm 10mm 29mm/);
   assert.ok(printSource.includes('تحویل‌دهنده / مسئول دفتر'));
   assert.ok(printSource.includes('دریافت‌کننده / بهره‌بردار'));
-  assert.match(html, /nezam-beneficiary-information\.js\?v=20261206-office-letterhead-r5/);
+  assert.match(html, /nezam-beneficiary-information\.js\?v=20261206-office-letterhead-r6/);
 });
 
 test('applicant case center is a single rebuilt workspace that preserves the existing case data and business controls', () => {
