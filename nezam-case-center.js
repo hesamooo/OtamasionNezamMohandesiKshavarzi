@@ -577,6 +577,8 @@
     }
     if (original.renderDocs) {
       window.renderActiveCaseDocsChecklist = function () {
+        // Invalidate the previous Drive snapshot until this refresh completes.
+        state.archiveStats = null;
         var result = original.renderDocs.apply(this, arguments);
         window.setTimeout(render, 0);
         return result;
