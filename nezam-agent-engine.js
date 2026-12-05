@@ -45,7 +45,6 @@
     case_form: ['pane-cases', 'sub-info'],
     case_matrix: ['pane-cases', 'sub-matrix'],
     case_documents: ['pane-cases', 'sub-docs'],
-    consultation: ['pane-consultation', ''],
     croquis: ['pane-croquis', ''],
     letters: ['pane-letters', ''],
     print: ['pane-print', ''],
@@ -565,7 +564,7 @@
           properties: {
             section: {
               type: 'STRING',
-              enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'consultation', 'croquis', 'letters', 'print', 'office', 'ai', 'guide']
+              enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'croquis', 'letters', 'print', 'office', 'ai', 'guide']
             }
           },
           required: ['section']
@@ -805,12 +804,8 @@
       var section = String(args.section || '');
       var target = SECTIONS[section];
       if (!target) throw new Error('بخش درخواستی معتبر نیست.');
-      if (section === 'consultation' && typeof window.openNezamConsultationForm === 'function') {
-        window.openNezamConsultationForm();
-      } else {
-        if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات سامانه در دسترس نیست.');
-        window.switchMainPane(target[0]);
-      }
+      if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات سامانه در دسترس نیست.');
+      window.switchMainPane(target[0]);
       if (target[1] && typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab(target[1]);
       return { success: true, section: section };
     }
