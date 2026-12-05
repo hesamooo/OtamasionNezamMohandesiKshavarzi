@@ -427,12 +427,17 @@
         go(documentsComplete(currentCase) ? 'sub-history' : 'sub-docs');
         return;
       }
-      if (id === 'sub-docs' && !existingOperationLandUseReady(currentCase)) {
-        if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا نتیجه مثبت تغییر کاربری را در «راهنمای مجوز» ثبت کنید؛ سپس مدارک بهره‌برداری را بارگذاری کنید.', true);
+      if (id === 'sub-docs' && (!guideComplete(currentCase) || !existingOperationLandUseReady(currentCase))) {
+        if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم «بهره‌برداری موجود» را در راهنمای مجوز ایجاد کنید و نتیجه مثبت تغییر کاربری را ثبت نمایید؛ سپس مدارک بهره‌برداری را بارگذاری کنید.', true);
         go('sub-guide');
         return;
       }
       if (id === 'sub-history') {
+        if (!guideComplete(currentCase)) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا راهنمای بهره‌برداری موجود را تکمیل و در پرونده بایگانی کنید.', true);
+          go('sub-guide');
+          return;
+        }
         if (!existingOperationLandUseReady(currentCase)) {
           if (typeof window.showToastMsg === 'function') window.showToastMsg('تا پیش از ثبت نتیجه مثبت تغییر کاربری، ادامه مسیر بهره‌برداری موجود امکان‌پذیر نیست.', true);
           go('sub-guide');
