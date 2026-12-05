@@ -408,7 +408,7 @@
     if (stage === 'approval') {
       if (action === 'issue') {
         if (group === 'GREENHOUSE_MUSHROOM') {
-          add('NATURAL_RESOURCES_LAND_ALLOCATION', 'مدارک مربوط به درخواست واگذاری زمین از منابع طبیعی؛ فقط در صورت درخواست واگذاری', 'موافقت اصولی', true);
+          add('NATURAL_RESOURCES_LAND_ALLOCATION', 'مدارک مربوط به درخواست واگذاری زمین از منابع طبیعی؛ فقط در صورت درخواست واگذاری', 'موافقت اصولی', false);
         } else {
           add('APPROVAL_DETAILS_PENDING', 'مدارک اختصاصی صدور موافقت اصولی دام، طیور و شیلات باید مطابق ضوابط مرجع صادرکننده تکمیل شود؛ جزئیات هنوز در اطلاعات دفتر تعیین نشده است.', 'موافقت اصولی', false);
         }
