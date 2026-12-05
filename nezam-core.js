@@ -2392,10 +2392,12 @@ function renderActiveCaseDocsChecklist() {
       }
       if (typeof window.updateCaseWorkflowArchiveStats === "function") {
         window.updateCaseWorkflowArchiveStats({
+          caseId: String(c.id),
           required: requiredDocCount,
           done: doneCount,
           missing: missing.length,
-          totalFiles: (cloudFiles || []).length
+          totalFiles: (cloudFiles || []).length,
+          cloudError: Boolean(cloudError)
         });
       }
     }
