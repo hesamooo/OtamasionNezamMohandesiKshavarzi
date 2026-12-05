@@ -98,7 +98,9 @@
   }
   function isExistingOperationCase(c) {
     var guide = permitGuideState(c);
-    return guide.isExistingOperation === true || guide.permitStage === 'existing_operation';
+    return typeof guide.isExistingOperation === 'boolean'
+      ? guide.isExistingOperation
+      : guide.permitStage === 'existing_operation';
   }
   function existingOperationLandUseReady(c) {
     return permitGuideState(c).landUseChangeStatus === 'OK';
