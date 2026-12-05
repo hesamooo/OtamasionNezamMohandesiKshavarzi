@@ -949,7 +949,8 @@
   function printLastForm() {
     var c = getCase();
     var liveMetrics = c ? calculate(c, true) : null;
-    var liveSignature = liveMetrics ? (liveMetrics.signature + '|' + JSON.stringify(liveMetrics.values) + '|' + currentRequest(c).value) : '';
+    var liveQuestion = (byId('nrc-case-question') || {}).value || '';
+    var liveSignature = liveMetrics ? (liveMetrics.signature + '|' + JSON.stringify(liveMetrics.values) + '|' + currentRequest(c).value + '|' + liveMetrics.forageMode + '|' + liveQuestion) : '';
     if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId) || liveSignature !== lastFormSignature) {
       if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم نهایی همین پرونده را بسازید.', true);
       return;
@@ -1055,7 +1056,8 @@
       var html = buildFormHtml(c, request, metrics, docs, guide, retrieved.sources, generatedAt);
       lastFormHtml = html;
       lastFormCaseId = caseId;
-      lastFormSignature = metrics.signature + '|' + JSON.stringify(metrics.values) + '|' + request.value;
+      var formQuestion = (byId('nrc-case-question') || {}).value || '';
+      lastFormSignature = metrics.signature + '|' + JSON.stringify(metrics.values) + '|' + request.value + '|' + metrics.forageMode + '|' + formQuestion;
 
       setStatus('فرم آماده شد؛ در حال ذخیره نسخه قابل چاپ در بایگانی پرونده Google Drive…', true);
       var drive = window.NezamDriveDocuments;
@@ -1080,6 +1082,7 @@
       var state = guideState(c);
       state.requestGroup = getGroup(c);
       state.requestType = request.value;
+      state.question = formQuestion;
       state.activityKey = metrics.activity.key;
       state.activityTitle = metrics.activity.title;
       state.capacity = metrics.capacity;
