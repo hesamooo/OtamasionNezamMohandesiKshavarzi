@@ -1453,7 +1453,9 @@
       var profile = ensureProfile(c);
       var state = guideState(c);
       state.requestGroup = getGroup(c);
-      state.permitStage = request.stage || state.permitStage || '';
+      state.permitStage = getGroup(c) === 'CLINIC_PHARMACY'
+        ? (request.isExistingOperation ? 'existing_operation' : '')
+        : (request.stage || state.permitStage || '');
       state.requestType = request.value;
       state.isExistingOperation = !!request.isExistingOperation;
       if (request.isExistingOperation && !state.landUseChangeStatus) state.landUseChangeStatus = 'NONE';
@@ -1706,7 +1708,9 @@
     state.requestGroup = getGroup(c);
     var selectedRequest = currentRequest(c);
     state.isExistingOperation = !!selectedRequest.isExistingOperation;
-    if (selectedRequest.isExistingOperation) state.permitStage = 'existing_operation';
+    state.permitStage = getGroup(c) === 'CLINIC_PHARMACY'
+      ? (selectedRequest.isExistingOperation ? 'existing_operation' : '')
+      : (selectedRequest.stage || state.permitStage || 'establishment');
     if (byId('nrc-case-question')) state.question = byId('nrc-case-question').value || '';
     if (byId('nrc-forage-mode')) state.forageMode = byId('nrc-forage-mode').value || 'not_set';
     state.updatedAt = new Date().toISOString();
