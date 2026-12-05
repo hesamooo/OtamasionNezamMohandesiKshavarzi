@@ -1905,6 +1905,34 @@ function addCustomDocToChecklist() {
   renderActiveCaseDocsChecklist();
 }
 
+function getCaseChecklistDocumentDefinitions(c) {
+  c = c || getActiveCase();
+  if (!c) return [];
+  var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
+  var groupKey = sp.docGroup || "LIVESTOCK";
+  if (c.mainGroup === "CLINIC_PHARMACY" && c.actType === "pest_control_co" && groupKey === "CLINIC") groupKey = "PEST_CONTROL";
+  var docs = (DOC_CHECKLISTS[groupKey] || DOC_CHECKLISTS.LIVESTOCK || []).slice();
+  if (c.mainGroup === "CLINIC_PHARMACY") docs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(docs);
+  var guide = c.regulatoryProfile && c.regulatoryProfile.permitGuide;
+  var directOperation = !!(guide && (guide.isExistingOperation === true || guide.permitStage === "existing_operation"));
+  if (directOperation && Array.isArray(guide.documents)) {
+    var seen = {};
+    docs.forEach(function(doc) { if (doc && doc.code) seen[String(doc.code)] = true; });
+    guide.documents.forEach(function(doc) {
+      if (!doc || !doc.code || seen[String(doc.code)]) return;
+      seen[String(doc.code)] = true;
+      docs.push({
+        code: String(doc.code),
+        title: String(doc.title || "مدرک مسیر بهره‌برداری موجود"),
+        mandatory: doc.mandatory !== false,
+        stage: String(doc.stage || "بهره‌برداری موجود"),
+        legalRef: String(doc.legalRef || "چک‌لیست مسیر بهره‌برداری موجود مرکز ۶۳۶")
+      });
+    });
+  }
+  return docs;
+}
+
 function renderActiveCaseDocsChecklist() {
   var c = getActiveCase();
   var tbody = document.getElementById("case-docs-tbody");
@@ -1930,13 +1958,7 @@ function renderActiveCaseDocsChecklist() {
   if (folderLbl) folderLbl.textContent = "📁 بایگانی ابری متقاضی: " + safeFolder;
 
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
-  if (c.mainGroup === "CLINIC_PHARMACY" && c.actType === "pest_control_co" && sp.docGroup === "CLINIC") {
-    sp.docGroup = "PEST_CONTROL";
-  }
-  var allDocs = DOC_CHECKLISTS[sp.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
-  if (c.mainGroup === "CLINIC_PHARMACY") {
-    allDocs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(allDocs || []);
-  }
+  var allDocs = getCaseChecklistDocumentDefinitions(c);
   var unitTypeControl = document.getElementById("rg-ph-unit-type");
   var plantUnitType = String((unitTypeControl && unitTypeControl.value) ||
     ((c.regulatoryProfile || {})["rg-ph-unit-type"] || ""));
@@ -2152,8 +2174,7 @@ function renderActiveCaseDocsChecklist() {
       var oldFileId = action === "replace" ? input.getAttribute("data-file-id") : "";
       var current = getActiveCase();
       if (!current || !code || !title) return;
-      var currentSpec = ACT_SPECS[current.actType] || ACT_SPECS.sheep_high;
-      var allowedDocs = DOC_CHECKLISTS[currentSpec.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
+      var allowedDocs = getCaseChecklistDocumentDefinitions(current);
       if (!allowedDocs.some(function(doc) { return doc && String(doc.code) === code; })) return;
       uploadCaseDocFile(event, code, title, oldFileId);
     });
@@ -2167,8 +2188,7 @@ function renderActiveCaseDocsChecklist() {
       var fileId = btn.getAttribute("data-file-id");
       var current = getActiveCase();
       if (!current || !code) return;
-      var currentSpec = ACT_SPECS[current.actType] || ACT_SPECS.sheep_high;
-      var allowedDocs = DOC_CHECKLISTS[currentSpec.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
+      var allowedDocs = getCaseChecklistDocumentDefinitions(current);
       if (!allowedDocs.some(function(doc) { return doc && String(doc.code) === code; })) return;
 
       if (action === "remove-file") {
