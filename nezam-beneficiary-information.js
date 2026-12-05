@@ -320,7 +320,7 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<base href="' + baseHref + '">' +
       '<title>' + esc(title) + '</title><style>' + css +
-      '\n@page{size:A4;margin:42mm 10mm 29mm!important;}' +
+      '\n@page{size:A4;margin:42mm 10mm 29mm;}' +
       '\nhtml,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important;direction:rtl;}' +
       '\nbody{display:block!important;font-family:"B Nazanin",Vazirmatn,Tahoma,sans-serif!important;color:#172a1d;line-height:1.9;font-size:10pt;}' +
       '\n.nbi-print-header{position:fixed;top:-42mm;left:-10mm;right:-10mm;width:210mm;z-index:100;}' +
