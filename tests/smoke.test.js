@@ -1528,3 +1528,47 @@ test('applicant form revisions supersede old versions without deleting them', ()
   assert.match(guide, /docCode: 'PERMIT_GUIDE_SIGNED'[\s\S]*versioned: true/);
   assert.match(guide, /supersededDocuments/);
 });
+
+test('direct existing-operation cases require land-use approval before the ordinary operation checklist', () => {
+  const html = read('index.html');
+  const guide = read('nezam-regulatory-case.js');
+  const center = read('nezam-case-center.js');
+  const core = read('nezam-core.js');
+
+  assert.match(guide, /value: 'existing_operation'/);
+  assert.match(guide, /label: 'بهره‌برداری موجود/);
+  assert.match(guide, /LAND_USE_CHANGE_RESULT/);
+  assert.match(guide, /CONSULTANT_FIVE_STAGE/);
+  assert.match(guide, /NOTARIZED_16/);
+
+  const directStepsStart = guide.indexOf('function existingOperationSteps(c, docs)');
+  const directStepsEnd = guide.indexOf('function permitRuleSteps(c, req, docs)', directStepsStart);
+  assert.notEqual(directStepsStart, -1);
+  assert.notEqual(directStepsEnd, -1);
+  const directSteps = guide.slice(directStepsStart, directStepsEnd);
+  assert.match(directSteps, /نتیجه تغییر کاربری/);
+  assert.match(directSteps, /اخذ موافقت اصولی و پروانه تأسیس پیش‌نیاز این مسیر نیست/);
+  assert.doesNotMatch(directSteps, /هفت استعلام|استعلام‌های مرحله تأسیس/);
+
+  const directDocsStart = guide.indexOf("if (req.isExistingOperation || stage === 'existing_operation')");
+  const directDocsEnd = guide.indexOf("if (stage === 'approval')", directDocsStart);
+  assert.notEqual(directDocsStart, -1);
+  assert.notEqual(directDocsEnd, -1);
+  const directDocs = guide.slice(directDocsStart, directDocsEnd);
+  assert.match(directDocs, /LAND_USE_CHANGE_RESULT/);
+  assert.match(directDocs, /COLOR_MAP/);
+  assert.doesNotMatch(directDocs, /VALID_ESTABLISHMENT_PERMIT|WATER_AND_WATER_BOUNDARY|POWER_BOUNDARY/);
+
+  assert.match(guide, /persistExistingOperationState/);
+  assert.match(guide, /window\.syncAllDataToDrive\(false\)/);
+  assert.match(center, /existingOperationLandUseReady/);
+  assert.match(center, /!guideComplete\(currentCase\)/);
+  assert.match(center, /استعلام‌های مرحله تأسیس در مسیر بهره‌برداری موجود مطالبه نمی‌شوند/);
+  assert.match(core, /function getCaseChecklistDocumentDefinitions\(c\)/);
+  assert.match(core, /guide\.documents\.forEach/);
+  assert.match(core, /getCaseChecklistDocumentDefinitions\(current\)/);
+
+  assert.match(html, /nezam-core\.js\?v=20261206-existing-operation-/);
+  assert.match(html, /nezam-regulatory-case\.js\?v=20261206-existing-operation-/);
+  assert.match(html, /nezam-case-center\.js\?v=20261206-existing-operation-/);
+});
