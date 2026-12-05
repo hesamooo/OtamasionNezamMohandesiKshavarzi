@@ -355,6 +355,20 @@
     var profile = c && c.regulatoryProfile && typeof c.regulatoryProfile === 'object' ? c.regulatoryProfile : {};
     var stage = String(profile['rg-request-stage'] || '');
     var unitType = String(profile['rg-ph-unit-type'] || '');
+    if (!unitType && c && c.mainGroup === 'CLINIC_PHARMACY') {
+      var unitsByActivity = {
+        pharmacy: 'داروخانه گیاه‌پزشکی',
+        clinic_plant: 'کلینیک گیاه‌پزشکی',
+        plant_diagnostic_lab: 'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
+        insectarium: 'انستکتاریوم',
+        bio_control_center: 'مرکز تولید عوامل کنترل بیولوژیک آفات',
+        pest_control_co: 'شرکت دفع آفات نباتی و ضدعفونی',
+        pesticide_distribution_company: 'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
+        pesticide_distribution_rep: 'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
+        pesticide_store: 'فروشگاه آفت‌کش‌های نباتی'
+      };
+      unitType = unitsByActivity[c.actType] || '';
+    }
     return docs.filter(function(doc) {
       if (!doc) return false;
       if (Array.isArray(doc.unitTypes) && doc.unitTypes.length &&
@@ -430,17 +444,17 @@
         return out;
       }, {}) : {},
       previous_beneficiary_guidance: state.allowCaseData
-        ? (Array.isArray(c.beneficiaryInformationRecords) ? c.beneficiaryInformationRecords.slice(-12).reverse().map(function(record) {
+        ? (Array.isArray(c.beneficiaryInformationRecords) ? c.beneficiaryInformationRecords.slice(-6).reverse().map(function(record) {
             return {
               record_no: String(record.recordNo || ''),
               title: String(record.title || ''),
               date: String(record.date || ''),
               category: String(record.category || ''),
-              summary: String(record.summary || ''),
-              items: (Array.isArray(record.items) ? record.items : []).slice(0, 15).map(function(item) {
-                return { title: String(item.title || ''), source: String(item.source || ''), body: String(item.body || '').slice(0, 900) };
+              summary: String(record.summary || '').slice(0, 350),
+              items: (Array.isArray(record.items) ? record.items : []).slice(0, 8).map(function(item) {
+                return { title: String(item.title || ''), source: String(item.source || ''), body: String(item.body || '').slice(0, 450) };
               }),
-              followup: String(record.followup || ''),
+              followup: String(record.followup || '').slice(0, 250),
               attachment_count: Array.isArray(record.attachments) ? record.attachments.length : 0
             };
           }) : [])
@@ -639,7 +653,7 @@
       },
       {
         name: 'prepare_field_updates',
-        description: 'پیشنهاد تغییر چند فیلد در صفحه فعال یا فرم پرونده؛ ورودی چک‌باکس با true/false پذیرفته می‌شود. تغییرات فقط بعد از تأیید کاربر اعمال می‌شوند و ذخیره نهایی خودکار نیست.',
+        description: 'پیشنهاد تغییر فیلدهای قابل مشاهده در صفحه فعال، شامل فیلدهای تخصصی پروفایل ضوابط پرونده با شناسه rg-*؛ ورودی چک‌باکس با true/false پذیرفته می‌شود. تغییرات فقط پس از تأیید کاربر اعمال می‌شوند و ذخیره نهایی خودکار نیست.',
         parameters: {
           type: 'OBJECT',
           properties: {
