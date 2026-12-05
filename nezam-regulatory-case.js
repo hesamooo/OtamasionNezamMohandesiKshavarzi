@@ -136,10 +136,27 @@
     if (!profile.permitGuide || typeof profile.permitGuide !== 'object') profile.permitGuide = {};
     return profile.permitGuide;
   }
+  var PERMIT_STAGES = [
+    { value: 'approval', label: 'موافقت اصولی' },
+    { value: 'establishment', label: 'تأسیس' },
+    { value: 'operation', label: 'بهره‌برداری' }
+  ];
+  var PERMIT_ACTIONS = [
+    { value: 'issue', label: 'صدور' }, { value: 'correction', label: 'اصلاح' },
+    { value: 'rename', label: 'تغییر نام' }, { value: 'expansion', label: 'توسعه' },
+    { value: 'cancel', label: 'ابطال' }
+  ];
   function currentRequest(c) {
-    var group = getGroup(c);
+    var group = getGroup(c), state = guideState(c);
+    if (group !== 'CLINIC_PHARMACY') {
+      var stage = String((byId('nrc-permit-stage') || {}).value || state.permitStage || 'establishment');
+      var action = String((byId('nrc-request-type') || {}).value || state.requestType || 'issue');
+      var st = PERMIT_STAGES.find(function (x) { return x.value === stage; }) || PERMIT_STAGES[1];
+      var ac = PERMIT_ACTIONS.find(function (x) { return x.value === action; }) || PERMIT_ACTIONS[0];
+      return { value: ac.value, stage: st.value, stageLabel: st.label, actionLabel: ac.label,
+        label: st.label + ' — ' + ac.label, requiresApproval: group === 'LIVESTOCK_POULTRY_FISHERIES' };
+    }
     var list = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
-    var state = guideState(c);
     var wanted = String((byId('nrc-request-type') || {}).value || state.requestType || list[0].value);
     return list.find(function (item) { return item.value === wanted; }) || list[0];
   }
@@ -150,16 +167,28 @@
   function requestOptions(c) {
     var select = byId('nrc-request-type');
     if (!select) return;
-    var group = getGroup(c);
+    var group = getGroup(c), saved = guideState(c);
+    if (group !== 'CLINIC_PHARMACY') {
+      var stageSelect = byId('nrc-permit-stage');
+      var stage = saved.requestGroup === group ? (saved.permitStage || 'establishment') : 'establishment';
+      var action = saved.requestGroup === group ? (saved.requestType || 'issue') : 'issue';
+      if (stageSelect) {
+        stageSelect.innerHTML = PERMIT_STAGES.map(function (x) { return '<option value="' + x.value + '">' + x.label + '</option>'; }).join('');
+        stageSelect.value = PERMIT_STAGES.some(function (x) { return x.value === stage; }) ? stage : 'establishment';
+      }
+      var allowed = PERMIT_ACTIONS.filter(function (x) {
+        return stage !== 'approval' || group !== 'GREENHOUSE_MUSHROOM' || x.value === 'issue' || x.value === 'cancel';
+      });
+      select.innerHTML = allowed.map(function (x) { return '<option value="' + x.value + '">' + x.label + '</option>'; }).join('');
+      select.value = allowed.some(function (x) { return x.value === action; }) ? action : 'issue';
+      saved.requestGroup = group; saved.permitStage = stageSelect ? stageSelect.value : stage; saved.requestType = select.value;
+      return;
+    }
     var list = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
-    var saved = guideState(c);
     var value = saved.requestGroup === group ? saved.requestType : '';
-    select.innerHTML = list.map(function (item) {
-      return '<option value="' + esc(item.value) + '">' + esc(item.label) + '</option>';
-    }).join('');
+    select.innerHTML = list.map(function (item) { return '<option value="' + esc(item.value) + '">' + esc(item.label) + '</option>'; }).join('');
     select.value = list.some(function (item) { return item.value === value; }) ? value : list[0].value;
-    saved.requestGroup = group;
-    saved.requestType = select.value;
+    saved.requestGroup = group; saved.requestType = select.value;
   }
 
   function styles() {
@@ -209,6 +238,7 @@
       '<header class="nrc-head"><div class="nrc-title"><span>📋</span><span>فرم راهنمای طرح و صدور مجوز</span></div>' +
       '<div class="nrc-subtitle" id="nrc-case-context">با انتخاب طرح و ظرفیت در همین پرونده، مشخصات فنی، مدارک و مراحل راهنمای متقاضی آماده می‌شود.</div></header>' +
       '<div class="nrc-block"><div class="nrc-grid">' +
+      '<label class="nrc-control">مرحله مجوز<select id="nrc-permit-stage"></select></label>' +
       '<label class="nrc-control">نوع درخواست<select id="nrc-request-type"></select></label>' +
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
       '</div><div class="nrc-status" id="nrc-project-status"></div></div>' +
@@ -364,6 +394,152 @@
     if (byId('nrc-forage-mode')) byId('nrc-forage-mode').value = result.forageMode;
   }
 
+  function permitRuleDocuments(c) {
+    var req = currentRequest(c), group = getGroup(c), stage = req.stage || 'establishment', action = req.value;
+    var rows = [];
+    function add(code, title, stageName, mandatory, note) {
+      rows.push({ code: code, title: title, stage: stageName, mandatory: mandatory !== false, legalRef: note || 'بر اساس اطلاعات اعلام‌شده توسط دفتر خدمات کشاورزی شهرستان خفر' });
+    }
+    add('ID_THREE_VOLUME', 'مدارک هویتی سه‌جلدی شامل شناسنامه، کارت ملی و سایر مدارک هویتی متقاضی', 'مدارک عمومی', true);
+    add('LAND_DETAILS', 'مشخصات زمین و مدارک مربوط به حق تصرف/مالکیت زمین', 'مدارک عمومی', true);
+    add('WATER_SOURCE', 'مدارک و مشخصات منبع تأمین آب', 'مدارک عمومی', true);
+    if (stage === 'approval') {
+      if (action === 'issue') {
+        if (group === 'GREENHOUSE_MUSHROOM') {
+          add('NATURAL_RESOURCES_LAND_ALLOCATION', 'مدارک مربوط به درخواست واگذاری زمین از منابع طبیعی؛ فقط در صورت درخواست واگذاری', 'موافقت اصولی', true);
+        } else {
+          add('APPROVAL_DETAILS_PENDING', 'مدارک اختصاصی صدور موافقت اصولی دام، طیور و شیلات باید مطابق ضوابط مرجع صادرکننده تکمیل شود؛ جزئیات هنوز در اطلاعات دفتر تعیین نشده است.', 'موافقت اصولی', false);
+        }
+      } else if (action === 'cancel') {
+        add('WRITTEN_CANCEL_REQUEST', 'درخواست کتبی متقاضی برای ابطال موافقت اصولی', 'موافقت اصولی', true);
+        add('OLD_APPROVAL', 'نسخه موافقت اصولی قبلی برای برداشت مشخصات', 'موافقت اصولی', true);
+      }
+      return rows;
+    }
+    if (stage === 'establishment' && action === 'issue') {
+      add('APPROVAL_IF_REQUIRED', group === 'LIVESTOCK_POULTRY_FISHERIES' ? 'موافقت اصولی؛ برای دام، طیور و شیلات الزامی است' : 'موافقت اصولی؛ فقط در صورت نیاز یا درخواست واگذاری زمین از منابع طبیعی', 'تأسیس', group === 'LIVESTOCK_POULTRY_FISHERIES');
+      add('WATER_AND_WATER_BOUNDARY', 'استعلام تأمین آب و حریم آب از آب منطقه‌ای شهرستان', 'تأسیس', true);
+      add('POWER_BOUNDARY', 'استعلام حریم برق از ریاست حقوقی برق منطقه‌ای فارس', 'تأسیس', true);
+      add('GAS_BOUNDARY', 'استعلام حریم گاز از ریاست منطقه ۵ عملیات انتقال گاز', 'تأسیس', true);
+      add('NATURAL_RESOURCES', 'استعلام منابع طبیعی شهرستان', 'تأسیس', true);
+      add('ENVIRONMENT', 'استعلام محیط زیست شهرستان', 'تأسیس', true);
+      add('LAND_AFFAIRS', 'استعلام امور اراضی؛ در صورت تأیید کارشناس', 'تأسیس', false);
+      add('ROADS_BOUNDARY', 'استعلام حریم راهداری؛ در صورت اعلام کارشناس بازدید', 'تأسیس', false);
+      add('EXPERT_VISIT', 'نظریه کارشناس بازدید', 'تأسیس', true);
+      add('JUSTIFICATION_PLAN', 'طرح توجیهی', 'تأسیس', true);
+      add('EXECUTION_MAP', 'نقشه اجرایی طرح', 'تأسیس', true);
+      add('LAND_MAP', 'نقشه زمین', 'تأسیس', true);
+      add('OWNERSHIP_DOCS', 'مدارک مالکیتی زمین', 'تأسیس', true);
+      add('WATER_DOCS', 'مدارک تأمین آب', 'تأسیس', true);
+      add('NOTARIZED_16', 'تعهدنامه محضری ۱۶ بندی تنظیم‌شده و امضاشده توسط متقاضی', 'تأسیس', true);
+    } else if (stage === 'establishment' && action === 'correction') {
+      add('WRITTEN_REQUEST', 'درخواست کتبی متقاضی', 'تأسیس - اصلاح', true);
+      add('COLOR_MAP', 'نقشه دورنگ یا سه‌رنگ شامل محدوده زمین تحت تصرف متقاضی، محدوده اجرای طرح و محدوده درج‌شده در پروانه تأسیس', 'تأسیس - اصلاح', true);
+      add('EXPERT_VISIT_OPINION', 'بازدید کارشناس و نظریه کارشناس', 'تأسیس - اصلاح', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'تأسیس - اصلاح', true);
+    } else if (stage === 'establishment' && action === 'rename') {
+      add('LAND_TRANSFER', 'مدرک زمین به نام شخص جدید: سند تک‌برگ یا انتقال محضری', 'تأسیس - تغییر نام', true);
+      add('WATER_TRANSFER', 'مدرک آب به نام شخص جدید: پروانه چاه، مدرک چشمه یا قنات، یا نامه آب منطقه‌ای شهرستان', 'تأسیس - تغییر نام', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'تأسیس - تغییر نام', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'تأسیس - تغییر نام', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ', 'تأسیس - تغییر نام', true);
+    } else if (stage === 'establishment' && action === 'expansion') {
+      add('WRITTEN_REQUEST', 'درخواست متقاضی', 'تأسیس - توسعه', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ', 'تأسیس - توسعه', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'تأسیس - توسعه', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'تأسیس - توسعه', true);
+      add('WATER_REASSESSMENT', 'استعلام مجدد تأمین آب به علت افزایش احتمالی مصرف', 'تأسیس - توسعه', true);
+      add('ESTABLISHMENT_INQUIRIES', 'استعلام‌های مرحله تأسیس؛ در صورت افزایش سطح زمین. در توسعه داخل محدوده قبلی و بدون افزایش سطح، استعلام‌های منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیستند.', 'تأسیس - توسعه', false);
+    } else if (stage === 'establishment' && action === 'cancel') {
+      add('WRITTEN_REQUEST', 'درخواست کتبی متقاضی برای ابطال', 'تأسیس - ابطال', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'تأسیس - ابطال', true);
+    } else if (stage === 'operation' && action === 'issue') {
+      add('VALID_ESTABLISHMENT_PERMIT', 'پروانه تأسیس دارای اعتبار و تاریخ اعتبار منقضی‌نشده', 'بهره‌برداری', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ', 'بهره‌برداری', true);
+      add('CONSULTANT_FIVE_STAGE', 'نظریه پنج‌مرحله‌ای مشاور؛ بازدید مشاور در پنج مرحله از تأسیس تا بهره‌برداری', 'بهره‌برداری', true);
+      add('EXPERT_VISIT', 'بازدید کارشناس', 'بهره‌برداری', true);
+      add('LAND_USE_CHANGE', 'نامه تغییر کاربری از امور اراضی', 'بهره‌برداری', true);
+      add('NOTARIZED_16', 'تعهدنامه محضری ۱۶ بندی تنظیم‌شده و امضاشده توسط متقاضی', 'بهره‌برداری', true);
+    } else if (stage === 'operation' && action === 'correction') {
+      add('WRITTEN_REQUEST', 'درخواست کتبی متقاضی', 'بهره‌برداری - اصلاح', true);
+      add('COLOR_MAP', 'نقشه دورنگ یا سه‌رنگ شامل محدوده زمین تحت تصرف متقاضی، محدوده اجرای طرح و محدوده درج‌شده در پروانه بهره‌برداری', 'بهره‌برداری - اصلاح', true);
+      add('EXPERT_VISIT_OPINION', 'بازدید کارشناس و نظریه کارشناس', 'بهره‌برداری - اصلاح', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'بهره‌برداری - اصلاح', true);
+    } else if (stage === 'operation' && action === 'rename') {
+      add('LAND_TRANSFER', 'مدرک زمین به نام شخص جدید: سند تک‌برگ یا انتقال محضری', 'بهره‌برداری - تغییر نام', true);
+      add('WATER_TRANSFER', 'مدرک آب به نام شخص جدید: پروانه چاه، مدرک چشمه یا قنات، یا نامه آب منطقه‌ای شهرستان', 'بهره‌برداری - تغییر نام', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'بهره‌برداری - تغییر نام', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'بهره‌برداری - تغییر نام', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ', 'بهره‌برداری - تغییر نام', true);
+    } else if (stage === 'operation' && action === 'expansion') {
+      add('WRITTEN_REQUEST', 'درخواست متقاضی', 'بهره‌برداری - توسعه', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ', 'بهره‌برداری - توسعه', true);
+      add('CONSULTANT_OPINION', 'نظریه مشاور', 'بهره‌برداری - توسعه', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'بهره‌برداری - توسعه', true);
+      add('WATER_REASSESSMENT', 'استعلام مجدد تأمین آب به علت افزایش احتمالی مصرف', 'بهره‌برداری - توسعه', true);
+      add('ESTABLISHMENT_INQUIRIES', 'استعلام‌های مرحله تأسیس؛ در صورت افزایش سطح زمین. در توسعه داخل محدوده قبلی و بدون افزایش سطح، استعلام‌های منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیستند.', 'بهره‌برداری - توسعه', false);
+    } else if (stage === 'operation' && action === 'cancel') {
+      add('WRITTEN_REQUEST', 'درخواست کتبی متقاضی برای ابطال', 'بهره‌برداری - ابطال', true);
+      add('EXPERT_OPINION', 'نظریه کارشناس', 'بهره‌برداری - ابطال', true);
+    }
+    return rows;
+  }
+
+  function permitRuleSteps(c, req, docs) {
+    var group = getGroup(c), stage = req.stage || 'establishment', action = req.value;
+    var titles = {
+      approval: 'موافقت اصولی', establishment: 'پروانه تأسیس', operation: 'پروانه بهره‌برداری'
+    };
+    var common = [{
+      title: 'کنترل نوع فعالیت و مشخصات متقاضی و طرح',
+      applicantAction: 'نوع فعالیت، مشخصات هویتی، مشخصات زمین و منبع تأمین آب را اعلام و مدارک پایه را ارائه کنید.',
+      authority: 'دفتر خدمات کشاورزی شهرستان خفر',
+      officeCheck: 'تطبیق مشخصات متقاضی، زمین و منبع آب با اطلاعات پرونده',
+      expectedOutput: 'آماده شدن اطلاعات پایه برای بررسی درخواست',
+      blockers: 'ناقص بودن مدارک هویتی، مشخصات زمین یا اطلاعات منبع آب',
+      requiredDocuments: ['مدارک هویتی سه‌جلدی شامل شناسنامه و کارت ملی', 'مشخصات زمین', 'مدارک منبع تأمین آب'],
+      sourceRefs: []
+    }];
+    var specific = [];
+    function step(title, applicant, authority, check, output, blockers, required) {
+      specific.push({ title: title, applicantAction: applicant, authority: authority, officeCheck: check,
+        expectedOutput: output, blockers: blockers, requiredDocuments: required || docs.map(function (d) { return d.title; }), sourceRefs: [] });
+    }
+    if (stage === 'approval' && action === 'issue' && group === 'GREENHOUSE_MUSHROOM') {
+      step('بررسی نیاز به موافقت اصولی', 'برای گلخانه و قارچ، موافقت اصولی فقط زمانی مطرح است که متقاضی درخواست واگذاری زمین از منابع طبیعی داشته باشد.', 'منابع طبیعی شهرستان و مرجع صدور مربوط', 'احراز اینکه درخواست واگذاری زمین مطرح است یا خیر', 'تعیین نیاز یا عدم نیاز به موافقت اصولی', 'درخواست واگذاری زمین مطرح نشده باشد، موافقت اصولی در این مسیر موضوعیت ندارد.', docs.map(function(d){return d.title;}));
+    } else if (stage === 'approval' && action === 'issue') {
+      step('پیگیری صدور موافقت اصولی الزامی', 'برای دام، طیور و شیلات، ابتدا موافقت اصولی را از مسیر مرجع صادرکننده پیگیری کنید. مدارک اختصاصی و جزئیات این مرحله در اطلاعات دفتر هنوز تعیین نشده است.', 'مرجع صادرکننده مجوز مربوط', 'کنترل دریافت موافقت اصولی پیش از ورود به مرحله تأسیس', 'موافقت اصولی برای ادامه فرایند', 'مدارک و گردش‌کار جزئی این مرحله باید از دستورالعمل مربوط تکمیل شود.', docs.map(function(d){return d.title;}));
+    } else if (stage === 'approval' && action === 'cancel') {
+      step('درخواست ابطال موافقت اصولی', 'درخواست کتبی ابطال را همراه نسخه موافقت اصولی قبلی ارائه کنید تا مشخصات آن استخراج شود.', 'دفتر خدمات کشاورزی و مرجع صادرکننده', 'کنترل درخواست کتبی و تطبیق مشخصات موافقت اصولی قبلی', 'ثبت و پیگیری درخواست ابطال', 'نبود نسخه موافقت اصولی قبلی یا ناقص بودن درخواست کتبی', docs.map(function(d){return d.title;}));
+    } else if (stage === 'establishment' && action === 'issue') {
+      step('تکمیل مدارک پایه، زمین و آب', 'مدارک هویتی سه‌جلدی، مدارک زمین، نقشه زمین و مدارک منبع تأمین آب را آماده کنید.', 'دفتر خدمات کشاورزی و مراجع مربوط', 'تطبیق هویت، مدارک مالکیتی، نقشه زمین و مستندات تأمین آب', 'تکمیل مدارک پایه پرونده', 'مغایرت مشخصات متقاضی یا زمین و نقص مدارک آب', docs.map(function(d){return d.title;}));
+      step('اخذ استعلام‌ها و نظریه کارشناسی', 'استعلام‌های آب و حریم آب، برق، گاز، منابع طبیعی و محیط زیست را پیگیری کنید. امور اراضی در صورت تأیید کارشناس و حریم راهداری در صورت اعلام کارشناس بازدید پیگیری می‌شود.', 'آب منطقه‌ای شهرستان؛ حقوقی برق منطقه‌ای فارس؛ منطقه ۵ عملیات انتقال گاز؛ منابع طبیعی و محیط زیست شهرستان؛ امور اراضی و راهداری حسب مورد', 'کنترل پاسخ استعلام‌ها و نظریه کارشناس بازدید', 'تکمیل استعلام‌های موردنیاز پرونده', 'عدم پاسخ یا وجود مغایرت در استعلام‌ها؛ استعلام‌های مشروط فقط در صورت تحقق شرط پیگیری شوند.', docs.map(function(d){return d.title;}));
+      step('تهیه طرح و نقشه و تکمیل تعهدنامه', 'طرح توجیهی، نقشه اجرایی و تعهدنامه محضری ۱۶ بندی را تهیه و پس از تنظیم در دفترخانه به امضا برسانید.', 'مشاور طرح و دفترخانه اسناد رسمی', 'تطبیق طرح توجیهی، نقشه اجرایی و وجود تعهدنامه امضاشده', 'تکمیل مستندات فنی و تعهدات مرحله تأسیس', 'ناقص بودن طرح یا نقشه و ارائه نشدن تعهدنامه امضاشده', docs.map(function(d){return d.title;}));
+    } else if (stage === 'establishment' && action === 'correction') {
+      step('ثبت درخواست اصلاح و تهیه نقشه', 'درخواست کتبی ارائه کنید و نقشه دورنگ یا سه‌رنگی تهیه کنید که محدوده زمین تحت تصرف، محدوده اجرای طرح و محدوده درج‌شده در پروانه تأسیس را نشان دهد.', 'دفتر خدمات کشاورزی و نقشه‌بردار/مشاور', 'تطبیق سه محدوده نقشه با پروانه تأسیس', 'آماده شدن مستندات درخواست اصلاح', 'نامشخص بودن هر یک از سه محدوده در نقشه', docs.map(function(d){return d.title;}));
+      step('بازدید و اخذ نظریه‌ها', 'برای بازدید کارشناس و تهیه نظریه مشاور همکاری کنید.', 'کارشناس بازدید و مشاور طرح', 'ثبت نظریه کارشناس و مشاور', 'تکمیل مستندات فنی اصلاح', 'ارائه نشدن نظریه‌های موردنیاز', docs.map(function(d){return d.title;}));
+    } else if (action === 'rename') {
+      step('انتقال مستندات زمین و آب به نام شخص جدید', 'برای زمین سند تک‌برگ یا انتقال محضری ارائه کنید. برای آب، پروانه چاه، مدرک چشمه یا قنات یا نامه آب منطقه‌ای شهرستان را به نام شخص جدید ارائه دهید.', 'مراجع ثبتی/دفترخانه و آب منطقه‌ای شهرستان', 'تطبیق نام شخص جدید در مدارک زمین و آب', 'تکمیل مستندات انتقال', 'عدم تطبیق نام شخص جدید در مدارک زمین یا آب', docs.map(function(d){return d.title;}));
+      step('تکمیل نقشه و نظریه‌ها', 'نقشه سه‌رنگ و نظریه کارشناس و مشاور را ارائه کنید.', 'کارشناس و مشاور طرح', 'کنترل نقشه سه‌رنگ و نظریه‌ها', 'تکمیل پرونده تغییر نام', 'نقص نقشه یا نظریه کارشناس/مشاور', docs.map(function(d){return d.title;}));
+    } else if (action === 'expansion') {
+      step('ثبت درخواست توسعه و بررسی محدوده', 'درخواست توسعه و نقشه سه‌رنگ را ارائه کنید. مشخص کنید توسعه داخل محدوده زمین قبلی است یا با افزایش سطح زمین همراه است.', 'دفتر خدمات کشاورزی، مشاور و کارشناس', 'مقایسه محدوده فعلی و محدوده توسعه و بررسی نظریه مشاور و کارشناس', 'تعیین مسیر استعلام‌های توسعه', 'نامشخص بودن اینکه سطح زمین افزایش می‌یابد یا خیر', docs.map(function(d){return d.title;}));
+      step('بررسی استعلام‌ها با توجه به افزایش سطح', 'در هر حالت استعلام مجدد تأمین آب را پیگیری کنید. اگر توسعه بدون افزایش سطح و در محدوده قبلی باشد، استعلام منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیست. اگر سطح زمین افزایش یابد، استعلام‌های مرحله تأسیس باید بررسی و پیگیری شوند.', 'آب منطقه‌ای شهرستان و مراجع استعلام مرحله تأسیس حسب مورد', 'کنترل افزایش مصرف آب و تعیین شمول استعلام‌ها بر اساس افزایش سطح', 'تکمیل استعلام‌های لازم برای توسعه', 'عدم بررسی مجدد تأمین آب یا اشتباه در تشخیص افزایش سطح', docs.map(function(d){return d.title;}));
+    } else if (stage === 'operation' && action === 'issue') {
+      step('کنترل اعتبار پروانه تأسیس و نقشه', 'پروانه تأسیس دارای اعتبار و نقشه سه‌رنگ را ارائه کنید. تاریخ اعتبار پروانه باید منقضی نشده باشد.', 'دفتر خدمات کشاورزی', 'کنترل تاریخ اعتبار پروانه و تطبیق نقشه سه‌رنگ', 'احراز پیش‌نیازهای پرونده بهره‌برداری', 'انقضای اعتبار پروانه تأسیس یا مغایرت نقشه', docs.map(function(d){return d.title;}));
+      step('تکمیل بازدیدها و مستندات مشاور', 'نظریه پنج‌مرحله‌ای مشاور را ارائه کنید؛ مشاور باید در پنج مرحله از تأسیس تا بهره‌برداری از طرح بازدید کرده باشد. برای بازدید کارشناس نیز همکاری کنید.', 'مشاور طرح و کارشناس بازدید', 'کنترل نظریه پنج‌مرحله‌ای و ثبت بازدید کارشناس', 'تکمیل گزارش‌های فنی بهره‌برداری', 'ناقص بودن بازدیدهای پنج‌مرحله‌ای یا نظریه کارشناس', docs.map(function(d){return d.title;}));
+      step('ارائه نامه تغییر کاربری و تعهدنامه', 'نامه تغییر کاربری از امور اراضی و تعهدنامه محضری ۱۶ بندی امضاشده را ارائه کنید.', 'امور اراضی و دفترخانه اسناد رسمی', 'کنترل نامه تغییر کاربری و تعهدنامه', 'تکمیل مدارک صدور پروانه بهره‌برداری', 'ارائه نشدن نامه تغییر کاربری یا تعهدنامه', docs.map(function(d){return d.title;}));
+    } else if (stage === 'operation' && action === 'correction') {
+      step('ثبت درخواست اصلاح و تهیه نقشه', 'درخواست کتبی ارائه کنید و نقشه دورنگ یا سه‌رنگی تهیه کنید که محدوده زمین تحت تصرف، محدوده اجرای طرح و محدوده درج‌شده در پروانه بهره‌برداری را نشان دهد.', 'دفتر خدمات کشاورزی و نقشه‌بردار/مشاور', 'تطبیق سه محدوده نقشه با پروانه بهره‌برداری', 'آماده شدن مستندات درخواست اصلاح', 'نامشخص بودن هر یک از سه محدوده در نقشه', docs.map(function(d){return d.title;}));
+      step('بازدید و اخذ نظریه‌ها', 'برای بازدید کارشناس و تهیه نظریه مشاور همکاری کنید.', 'کارشناس بازدید و مشاور طرح', 'ثبت نظریه کارشناس و مشاور', 'تکمیل مستندات فنی اصلاح', 'ارائه نشدن نظریه‌های موردنیاز', docs.map(function(d){return d.title;}));
+    } else if (action === 'cancel') {
+      step('ثبت درخواست ابطال', 'درخواست ابطال را ارائه کنید و برای بازدید و دریافت نظریه کارشناس همکاری نمایید.', 'دفتر خدمات کشاورزی و کارشناس بازدید', 'کنترل درخواست متقاضی و نظریه کارشناس', 'تکمیل پرونده درخواست ابطال', 'ارائه نشدن درخواست یا نظریه کارشناس', docs.map(function(d){return d.title;}));
+    }
+    if (!specific.length) {
+      step('تکمیل اطلاعات اختصاصی این درخواست', 'مدارک و شرایط اختصاصی این حالت هنوز در اطلاعات دفتر مشخص نشده است؛ پیش از اعلام فهرست قطعی به متقاضی، ضوابط مرجع صادرکننده بررسی شود.', 'مرجع صادرکننده مجوز', 'تکمیل اطلاعات مستند این درخواست', 'تعیین مدارک و گردش‌کار قطعی', 'اطلاعات این حالت هنوز دریافت نشده است.', docs.map(function(d){return d.title;}));
+    }
+    return common.concat(specific);
+  }
+
   function docListForCase(c) {
     c = c || getCase() || {};
     var activity = getActivity(c);
@@ -376,6 +552,7 @@
     }
     var unitType = PLANT_UNIT_BY_ACTIVITY[activity.key] || '';
     var entityType = String(c.entityType || 'INDIVIDUAL');
+    if (getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES') return permitRuleDocuments(c);
     return list.filter(function (doc) {
       if (!doc) return false;
       if (Array.isArray(doc.unitTypes) && doc.unitTypes.length && doc.unitTypes.indexOf(unitType) < 0) return false;
@@ -443,7 +620,7 @@
     if (!api || typeof api.search !== 'function') return { sources: [], context: '', hits: [] };
     var activity = getActivity(c);
     var q = [
-      activity.title, groupName(c), request.label,
+      activity.title, groupName(c), request.label, request.stageLabel || '',
       'مراحل صدور مجوز', 'مدارک موردنیاز', 'فرم درخواست', 'بازدید کارشناسی',
       'مساحت زمین', 'آب موردنیاز', 'مسقف', 'غیرمسقف', 'پروانه تأسیس', 'بهره‌برداری'
     ].join(' ');
@@ -464,6 +641,7 @@
 
   function defaultSteps(c, request, documents) {
     var group = getGroup(c);
+    if (group === 'GREENHOUSE_MUSHROOM' || group === 'LIVESTOCK_POULTRY_FISHERIES') return permitRuleSteps(c, request, documents);
     var activity = getActivity(c);
     var docsText = (documents || []).map(function (doc) { return doc.title; });
     var common = [
@@ -724,7 +902,9 @@
       '{"overview":"...","steps":[{"title":"...","applicantAction":"...","authority":"...","requiredDocuments":["عنوان مدرک"],"officeCheck":"...","expectedOutput":"...","blockers":"...","sourceRefs":["S1"]}],"importantNotes":[{"text":"...","sourceRefs":["S1"]}],"applicantMessage":"متن کامل و محترمانه قابل ارائه به متقاضی"}',
       'نوع فعالیت: ' + activity.title,
       'گروه: ' + groupName(c),
+      'مرحله مجوز: ' + (request.stageLabel || 'طبق نوع فعالیت'),
       'نوع درخواست: ' + request.label,
+      'قاعده موافقت اصولی: برای دام، طیور و شیلات الزامی است؛ برای گلخانه و قارچ فقط در صورت درخواست واگذاری زمین از منابع طبیعی مطرح می‌شود.',
       'مشخصات محاسباتی طرح: ' + JSON.stringify(metrics.values),
       'مدارک تعریف‌شده در چک‌لیست دفتر: ' + docs.map(function (d) { return (d.title || '') + ' | مرحله: ' + (d.stage || '') + ' | مبنا: ' + (d.legalRef || ''); }).join('\n'),
       'توضیح پرونده: ' + ((byId('nrc-case-question') || {}).value || ''),
@@ -950,7 +1130,8 @@
     var c = getCase();
     var liveMetrics = c ? calculate(c, true) : null;
     var liveQuestion = (byId('nrc-case-question') || {}).value || '';
-    var liveSignature = liveMetrics ? (liveMetrics.signature + '|' + JSON.stringify(liveMetrics.values) + '|' + currentRequest(c).value + '|' + liveMetrics.forageMode + '|' + liveQuestion) : '';
+    var liveReq = c ? currentRequest(c) : {};
+    var liveSignature = liveMetrics ? (liveMetrics.signature + '|' + JSON.stringify(liveMetrics.values) + '|' + (liveReq.stage || '') + '|' + liveReq.value + '|' + liveMetrics.forageMode + '|' + liveQuestion) : '';
     if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId) || liveSignature !== lastFormSignature) {
       if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم نهایی همین پرونده را بسازید.', true);
       return;
@@ -1058,7 +1239,7 @@
       lastFormHtml = html;
       lastFormCaseId = caseId;
       var formQuestion = (byId('nrc-case-question') || {}).value || '';
-      lastFormSignature = metrics.signature + '|' + JSON.stringify(metrics.values) + '|' + request.value + '|' + metrics.forageMode + '|' + formQuestion;
+      lastFormSignature = metrics.signature + '|' + JSON.stringify(metrics.values) + '|' + (request.stage || '') + '|' + request.value + '|' + metrics.forageMode + '|' + formQuestion;
 
       setStatus('فرم آماده شد؛ در حال ذخیره نسخه قابل چاپ در بایگانی پرونده Google Drive…', true);
       var drive = window.NezamDriveDocuments;
@@ -1083,6 +1264,7 @@
       var profile = ensureProfile(c);
       var state = guideState(c);
       state.requestGroup = getGroup(c);
+      state.permitStage = request.stage || state.permitStage || '';
       state.requestType = request.value;
       state.question = formQuestion;
       state.activityKey = metrics.activity.key;
@@ -1139,6 +1321,17 @@
       print.dataset.bound = '1';
       print.addEventListener('click', printLastForm);
     }
+    var stageSelect = byId('nrc-permit-stage');
+    if (stageSelect && stageSelect.dataset.bound !== '1') {
+      stageSelect.dataset.bound = '1';
+      stageSelect.addEventListener('change', function () {
+        var c = getCase(), state = guideState(c);
+        state.permitStage = stageSelect.value;
+        requestOptions(c);
+        state.requestType = (byId('nrc-request-type') || {}).value || 'issue';
+        renderDocuments(c);
+      });
+    }
     var request = byId('nrc-request-type');
     if (request && request.dataset.bound !== '1') {
       request.dataset.bound = '1';
@@ -1147,6 +1340,8 @@
         var state = guideState(c);
         state.requestGroup = getGroup(c);
         state.requestType = request.value;
+        state.permitStage = (byId('nrc-permit-stage') || {}).value || state.permitStage || 'establishment';
+        renderDocuments(c);
       });
     }
     var forage = byId('nrc-forage-mode');
@@ -1238,6 +1433,7 @@
     if (label) label.textContent = context(c);
     var state = guideState(c);
     if (byId('nrc-case-question')) byId('nrc-case-question').value = state.question || '';
+    if (byId('nrc-permit-stage') && getGroup(c) !== 'CLINIC_PHARMACY') byId('nrc-permit-stage').value = state.permitStage || 'establishment';
     if (byId('nrc-forage-mode')) byId('nrc-forage-mode').value = state.forageMode || 'not_set';
     renderTechnical(c);
     renderDocuments(c);
@@ -1255,6 +1451,7 @@
     var old = Object.assign({}, ensureProfile(c));
     var state = Object.assign({}, old.permitGuide || {});
     if (byId('nrc-request-type')) state.requestType = byId('nrc-request-type').value || state.requestType || 'new';
+    if (byId('nrc-permit-stage')) state.permitStage = byId('nrc-permit-stage').value || state.permitStage || 'establishment';
     state.requestGroup = getGroup(c);
     if (byId('nrc-case-question')) state.question = byId('nrc-case-question').value || '';
     if (byId('nrc-forage-mode')) state.forageMode = byId('nrc-forage-mode').value || 'not_set';
