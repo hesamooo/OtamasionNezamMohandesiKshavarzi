@@ -22,7 +22,7 @@ test('package and TypeScript configuration are valid JSON', () => {
 });
 
 test('main JavaScript modules have valid syntax', () => {
-  for (const file of ['nezam-core.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
+  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
     assert.doesNotThrow(() => new Function(read(file)), file);
   }
 });
@@ -1354,4 +1354,42 @@ test('DXF controls are backed by a loaded module and automatic unit detection is
   assert.ok(source.includes('window.importCroquisDXFFile'));
   assert.ok(source.includes('window.buildCroquisDXFText'));
   assert.ok(source.includes('function detectDxfUnitScale'));
+});
+
+
+test('applicant case workspace follows a six-step guided process with a dedicated permit guide pane', () => {
+  const html = read('index.html');
+  const workflow = read('nezam-case-workflow.js');
+  const steps = ['sub-list', 'sub-info', 'sub-guide', 'sub-docs', 'sub-matrix', 'sub-history'];
+  assert.match(html, /id="case-workflow-dashboard"/);
+  assert.match(html, /id="case-regulatory-workspace"/);
+  for (const step of steps) {
+    assert.match(html, new RegExp('id="btn-' + step + '"'));
+    assert.match(html, new RegExp('id="' + step + '"'));
+    assert.ok(workflow.includes("'" + step + "'"), 'workflow must include ' + step);
+  }
+  assert.match(workflow, /data-case-flow-footer/);
+  assert.match(workflow, /renderDirectoryCards/);
+  assert.match(html, /nezam-case-workflow\.js\?v=/);
+});
+
+test('applicant form revisions supersede old versions without deleting them', () => {
+  const gas = read('apps-script/Code.gs');
+  const drive = read('nezam-drive-documents.js');
+  const guide = read('nezam-regulatory-case.js');
+  const versionStart = gas.indexOf('function uploadVersionedCaseDocument_(payload)');
+  const versionEnd = gas.indexOf('\nfunction activateCaseDocumentVersion_', versionStart);
+  assert.notEqual(versionStart, -1);
+  assert.notEqual(versionEnd, -1);
+  const versionUpload = gas.slice(versionStart, versionEnd);
+  assert.match(versionUpload, /meta\.status = "SUPERSEDED"/);
+  assert.match(versionUpload, /meta\.supersededBy = newFile\.getId\(\)/);
+  assert.doesNotMatch(versionUpload, /setTrashed\(true\)/);
+  assert.match(gas, /function activateCaseDocumentVersion_/);
+  assert.match(gas, /"uploadVersionedCaseDocument"/);
+  assert.match(drive, /context\.versioned \? 'uploadVersionedCaseDocument'/);
+  assert.match(drive, /activateCaseDocumentVersion/);
+  assert.match(guide, /docCode: 'PERMIT_GUIDE_FORM'[\s\S]*versioned: true/);
+  assert.match(guide, /docCode: 'PERMIT_GUIDE_SIGNED'[\s\S]*versioned: true/);
+  assert.match(guide, /supersededDocuments/);
 });
