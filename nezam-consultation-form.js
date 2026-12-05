@@ -331,7 +331,7 @@
         '<div class="nc-clause-search-wrap"><button type="button" data-nc-clause-action="search" class="nc-btn nc-btn-light">جستجوی این موضوع در مخزن قوانین</button><small>متن بازیابی‌شده فقط برای راهنمایی است؛ آن را با PDF اصلی تطبیق دهید.</small></div>' +
         '<div class="nc-clause-source-preview" data-nc-clause-preview hidden></div>' +
         '<label class="nc-clause-explanation">متن دقیق توضیح ارائه‌شده به متقاضی<textarea data-nc-clause-field="explanation" rows="3" placeholder="این بند را دقیقاً چگونه برای متقاضی توضیح دادید؟ شرایط، مدارک، مهلت و اقدام لازم را بنویسید."></textarea></label>' +
-        '<label class="nc-clause-files">فایل یا مدرک مربوط به همین بند<input type="file" data-nc-clause-field="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"><small>فایل‌های این ردیف جداگانه در پوشه Google Drive پرونده ذخیره می‌شوند.</small></label>' +
+        '<label class="nc-clause-files">فایل یا مدرک مربوط به همین بند<input type="file" data-nc-clause-field="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp"><small>فایل‌های این ردیف جداگانه در پوشه Google Drive پرونده ذخیره می‌شوند.</small></label>' +
       '</div>' +
       '<label class="nc-clause-explained"><input type="checkbox" data-nc-clause-field="explained"><span>این بند به متقاضی توضیح داده شد و فرصت پرسش و پاسخ داشت.</span></label>';
     host.appendChild(row);
