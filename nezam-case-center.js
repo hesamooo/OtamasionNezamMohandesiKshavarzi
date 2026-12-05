@@ -95,7 +95,8 @@
     if (!c) return 'sub-list';
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
-    if (inquiryProgress(c) < 7) return 'sub-docs';
+    if (inquiryProgress(c) === 0) return 'sub-docs';
+    if (inquiryProgress(c) < 7) return 'sub-matrix';
     return 'sub-history';
   }
 
@@ -323,7 +324,11 @@
   }
 
   function statusForStep(c, id) {
-    if (!c) return id === 'sub-list' ? 'شروع' : 'انتخاب پرونده لازم است';
+    if (!c) {
+      if (id === 'sub-list') return 'شروع';
+      if (id === 'sub-matrix') return 'فهرست استعلام همه پرونده‌ها';
+      return 'ابتدا پرونده انتخاب شود';
+    }
     if (id === 'sub-list') return 'پرونده انتخاب شده';
     if (id === 'sub-info') return infoComplete(c) ? 'اطلاعات پایه تکمیل' : 'نیازمند تکمیل';
     if (id === 'sub-guide') return guideComplete(c) ? 'فرم بایگانی شده' : 'فرم ساخته نشده';
@@ -361,7 +366,7 @@
           stepId === 'sub-info' ? infoComplete(c) :
           stepId === 'sub-guide' ? guideComplete(c) :
           stepId === 'sub-matrix' ? inquiryProgress(c) === 7 :
-          stepId === 'sub-history' ? !!(c && c.history && c.history.length) : false;
+          stepId === 'sub-history' ? !!(c && c.history && c.history.length > 1) : false;
         stateText.textContent = complete ? '✓' : '';
       }
     });
