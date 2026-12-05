@@ -27,7 +27,7 @@
   var GROUPS = {
     GREENHOUSE_MUSHROOM: 'گلخانه و قارچ',
     LIVESTOCK_POULTRY_FISHERIES: 'دام، طیور و شیلات',
-    CLINIC_PHARMACY: 'کلینیک و داروخانه گیاه‌پزشکی'
+    CLINIC_PHARMACY: 'واحدهای گیاه‌پزشکی (کلینیک، داروخانه، فروشگاه و شرکت‌ها)'
   };
   var INQUIRIES = {
     water: 'امور آب',
