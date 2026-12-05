@@ -1362,9 +1362,9 @@ test('applicant case center is a single rebuilt workspace that preserves the exi
   const center = read('nezam-case-center.js');
   const steps = ['sub-list', 'sub-info', 'sub-guide', 'sub-docs', 'sub-matrix', 'sub-history'];
   assert.match(html, /id="case-regulatory-workspace"/);
-  assert.match(html, /nezam-case-center\\.js\\?v=/);
-  assert.doesNotMatch(html, /nezam-case-workflow\\.js\\?v=/);
-  assert.doesNotMatch(html, /nezam-case-redesign\\.js\\?v=/);
+  assert.match(html, /nezam-case-center\.js\?v=/);
+  assert.doesNotMatch(html, /nezam-case-workflow\.js\?v=/);
+  assert.doesNotMatch(html, /nezam-case-redesign\.js\?v=/);
   assert.doesNotMatch(html, /id="case-workflow-dashboard"/);
   for (const step of steps) {
     assert.match(html, new RegExp('id="' + step + '"'));
@@ -1380,7 +1380,7 @@ test('applicant case center is a single rebuilt workspace that preserves the exi
   assert.match(center, /data-case-action="open"/);
   assert.match(center, /data-case-action="continue"/);
   assert.match(center, /data-cc-new=/);
-  assert.doesNotMatch(center, /localStorage\\.(setItem|removeItem)|sessionStorage\\./);
+  assert.doesNotMatch(center, /localStorage\.(setItem|removeItem)|sessionStorage\./);
 });
 
 test('applicant form revisions supersede old versions without deleting them', () => {
