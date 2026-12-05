@@ -1378,7 +1378,7 @@ test('applicant form revisions supersede old versions without deleting them', ()
   const drive = read('nezam-drive-documents.js');
   const guide = read('nezam-regulatory-case.js');
   const versionStart = gas.indexOf('function uploadVersionedCaseDocument_(payload)');
-  const versionEnd = gas.indexOf('\nfunction activateCaseDocumentVersion_', versionStart);
+  const versionEnd = gas.indexOf('function activateCaseDocumentVersion_', versionStart);
   assert.notEqual(versionStart, -1);
   assert.notEqual(versionEnd, -1);
   const versionUpload = gas.slice(versionStart, versionEnd);
