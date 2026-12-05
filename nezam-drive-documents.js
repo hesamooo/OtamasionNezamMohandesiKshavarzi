@@ -6,7 +6,7 @@
   var LEGACY_KEY_STORAGE = '__nezam636_docs_access_key';
   var MAX_FILE_BYTES = 10 * 1024 * 1024;
   var lastFailedFiles = [];
-  var ALLOWED = new Set(['pdf','jpg','jpeg','png','webp','gif','tif','tiff','bmp','doc','docx','xls','xlsx','ppt','pptx','txt','csv','rtf','odt','ods','odp']);
+  var ALLOWED = new Set(['pdf','jpg','jpeg','png','webp','gif','tif','tiff','bmp','doc','docx','xls','xlsx','ppt','pptx','txt','csv','rtf','odt','ods','odp','html','htm']);
 
   function getAccessKey() {
     try {
