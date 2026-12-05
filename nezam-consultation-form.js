@@ -92,7 +92,7 @@
       '<div class="nc-toolbar no-print">' +
         '<div><div class="nc-eyebrow">ثبت مستند مشاوره اداری</div><h2>فرم مشاوره و توجیه مراحل صدور مجوز</h2>' +
         '<p>این فرم برای ثبت دقیق موضوعات توضیح‌داده‌شده به متقاضی و دریافت امضای دو طرف است.</p></div>' +
-        '<div class="nc-toolbar-actions"><button type="button" class="nc-btn nc-btn-light" id="nc-new">＋ فرم جدید</button>' +
+        '<div class="nc-toolbar-actions"><button type="button" class="nc-btn nc-btn-light" id="nc-open-knowledge">📚 جستجو در قوانین</button><button type="button" class="nc-btn nc-btn-light" id="nc-new">＋ فرم جدید</button>' +
         '<button type="button" class="nc-btn nc-btn-primary" id="nc-save">ثبت نهایی با دو امضا</button></div>' +
       '</div>' +
       '<div class="nc-applicant-card" id="nc-applicant-summary"></div>' +
@@ -157,6 +157,11 @@
 
     navButton.addEventListener('click', openPane);
     document.getElementById('nc-new').addEventListener('click', function () { resetForm(activeCase()); });
+    document.getElementById('nc-open-knowledge').addEventListener('click', function () {
+      if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.open === 'function') {
+        window.Nezaam636Knowledge.open();
+      } else notify('مخزن دانش بارگذاری نشده است؛ صفحه را با Ctrl+F5 تازه‌سازی کنید.', true);
+    });
     document.getElementById('nc-save').addEventListener('click', saveForm);
     document.getElementById('nc-save-bottom').addEventListener('click', saveForm);
     document.getElementById('nc-records-body').addEventListener('click', function (event) {
