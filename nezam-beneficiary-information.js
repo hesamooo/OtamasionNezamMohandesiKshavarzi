@@ -349,9 +349,15 @@
   function printRecord(record) {
     var win=window.open('','_blank');
     if(!win){notify('مرورگر پنجره چاپ را مسدود کرده است؛ اجازه بازشدن پنجره را فعال کن.',true);return;}
-    win.document.open();
-    win.document.write(printHtml(record));
-    win.document.close();
+    try {
+      var outputHtml = printHtml(record);
+      win.document.open();
+      win.document.write(outputHtml);
+      win.document.close();
+    } catch(error) {
+      try { win.close(); } catch(closeError) {}
+      notify(error && error.message ? error.message : 'آماده‌سازی چاپ با سربرگ رسمی ناموفق بود.', true);
+    }
   }
   function renderRecords() {
     var c=activeCase();
