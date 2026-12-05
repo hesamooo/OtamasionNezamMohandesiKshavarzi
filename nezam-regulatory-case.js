@@ -177,13 +177,44 @@
     ].join('');
 
     var plant = [
-      field('rg-ph-unit-type', 'نوع واحد گیاه‌پزشکی', 'select', '', ['کلینیک گیاه‌پزشکی','انستیتاریوم / حشره‌خانه','شرکت دفع آفات نباتی و ضدعفونی','شرکت توزیع آفت‌کش‌های نباتی','فروشگاه آفت‌کش‌های نباتی','سایر']),
+      field('rg-ph-unit-type', 'نوع واحد گیاه‌پزشکی', 'select', '', [
+        'داروخانه گیاه‌پزشکی',
+        'کلینیک گیاه‌پزشکی',
+        'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
+        'انستکتاریوم',
+        'مرکز تولید عوامل کنترل بیولوژیک آفات',
+        'شرکت دفع آفات نباتی و ضدعفونی',
+        'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
+        'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
+        'فروشگاه آفت‌کش‌های نباتی'
+      ]),
+      field('rg-ph-company-type', 'نوع شخصیت حقوقی / نوع شرکت یا تعاونی', 'text', 'مطابق اساسنامه و مدارک ثبتی'),
+      field('rg-ph-company-registration-date', 'تاریخ ثبت شرکت / تعاونی', 'text', 'مطابق روزنامه رسمی'),
+      field('rg-ph-applicant-identity-serial', 'شماره شناسنامه متقاضی / صاحب امضای مجاز', 'text', 'مطابق شناسنامه'),
+      field('rg-ph-applicant-birth-date', 'تاریخ تولد متقاضی / صاحب امضای مجاز', 'text', 'مطابق مدرک هویتی'),
+      field('rg-ph-residential-address', 'آدرس محل سکونت متقاضی', 'textarea', 'نشانی کامل محل سکونت', null, {rows:2}),
+      field('rg-ph-business-address', 'نشانی محل کار / واحد', 'textarea', 'نشانی دقیق محل فعالیت', null, {rows:2}),
       field('rg-ph-applicant-father', 'نام پدر متقاضی', 'text', 'مطابق شناسنامه'),
       field('rg-ph-applicant-birth', 'شماره شناسنامه / تاریخ تولد', 'text', 'مطابق مدرک هویتی'),
       field('rg-ph-education', 'مدرک تحصیلی متقاضی / مؤسس', 'text', 'مقطع تحصیلی'),
       field('rg-ph-major', 'رشته تحصیلی متقاضی / مؤسس', 'text', 'مطابق دانشنامه'),
       field('rg-ph-technical-name', 'نام مدیر واحد', 'text', 'در صورت تفاوت با مؤسس'),
-      field('rg-ph-staff-count', 'تعداد نیروی انسانی واحد', 'text', 'در صورت نیاز به گزارش بازدید'),
+      field('rg-ph-unit-manager', 'نام مدیر واحد', 'text', 'مطابق فرم بازدید'),
+      field('rg-ph-unit-license-date', 'تاریخ اخذ مجوز واحد', 'text', 'مطابق مجوز'),
+      field('rg-ph-unit-address', 'نشانی واحد', 'textarea', 'نشانی محل واحد', null, {rows:2}),
+      field('rg-ph-unit-phone', 'تلفن واحد', 'text', 'شماره تماس محل فعالیت'),
+      field('rg-ph-unit-postal-code', 'کد پستی واحد', 'text', '۱۰ رقم'),
+      field('rg-ph-inspector-name', 'نام و نام خانوادگی کارشناس بازدیدکننده', 'text', 'مطابق گزارش بازدید'),
+      field('rg-ph-inspector-father', 'نام پدر کارشناس بازدیدکننده', 'text', 'مطابق مشخصات کارشناس'),
+      field('rg-ph-inspector-degree', 'رشته تحصیلی کارشناس بازدیدکننده', 'text', 'مطابق مدرک تحصیلی'),
+      field('rg-ph-inspector-membership', 'شماره نظام مهندسی / عضویت کارشناس', 'text', 'شماره درج‌شده در فرم بازدید'),
+      field('rg-ph-inspector-work-address', 'نشانی و تلفن محل کار کارشناس', 'textarea', 'مشخصات تماس کارشناس', null, {rows:2}),
+      field('rg-ph-staff-doctorate', 'تعداد کارکنان دارای مدرک دکترا', 'number', 'تعداد'),
+      field('rg-ph-staff-postdoc', 'تعداد کارکنان دارای مدرک فوق‌لیسانس', 'number', 'تعداد'),
+      field('rg-ph-staff-masters', 'تعداد کارکنان دارای مدرک لیسانس', 'number', 'تعداد'),
+      field('rg-ph-staff-bachelors', 'تعداد کارکنان دارای مدرک فوق‌دیپلم', 'number', 'تعداد'),
+      field('rg-ph-staff-diploma', 'تعداد کارکنان دارای مدرک دیپلم', 'number', 'تعداد'),
+      field('rg-ph-staff-under-diploma', 'تعداد کارکنان زیر دیپلم', 'number', 'تعداد'),
       field('rg-ph-lab-equipment', 'امکانات آزمایشگاهی / کارگاهی', 'textarea', 'فهرست تجهیزات و امکانات مرتبط', null, {rows:2}),
       field('rg-ph-it-equipment', 'پایگاه اطلاعاتی و تجهیزات رایانه‌ای', 'textarea', 'شرح امکانات و سامانه‌ها', null, {rows:2}),
       field('rg-ph-inspection', 'نتیجه / نکات بازدید کارشناس', 'textarea', 'خلاصه مشاهده و موارد نیازمند اصلاح', null, {rows:3})
@@ -271,6 +302,10 @@
         updateVisibility(getGroup());
         if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
       });
+      var unitTypeField = byId('rg-ph-unit-type');
+      if (unitTypeField) unitTypeField.addEventListener('change', function () {
+        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+      });
       var estimateBtn = byId('nrc-apply-estimate');
       if (estimateBtn) estimateBtn.addEventListener('click', applyInternalEstimate);
     }
@@ -294,6 +329,23 @@
     if (config.stages.indexOf(byId('rg-request-stage').value) < 0) {
       var defaultStage = config.stages.filter(function(x){return x === 'موافقت اصولی' || x === 'پروانه تأسیس';})[0] || config.stages[0];
       byId('rg-request-stage').value = defaultStage;
+    }
+    if (group === 'CLINIC_PHARMACY') {
+      var unitField = byId('rg-ph-unit-type');
+      var activityUnits = {
+        pharmacy: 'داروخانه گیاه‌پزشکی',
+        clinic_plant: 'کلینیک گیاه‌پزشکی',
+        plant_diagnostic_lab: 'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
+        insectarium: 'انستکتاریوم',
+        bio_control_center: 'مرکز تولید عوامل کنترل بیولوژیک آفات',
+        pest_control_co: 'شرکت دفع آفات نباتی و ضدعفونی',
+        pesticide_distribution_company: 'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
+        pesticide_distribution_rep: 'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
+        pesticide_store: 'فروشگاه آفت‌کش‌های نباتی'
+      };
+      if (unitField && (!profile['rg-ph-unit-type'] || !unitField.value)) {
+        unitField.value = activityUnits[c.actType] || 'داروخانه گیاه‌پزشکی';
+      }
     }
     updateVisibility(group);
     updateInternalEstimate();
