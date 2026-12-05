@@ -2360,6 +2360,14 @@ function renderActiveCaseDocsChecklist() {
         banner.innerHTML = '<b>ارتباط با بایگانی ابری برقرار نشد:</b> ' + escapeHtmlCore(cloudError) +
           '<br><small>تا زمان دریافت فهرست Drive، وضعیت تحویل مدارک تأییدشده محسوب نمی‌شود.</small>';
       }
+      if (typeof window.updateCaseWorkflowArchiveStats === "function") {
+        window.updateCaseWorkflowArchiveStats({
+          required: requiredDocCount,
+          done: doneCount,
+          missing: missing.length,
+          totalFiles: (cloudFiles || []).length
+        });
+      }
     }
 
     driveListPromise.then(function(result) {
