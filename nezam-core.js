@@ -288,7 +288,7 @@ var DEFAULT_DOC_CHECKLISTS = {
     { code: "PLANT_FORM1", title: "فرم شماره ۱: درخواست صدور مجوز تأسیس واحد گیاه‌پزشکی", mandatory: true, stage: "پروانه تأسیس", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱، صفحه چاپی ۳۲" },
     { code: "PLANT_FORM3", title: "فرم شماره ۳: درخواست تمدید مجوز تأسیس یا پروانه بهره‌برداری و درج مشخصات مجوز قبلی", mandatory: true, stage: "تمدید", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۳، صفحه چاپی ۳۴" }
   ],
-  PHARMACY: [
+  PLANT_STORE: [
     { code: "PH_STORE_FORM15", title: "فرم شماره ۱۵: درخواست مجوز تأسیس فروشگاه آفت‌کش‌های نباتی (اشخاص حقوقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["LEGAL","ORG"], unitTypes: ["فروشگاه آفت‌کش‌های نباتی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۵" },
     { code: "PH_STORE_FORM16", title: "فرم شماره ۱۶: درخواست مجوز تأسیس فروشگاه آفت‌کش‌های نباتی (اشخاص حقیقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["INDIVIDUAL"], unitTypes: ["فروشگاه آفت‌کش‌های نباتی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۶" },
     { code: "PH_STORE_PLEDGE", title: "فرم شماره ۵: تعهد محضری متقاضی فروشگاه / شرکت توزیع آفت‌کش‌های نباتی", mandatory: true, stage: "پروانه تأسیس", unitTypes: ["فروشگاه آفت‌کش‌های نباتی","شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی","نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۵ و فرایند صدور مجوز تأسیس" }
@@ -298,10 +298,10 @@ var DEFAULT_DOC_CHECKLISTS = {
     { code: "CL_FORM4", title: "فرم شماره ۴: گزارش فنی بازدید کارشناس برای صدور، تمدید و توسعه پروانه بهره‌برداری", mandatory: true, stage: "پروانه بهره‌برداری / تمدید / توسعه", unitTypes: ["کلینیک گیاه‌پزشکی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۴، صفحه چاپی ۳۵" },
     { code: "CL_FORM5", title: "فرم شماره ۵: تعهد محضری متقاضی کلینیک گیاه‌پزشکی", mandatory: true, stage: "پروانه بهره‌برداری", unitTypes: ["کلینیک گیاه‌پزشکی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۵" },
     { code: "CL_FORM6", title: "فرم شماره ۶: تعهد محضری مسئول فنی", mandatory: true, stage: "پروانه بهره‌برداری", unitTypes: ["کلینیک گیاه‌پزشکی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۶" },
-    { code: "CL_FORM7", title: "فرم شماره ۷: درخواست مجوز تأسیس آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقیقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["INDIVIDUAL"], unitTypes: ["کلینیک گیاه‌پزشکی","آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۷" },
-    { code: "CL_FORM8", title: "فرم شماره ۸: درخواست مجوز تأسیس آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقوقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["LEGAL","ORG"], unitTypes: ["کلینیک گیاه‌پزشکی","آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۸" },
-    { code: "CL_FORM17", title: "فرم شماره ۱۷: درخواست پروانه بهره‌برداری آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقیقی)", mandatory: true, stage: "پروانه بهره‌برداری", entityTypes: ["INDIVIDUAL"], unitTypes: ["کلینیک گیاه‌پزشکی","آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۷" },
-    { code: "CL_FORM18", title: "فرم شماره ۱۸: درخواست پروانه بهره‌برداری آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقوقی)", mandatory: true, stage: "پروانه بهره‌برداری", entityTypes: ["LEGAL","ORG"], unitTypes: ["کلینیک گیاه‌پزشکی","آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۸" },
+    { code: "CL_FORM7", title: "فرم شماره ۷: درخواست مجوز تأسیس آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقیقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["INDIVIDUAL"], unitTypes: ["آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۷" },
+    { code: "CL_FORM8", title: "فرم شماره ۸: درخواست مجوز تأسیس آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقوقی)", mandatory: true, stage: "پروانه تأسیس", entityTypes: ["LEGAL","ORG"], unitTypes: ["آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۸" },
+    { code: "CL_FORM17", title: "فرم شماره ۱۷: درخواست پروانه بهره‌برداری آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقیقی)", mandatory: true, stage: "پروانه بهره‌برداری", entityTypes: ["INDIVIDUAL"], unitTypes: ["آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۷" },
+    { code: "CL_FORM18", title: "فرم شماره ۱۸: درخواست پروانه بهره‌برداری آزمایشگاه تشخیص آفات و بیماری‌های گیاهی (اشخاص حقوقی)", mandatory: true, stage: "پروانه بهره‌برداری", entityTypes: ["LEGAL","ORG"], unitTypes: ["آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱۸" },
     { code: "CL_FORM22", title: "فرم شماره ۲۲: پروانه اشتغال به کار مسئول فنی", mandatory: true, stage: "پروانه بهره‌برداری", unitTypes: ["کلینیک گیاه‌پزشکی","آزمایشگاه تشخیص آفات و بیماری‌های گیاهی"], legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۲۲" }
   ],
   PEST_CONTROL: [
@@ -810,17 +810,7 @@ try {
     var savedSpecs = JSON.parse(localStorage.getItem("nezam636_act_specs_v3"));
     for (var sk in savedSpecs) ACT_SPECS[sk] = savedSpecs[sk];
   }
-  var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
-  if (initialCasesRaw !== null) {
-    var loadedCases = JSON.parse(initialCasesRaw);
-    if (Array.isArray(loadedCases)) casesDB = loadedCases;
-  }
-  var initialLettersRaw = readCanonicalOrMigrateLegacy("nezam636_letters", "nezam636_letters_v6");
-  if (initialLettersRaw !== null) {
-    var loadedLetters = JSON.parse(initialLettersRaw);
-    if (Array.isArray(loadedLetters)) lettersDB = loadedLetters;
-  }
-function mergeSavedDocChecklists(savedDocs) {
+  function mergeSavedDocChecklists(savedDocs) {
   if (!savedDocs || typeof savedDocs !== "object" || Array.isArray(savedDocs)) return;
   // نسخه قبلی بدون حذف در مرورگر نگهداری می‌شود تا مدیر بتواند هر زمان آن را بررسی کند.
   try {
@@ -846,6 +836,17 @@ function mergeSavedDocChecklists(savedDocs) {
     }
   });
 }
+
+var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
+  if (initialCasesRaw !== null) {
+    var loadedCases = JSON.parse(initialCasesRaw);
+    if (Array.isArray(loadedCases)) casesDB = loadedCases;
+  }
+  var initialLettersRaw = readCanonicalOrMigrateLegacy("nezam636_letters", "nezam636_letters_v6");
+  if (initialLettersRaw !== null) {
+    var loadedLetters = JSON.parse(initialLettersRaw);
+    if (Array.isArray(loadedLetters)) lettersDB = loadedLetters;
+  }
 
   if (localStorage.getItem("nezam636_tasks")) tasksDB = JSON.parse(localStorage.getItem("nezam636_tasks"));
   if (localStorage.getItem("nezam636_doc_checklists_v2")) {
