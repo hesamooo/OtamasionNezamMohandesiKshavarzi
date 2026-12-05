@@ -242,6 +242,7 @@
       '<div class="nrc-block"><div class="nrc-grid">' +
       '<label class="nrc-control" id="nrc-stage-control">مرحله مجوز<select id="nrc-permit-stage"></select></label>' +
       '<label class="nrc-control">نوع درخواست<select id="nrc-request-type"></select></label>' +
+      '<label class="nrc-control" id="nrc-expansion-control" hidden>آیا توسعه با افزایش سطح زمین همراه است؟<select id="nrc-expansion-area"><option value="">ابتدا مشخص کنید</option><option value="inside">خیر؛ فقط افزایش ظرفیت در محدوده قبلی</option><option value="expanded">بله؛ افزایش سطح زمین</option></select></label>' +
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
       '</div><div class="nrc-status" id="nrc-project-status"></div></div>' +
       '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی محاسبه‌شده طرح</h4>' +
@@ -451,7 +452,12 @@
       add('CONSULTANT_OPINION', 'نظریه مشاور', 'تأسیس - توسعه', true);
       add('EXPERT_OPINION', 'نظریه کارشناس', 'تأسیس - توسعه', true);
       add('WATER_REASSESSMENT', 'استعلام مجدد تأمین آب به علت افزایش احتمالی مصرف', 'تأسیس - توسعه', true);
-      add('ESTABLISHMENT_INQUIRIES', 'استعلام‌های مرحله تأسیس؛ در صورت افزایش سطح زمین. در توسعه داخل محدوده قبلی و بدون افزایش سطح، استعلام‌های منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیستند.', 'تأسیس - توسعه', false);
+      var expansionArea = String(guideState(c).expansionArea || '');
+      if (expansionArea === 'expanded') {
+        add('ESTABLISHMENT_INQUIRIES', 'استعلام‌های مرحله تأسیس به دلیل افزایش سطح زمین', 'تأسیس - توسعه', true);
+      } else if (!expansionArea) {
+        add('EXPANSION_AREA_DECISION', 'ابتدا مشخص شود توسعه در محدوده قبلی و بدون افزایش سطح است یا با افزایش سطح زمین همراه است؛ استعلام‌های مرحله تأسیس بر همین اساس تعیین می‌شوند.', 'تأسیس - توسعه', false);
+      }
     } else if (stage === 'establishment' && action === 'cancel') {
       add('WRITTEN_REQUEST', 'درخواست کتبی متقاضی برای ابطال', 'تأسیس - ابطال', true);
       add('EXPERT_OPINION', 'نظریه کارشناس', 'تأسیس - ابطال', true);
@@ -528,7 +534,13 @@
       step('تکمیل نقشه و نظریه‌ها', 'نقشه سه‌رنگ و نظریه کارشناس و مشاور را ارائه کنید.', 'کارشناس و مشاور طرح', 'کنترل نقشه سه‌رنگ و نظریه‌ها', 'تکمیل پرونده تغییر نام', 'نقص نقشه یا نظریه کارشناس/مشاور', docs.map(function(d){return d.title;}));
     } else if (action === 'expansion') {
       step('ثبت درخواست توسعه و بررسی محدوده', 'درخواست توسعه و نقشه سه‌رنگ را ارائه کنید. مشخص کنید توسعه داخل محدوده زمین قبلی است یا با افزایش سطح زمین همراه است.', 'دفتر خدمات کشاورزی، مشاور و کارشناس', 'مقایسه محدوده فعلی و محدوده توسعه و بررسی نظریه مشاور و کارشناس', 'تعیین مسیر استعلام‌های توسعه', 'نامشخص بودن اینکه سطح زمین افزایش می‌یابد یا خیر', docs.map(function(d){return d.title;}));
-      step('بررسی استعلام‌ها با توجه به افزایش سطح', 'در هر حالت استعلام مجدد تأمین آب را پیگیری کنید. اگر توسعه بدون افزایش سطح و در محدوده قبلی باشد، استعلام منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیست. اگر سطح زمین افزایش یابد، استعلام‌های مرحله تأسیس باید بررسی و پیگیری شوند.', 'آب منطقه‌ای شهرستان و مراجع استعلام مرحله تأسیس حسب مورد', 'کنترل افزایش مصرف آب و تعیین شمول استعلام‌ها بر اساس افزایش سطح', 'تکمیل استعلام‌های لازم برای توسعه', 'عدم بررسی مجدد تأمین آب یا اشتباه در تشخیص افزایش سطح', docs.map(function(d){return d.title;}));
+      var expansionArea = String(guideState(c).expansionArea || '');
+      var inquiryText = expansionArea === 'inside'
+        ? 'چون توسعه فقط افزایش ظرفیت در محدوده قبلی است و سطح زمین افزایش نمی‌یابد، استعلام منابع طبیعی، محیط زیست، حریم آب، برق، گاز و امور اراضی لازم نیست. با این حال استعلام مجدد تأمین آب الزامی است.'
+        : expansionArea === 'expanded'
+          ? 'به علت افزایش سطح زمین، استعلام‌های مرحله تأسیس نیز باید بررسی و پیگیری شوند؛ استعلام مجدد تأمین آب هم الزامی است.'
+          : 'ابتدا مشخص کنید سطح زمین افزایش می‌یابد یا خیر. در هر دو حالت استعلام مجدد تأمین آب لازم است؛ استعلام‌های دیگر به افزایش سطح زمین وابسته‌اند.';
+      step('بررسی استعلام‌ها با توجه به محدوده توسعه', inquiryText, 'آب منطقه‌ای شهرستان و مراجع استعلام مرحله تأسیس حسب مورد', 'کنترل افزایش مصرف آب و تعیین شمول استعلام‌ها بر اساس افزایش سطح', 'تکمیل استعلام‌های لازم برای توسعه', 'نامشخص بودن وضعیت افزایش سطح یا انجام ندادن استعلام مجدد تأمین آب', docs.map(function(d){return d.title;}));
     } else if (stage === 'operation' && action === 'issue') {
       step('کنترل اعتبار پروانه تأسیس و نقشه', 'پروانه تأسیس دارای اعتبار و نقشه سه‌رنگ را ارائه کنید. تاریخ اعتبار پروانه باید منقضی نشده باشد.', 'دفتر خدمات کشاورزی', 'کنترل تاریخ اعتبار پروانه و تطبیق نقشه سه‌رنگ', 'احراز پیش‌نیازهای پرونده بهره‌برداری', 'انقضای اعتبار پروانه تأسیس یا مغایرت نقشه', docs.map(function(d){return d.title;}));
       step('تکمیل بازدیدها و مستندات مشاور', 'نظریه پنج‌مرحله‌ای مشاور را ارائه کنید؛ مشاور باید در پنج مرحله از تأسیس تا بهره‌برداری از طرح بازدید کرده باشد. برای بازدید کارشناس نیز همکاری کنید.', 'مشاور طرح و کارشناس بازدید', 'کنترل نظریه پنج‌مرحله‌ای و ثبت بازدید کارشناس', 'تکمیل گزارش‌های فنی بهره‌برداری', 'ناقص بودن بازدیدهای پنج‌مرحله‌ای یا نظریه کارشناس', docs.map(function(d){return d.title;}));
@@ -1335,6 +1347,16 @@
         state.permitStage = stageSelect.value;
         requestOptions(c);
         state.requestType = (byId('nrc-request-type') || {}).value || 'issue';
+        updateExpansionVisibility(c);
+        renderDocuments(c);
+      });
+    }
+    var expansionArea = byId('nrc-expansion-area');
+    if (expansionArea && expansionArea.dataset.bound !== '1') {
+      expansionArea.dataset.bound = '1';
+      expansionArea.addEventListener('change', function () {
+        var c = getCase(), state = guideState(c);
+        state.expansionArea = expansionArea.value;
         renderDocuments(c);
       });
     }
@@ -1347,6 +1369,7 @@
         state.requestGroup = getGroup(c);
         state.requestType = request.value;
         state.permitStage = (byId('nrc-permit-stage') || {}).value || state.permitStage || 'establishment';
+        updateExpansionVisibility(c);
         renderDocuments(c);
       });
     }
@@ -1423,6 +1446,16 @@
       (cap > 0 ? fmt(cap, 2) + ' ' + (activity.unit || 'واحد') : 'وارد نشده') + ' | پرونده: ' + (c.code || '—');
   }
 
+  function updateExpansionVisibility(c) {
+    var control = byId('nrc-expansion-control');
+    var select = byId('nrc-expansion-area');
+    if (!control || !select) return;
+    var req = currentRequest(c);
+    var visible = getGroup(c) !== 'CLINIC_PHARMACY' && req.value === 'expansion';
+    control.hidden = !visible;
+    if (visible) select.value = guideState(c).expansionArea || '';
+  }
+
   function render(c) {
     c = c || getCase();
     if (!c) return;
@@ -1440,6 +1473,8 @@
     var state = guideState(c);
     if (byId('nrc-case-question')) byId('nrc-case-question').value = state.question || '';
     if (byId('nrc-permit-stage') && getGroup(c) !== 'CLINIC_PHARMACY') byId('nrc-permit-stage').value = state.permitStage || 'establishment';
+    if (byId('nrc-expansion-area')) byId('nrc-expansion-area').value = state.expansionArea || '';
+    updateExpansionVisibility(c);
     if (byId('nrc-forage-mode')) byId('nrc-forage-mode').value = state.forageMode || 'not_set';
     renderTechnical(c);
     renderDocuments(c);
@@ -1458,6 +1493,7 @@
     var state = Object.assign({}, old.permitGuide || {});
     if (byId('nrc-request-type')) state.requestType = byId('nrc-request-type').value || state.requestType || 'new';
     if (byId('nrc-permit-stage')) state.permitStage = byId('nrc-permit-stage').value || state.permitStage || 'establishment';
+    if (byId('nrc-expansion-area')) state.expansionArea = byId('nrc-expansion-area').value || '';
     state.requestGroup = getGroup(c);
     if (byId('nrc-case-question')) state.question = byId('nrc-case-question').value || '';
     if (byId('nrc-forage-mode')) state.forageMode = byId('nrc-forage-mode').value || 'not_set';
