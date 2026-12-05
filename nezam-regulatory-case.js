@@ -713,6 +713,9 @@
         if (!doc) return false;
         if (Array.isArray(doc.unitTypes) && doc.unitTypes.length && doc.unitTypes.indexOf(unitType) < 0) return false;
         if (Array.isArray(doc.entityTypes) && doc.entityTypes.length && doc.entityTypes.indexOf(entityType) < 0) return false;
+        var docStage = String(doc.stage || '');
+        if (/تأسیس|موافقت اصولی/.test(docStage) && !/بهره‌برداری/.test(docStage)) return false;
+        if (/تمدید/.test(docStage) && !/بهره‌برداری/.test(docStage)) return false;
         var code = String(doc.code || '');
         if (code && existingCodes[code]) return false;
         if (code) existingCodes[code] = true;
