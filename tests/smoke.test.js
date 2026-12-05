@@ -1377,10 +1377,10 @@ test('applicant case center is a single rebuilt workspace that preserves the exi
   assert.match(center, /function buildDirectory/);
   assert.match(center, /function installWrappers/);
   assert.match(center, /function suggestedStep/);
-  assert.equal((center.match(/function bindShell\\(\\)/g) || []).length, 1, 'event delegation must be installed through one handler');
+  assert.equal((center.match(/function bindShell\(\)/g) || []).length, 1, 'event delegation must be installed through one handler');
   const buildShell = center.slice(center.indexOf('function buildShell'), center.indexOf('function buildDirectory'));
-  assert.doesNotMatch(buildShell, /bindShell\\(\\)/, 'buildShell must not bind handlers before wrappers are installed');
-  assert.match(center, /closest\\('#cc3-cards \\[data-case-action\\]'\\)/, 'case-card actions must not intercept inquiry-matrix actions');
+  assert.doesNotMatch(buildShell, /bindShell\(\)/, 'buildShell must not bind handlers before wrappers are installed');
+  assert.match(center, /closest\('#cc3-cards \[data-case-action\]'\)/, 'case-card actions must not intercept inquiry-matrix actions');
   assert.match(center, /data-case-action="open"/);
   assert.match(center, /data-case-action="continue"/);
   assert.match(center, /data-cc-new=/);
