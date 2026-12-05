@@ -298,7 +298,9 @@
       listCaseDocuments: 35000,
       getCaseDocumentContent: 60000,
       uploadCaseDocument: 90000,
+      uploadVersionedCaseDocument: 90000,
       replaceCaseDocument: 90000,
+      activateCaseDocumentVersion: 35000,
       deleteCaseDocument: 35000
     };
     return timeouts[String(action || '')] || 30000;
@@ -314,7 +316,7 @@
       : 'عملیات «' + (action || 'نامشخص') + '» در مهلت ' + Math.round(timeoutMs / 1000) +
         ' ثانیه پاسخ نداد. ممکن است پردازش در Google Apps Script هنوز ادامه داشته باشد؛ پیش از تکرار عملیات، فهرست را بازخوانی کنید.';
     var data = await fetchJsonWithTimeout(payload, timeoutMs, timeoutMessage);
-    var documentActions = ['readDatabase','listCaseDocuments','getCaseDocumentContent','uploadCaseDocument','replaceCaseDocument','deleteCaseDocument'];
+    var documentActions = ['readDatabase','listCaseDocuments','getCaseDocumentContent','uploadCaseDocument','uploadVersionedCaseDocument','activateCaseDocumentVersion','replaceCaseDocument','deleteCaseDocument'];
     if (documentActions.indexOf(String(payload.action || '')) !== -1 && Number(data && data.apiVersion) !== 2) {
       throw new Error('Google Apps Script هنوز نسخه ۲ بایگانی مدارک را اجرا نمی‌کند؛ Code.gs را جایگزین و Web App را به‌روزرسانی کنید.');
     }
