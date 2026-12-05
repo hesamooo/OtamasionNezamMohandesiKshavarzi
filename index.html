@@ -1621,25 +1621,43 @@
          PANE 2: پرونده‌های متقاضیان در ۳ گروه تخصصی (مطابق صفحات ۴ و ۷ راهنمای PDF)
          ===================================================================== -->
     <section id="pane-cases" class="sec-pane">
-      <!-- نوار زیرتب‌های بخش پرونده‌ها -->
-      <div class="card-clean mb-3 py-2">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div class="d-flex flex-wrap gap-2">
-            <button type="button" id="btn-sub-list" class="case-subtab-btn active" onclick="switchCaseSubTab('sub-list')">🔍 ۱. جستجوی پیشرفته متقاضیان</button>
-            <button type="button" id="btn-sub-info" class="case-subtab-btn" onclick="switchCaseSubTab('sub-info')">📝 ۲. ثبت / ویرایش مشخصات و نقاط UTM</button>
-            <button type="button" id="btn-sub-matrix" class="case-subtab-btn" onclick="switchCaseSubTab('sub-matrix')">📊 ۳. ماتریس جامع پیگیری ۷ استعلام</button>
-            <button type="button" id="btn-sub-docs" class="case-subtab-btn" onclick="switchCaseSubTab('sub-docs')">مدارک پرونده و پوشه اختصاصی</button>
-            <button type="button" id="btn-sub-history" class="case-subtab-btn" onclick="switchCaseSubTab('sub-history')">🕒 ۵. سابقه کامل اقدامات (Audit Log)</button>
+      <!-- گردش‌کار یکپارچه پرونده: مراحل به ترتیب ثابت و قابل پیگیری -->
+      <section id="case-workflow-dashboard" class="case-workflow-dashboard">
+        <div class="case-workflow-heading">
+          <div>
+            <div class="case-workflow-eyebrow">مرکز مدیریت پرونده‌های متقاضیان</div>
+            <h2>مسیر رسیدگی پرونده</h2>
+            <p>از تشکیل پرونده تا صدور راهنما، تکمیل مدارک، استعلام‌ها و ثبت سوابق؛ هر مرحله فقط یک کار اصلی دارد.</p>
           </div>
-          <button type="button" class="btn btn-sm btn-success" onclick="startNewCaseWizard('GREENHOUSE_MUSHROOM')">➕ تشکیل پرونده متقاضی جدید</button>
+          <div class="case-workflow-create">
+            <span>تشکیل پرونده جدید</span>
+            <button type="button" onclick="startNewCaseWizard('GREENHOUSE_MUSHROOM')">گلخانه و قارچ</button>
+            <button type="button" onclick="startNewCaseWizard('LIVESTOCK_POULTRY_FISHERIES')">دام، طیور و شیلات</button>
+            <button type="button" onclick="startNewCaseWizard('CLINIC_PHARMACY')">گیاه‌پزشکی</button>
+          </div>
         </div>
-      </div>
+        <div id="case-flow-active-case" class="case-flow-active-case">
+          <span class="case-flow-empty">برای شروع، یک پرونده را انتخاب کنید یا پرونده جدید بسازید.</span>
+        </div>
+        <div class="case-flow-progress">
+          <div class="case-flow-progress-track"><span id="case-flow-progress-fill"></span></div>
+          <div class="case-flow-progress-caption"><span id="case-flow-progress-label">۰ از ۶ مرحله تکمیل</span><span id="case-flow-next-hint">مرحله اول: انتخاب یا تشکیل پرونده</span></div>
+        </div>
+        <nav class="case-flow-steps" aria-label="مراحل رسیدگی پرونده">
+          <button type="button" id="btn-sub-list" class="case-subtab-btn case-flow-step active" data-case-flow-target="sub-list" onclick="switchCaseSubTab('sub-list')"><span class="case-flow-number">۱</span><span class="case-flow-step-text"><b>انتخاب پرونده</b><small>جستجو و تشکیل</small></span></button>
+          <button type="button" id="btn-sub-info" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-info" onclick="switchCaseSubTab('sub-info')"><span class="case-flow-number">۲</span><span class="case-flow-step-text"><b>مشخصات متقاضی و طرح</b><small>هویت، ظرفیت، زمین و مختصات</small></span></button>
+          <button type="button" id="btn-sub-guide" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-guide" onclick="switchCaseSubTab('sub-guide')"><span class="case-flow-number">۳</span><span class="case-flow-step-text"><b>راهنمای مجوز</b><small>قوانین و فرم قابل امضا</small></span></button>
+          <button type="button" id="btn-sub-docs" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-docs" onclick="switchCaseSubTab('sub-docs')"><span class="case-flow-number">۴</span><span class="case-flow-step-text"><b>مدارک و بایگانی</b><small>تحویل و نسخه‌های اسناد</small></span></button>
+          <button type="button" id="btn-sub-matrix" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-matrix" onclick="switchCaseSubTab('sub-matrix')"><span class="case-flow-number">۵</span><span class="case-flow-step-text"><b>استعلام‌ها</b><small>پیگیری ۷ مرجع</small></span></button>
+          <button type="button" id="btn-sub-history" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-history" onclick="switchCaseSubTab('sub-history')"><span class="case-flow-number">۶</span><span class="case-flow-step-text"><b>سوابق پرونده</b><small>اقدامات و تغییرات</small></span></button>
+        </nav>
+      </section>
 
       <!-- زیرتب ۱: فهرست جامع و جستجوی پیشرفته (sub-list) -->
       <div id="sub-list" class="case-subpane active">
         <div class="card-clean">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <strong class="text-success">🔍 ۱. جستجوی چندوجهی متقاضیان (بر اساس نام، شناسه ملی / شماره پرونده، نوع فعالیت و بازه تاریخی ثبت)</strong>
+            <strong class="text-success">فهرست پرونده‌ها و جستجوی متقاضیان</strong>
             <span class="badge bg-success fs-6" id="adv-search-count-badge">0 پرونده</span>
           </div>
 
@@ -1705,7 +1723,7 @@
       <div id="sub-info" class="case-subpane">
         <div class="card-clean">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
-            <strong class="text-success">📝 فرم تخصصی مشخصات متقاضی، محاسبه سرانه فنی و جدول مختصات پایه (X, Y, Z, Zone)</strong>
+            <strong class="text-success">۲. مشخصات متقاضی و اطلاعات طرح</strong>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-sm btn-success" onclick="saveActiveCaseChanges(false)">💾 ذخیره تغییرات پرونده</button>
               <button type="button" class="btn btn-sm btn-primary" onclick="saveActiveCaseChanges(true)">📨 ذخیره و انتقال به صدور نامه</button>
@@ -1902,6 +1920,20 @@
         </div>
       </div>
 
+      <!-- زیرتب ۳: راهنمای مرحله‌ای قوانین و فرم نهایی متقاضی -->
+      <div id="sub-guide" class="case-subpane">
+        <div class="card-clean">
+          <div class="case-pane-heading">
+            <div>
+              <h3>۳. راهنمای قانونی و فرم نهایی متقاضی</h3>
+              <p>مشخصات فنی طرح، مدارک لازم، مراحل اقدام و فرم قابل چاپ و امضا در یک محل.</p>
+            </div>
+            <span class="case-pane-stage">مرحله ۳ از ۶</span>
+          </div>
+          <div id="case-regulatory-workspace"></div>
+        </div>
+      </div>
+
       <!-- زیرتب ۳: ماتریس جامع پیگیری ۷ استعلام (مطابق صفحه ۷ راهنمای PDF) -->
       <div id="sub-matrix" class="case-subpane">
         <!-- هاب مرکزی ۷ استعلام اداری (نمای گرافیکی صفحه ۷ راهنما) -->
@@ -1955,7 +1987,7 @@
         <div class="card-clean">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-              <strong class="text-success d-block">📂 ۲. چک‌لیست الزامی مدارک و بایگانی فایل‌های متقاضی در پوشه اختصاصی</strong>
+              <strong class="text-success d-block">۴. مدارک موردنیاز و بایگانی پرونده</strong>
               <small class="text-muted" id="drive-folder-label">📁 پوشه اختصاصی متقاضی</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
@@ -2052,7 +2084,7 @@
       <!-- زیرتب ۵: سابقه اقدامات انجام‌شده روی پرونده (مطابق صفحه ۴ راهنمای PDF) -->
       <div id="sub-history" class="case-subpane">
         <div class="card-clean">
-          <strong class="text-success d-block mb-2">🕒 ۳. سابقه کامل اقدامات (ثبت خودکار تاریخ، ساعت، شرح اقدام و نام کاربر ثبت‌کننده برای هر پرونده)</strong>
+          <strong class="text-success d-block mb-2">۶. سوابق و تاریخچه اقدامات پرونده</strong>
           <div class="d-flex gap-2 mb-3">
             <input type="text" id="new-history-note-input" class="form-control form-control-sm" placeholder="شرح اقدام جدید (مثلاً: تکمیل مدارک و تحویل نقشه UTM به امور اراضی)..." />
             <button type="button" class="btn btn-sm btn-success px-3" onclick="addManualHistoryNoteToCase()">➕ ثبت اقدام</button>
@@ -3336,9 +3368,10 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261205-regcase-r4"></script>
-  <script src="./nezam-regulatory-case.js?v=20261205-applicant-form-r3"></script>
-  <script src="./nezam-drive-documents.js?v=20261108-drive-only-r3"></script>
+  <script src="./nezam-core.js?v=20261205-case-workflow-r1"></script>
+  <script src="./nezam-regulatory-case.js?v=20261205-applicant-form-r4"></script>
+  <script src="./nezam-drive-documents.js?v=20261205-versioned-docs-r1"></script>
+  <script src="./nezam-case-workflow.js?v=20261205-workflow-r1"></script>
   <script src="./nezam-beneficiary-information.js?v=20261205-beneficiary-r3"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
   <script src="./nezam-customizer.js?v=20261128-applicant-signature-r1"></script>
