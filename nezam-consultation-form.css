@@ -126,3 +126,45 @@
   body.nc-printing .nc-print-page { width:100%; padding:0; }
   @page { size:A4 portrait; margin:12mm; }
 }
+
+/* Detailed consultation clauses */
+.nc-clauses-panel { margin-top:17px; padding:13px; border:1px solid #dfe8e1; border-radius:11px; background:#fbfdfb; }
+.nc-clause-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.nc-clause-toolbar strong { display:block; color:#21432e; font-size:13px; }
+.nc-clause-toolbar small { display:block; color:#78857c; font-size:10px; }
+.nc-clause-row { border:1px solid #dce5de; border-radius:10px; background:#fff; padding:12px; margin-bottom:10px; }
+.nc-clause-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; color:#245338; }
+.nc-clause-row-head strong { font-size:12px; }
+.nc-clause-remove { border:1px solid #efd6d6; border-radius:6px; padding:4px 8px; color:#9b3333; background:#fff7f7; cursor:pointer; font:10px Tahoma,Arial,sans-serif; }
+.nc-clause-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.nc-clause-grid label { display:flex; flex-direction:column; gap:5px; font-size:10px; color:#53665a; font-weight:700; }
+.nc-clause-grid input[type="text"], .nc-clause-grid textarea, .nc-clause-grid input[type="file"] { width:100%; min-width:0; border:1px solid #d6ded8; border-radius:7px; padding:8px; color:#22352a; background:#fff; font:11px Tahoma,Arial,sans-serif; }
+.nc-clause-grid textarea { resize:vertical; line-height:1.9; }
+.nc-clause-explanation { grid-column:span 2; }
+.nc-clause-files small { font-size:9px; color:#79877d; font-weight:400; }
+.nc-clause-search-wrap { display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.nc-clause-search-wrap small { color:#7a877e; font-size:9px; }
+.nc-clause-source-preview { grid-column:1/-1; max-height:190px; overflow:auto; white-space:pre-wrap; direction:rtl; text-align:right; border:1px solid #dce6de; border-radius:7px; background:#f6faf6; padding:9px; color:#415448; font:10px/1.9 Tahoma,Arial,sans-serif; }
+.nc-clause-explained { display:flex!important; flex-direction:row!important; align-items:center; gap:7px!important; margin-top:9px; padding-top:9px; border-top:1px dashed #e2e9e3; cursor:pointer; }
+.nc-clause-explained input { accent-color:#28734a; width:15px; height:15px; }
+.nc-clause-explained span { font-size:10px; color:#27543a; }
+.nc-clause-note { margin-top:7px; font-size:10px; line-height:1.8; color:#728076; }
+.nc-record-subtitle { color:#738178; font-size:9px; margin-top:3px; }
+.nc-print-clauses { width:100%; border-collapse:collapse; table-layout:fixed; font-size:8.5pt; }
+.nc-print-clauses th,.nc-print-clauses td { border:1px solid #666; padding:5px; vertical-align:top; overflow-wrap:anywhere; }
+.nc-print-clauses th { background:#edf1ed; }
+.nc-print-clauses td:nth-child(5) { text-align:justify; }
+@media(max-width:850px) {
+  .nc-clause-grid { grid-template-columns:1fr 1fr; }
+  .nc-clause-explanation { grid-column:span 2; }
+}
+@media(max-width:560px) {
+  .nc-clause-grid { grid-template-columns:1fr; }
+  .nc-clause-explanation,.nc-clause-source-preview { grid-column:span 1; }
+  .nc-clause-toolbar { align-items:flex-start; flex-direction:column; }
+  .nc-clause-toolbar .nc-btn { width:100%; }
+}
+@media print {
+  .nc-print-clauses { font-size:7.5pt; }
+  .nc-print-clauses tr { break-inside:avoid; }
+}
