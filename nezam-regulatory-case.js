@@ -1366,6 +1366,26 @@
     }
   }
 
+  async function persistExistingOperationState(c, successText) {
+    var localSaved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
+    if (typeof window.syncAllDataToDrive !== 'function') {
+      if (typeof window.showToastMsg === 'function') window.showToastMsg('ذخیره محلی انجام شد، اما همگام‌سازی Google Drive در دسترس نیست.', true);
+      return false;
+    }
+    try {
+      var cloudSaved = await window.syncAllDataToDrive(false);
+      if (!cloudSaved) throw new Error('پاسخ همگام‌سازی پایگاه اصلی Drive تأیید نشد.');
+      if (typeof window.showToastMsg === 'function') {
+        window.showToastMsg((successText || 'وضعیت مسیر بهره‌برداری موجود') + ' در پرونده و Google Drive ذخیره شد.' + (localSaved ? '' : ' ذخیره محلی مرورگر تأیید نشد.'), !localSaved);
+      }
+      return true;
+    } catch (error) {
+      console.warn('Existing-operation metadata sync failed:', error);
+      if (typeof window.showToastMsg === 'function') window.showToastMsg('اطلاعات در حافظه محلی ثبت شد، اما همگام‌سازی Drive ناموفق بود: ' + (error.message || String(error)), true);
+      return false;
+    }
+  }
+
   async function generateFinalForm() {
     var c = getCase();
     if (!c) {
@@ -1544,9 +1564,9 @@
         if (previous !== state.landUseChangeStatus && typeof window.logCaseAction === 'function') {
           window.logCaseAction(c, 'وضعیت نتیجه تغییر کاربری در مسیر بهره‌برداری موجود به «' + landUseStatus.options[landUseStatus.selectedIndex].text + '» تغییر کرد.');
         }
-        if (typeof window.saveAllDB === 'function') window.saveAllDB();
         renderExistingOperationControls(c);
         if (typeof window.renderActiveCaseHistory === 'function') window.renderActiveCaseHistory();
+        persistExistingOperationState(c, 'نتیجه تغییر کاربری');
       });
     }
     var landUseReference = byId('nrc-land-use-change-reference');
@@ -1556,7 +1576,7 @@
         var c = getCase();
         if (!c) return;
         guideState(c).landUseChangeReference = landUseReference.value.trim();
-        if (typeof window.saveAllDB === 'function') window.saveAllDB();
+        persistExistingOperationState(c, 'شماره و تاریخ نامه تغییر کاربری');
       });
     }
     var forage = byId('nrc-forage-mode');
