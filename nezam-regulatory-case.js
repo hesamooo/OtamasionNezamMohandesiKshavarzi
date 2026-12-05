@@ -236,7 +236,10 @@
         render(current);
       });
       var stageSelect = byId('rg-request-stage');
-      if (stageSelect) stageSelect.addEventListener('change', function () { updateVisibility(getGroup()); });
+      if (stageSelect) stageSelect.addEventListener('change', function () {
+        updateVisibility(getGroup());
+        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+      });
       var estimateBtn = byId('nrc-apply-estimate');
       if (estimateBtn) estimateBtn.addEventListener('click', applyInternalEstimate);
     }
@@ -263,6 +266,7 @@
     }
     updateVisibility(group);
     updateInternalEstimate();
+    if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
   }
 
   function collect() {
