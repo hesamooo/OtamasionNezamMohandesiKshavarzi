@@ -467,6 +467,7 @@
           if (!input) return;
           input.value = input.tagName === 'SELECT' ? 'ALL' : '';
         });
+        if (byId('cc3-sort')) byId('cc3-sort').value = 'newest';
         renderDirectory();
       }
     });
@@ -482,7 +483,6 @@
       sort.className = 'cc3-sort';
       sort.innerHTML = '<span>مرتب‌سازی</span><select id="cc3-sort"><option value="newest">جدیدترین ابتدا</option><option value="oldest">قدیمی‌ترین ابتدا</option><option value="name">نام متقاضی</option></select>';
       searchRow.appendChild(sort);
-      sort.addEventListener('change', renderDirectory);
     }
   }
 
