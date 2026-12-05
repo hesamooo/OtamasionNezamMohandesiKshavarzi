@@ -1760,7 +1760,20 @@ function renderActiveCaseDocsChecklist() {
   if (folderLbl) folderLbl.textContent = "📁 بایگانی ابری متقاضی: " + safeFolder;
 
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
-  var reqDocs = DOC_CHECKLISTS[sp.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
+  var allDocs = DOC_CHECKLISTS[sp.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
+  var stageControl = document.getElementById("rg-request-stage");
+  var currentStage = String((stageControl && stageControl.value) ||
+    ((c.regulatoryProfile || {})["rg-request-stage"] || ""));
+  var reqDocs = allDocs.filter(function(doc) {
+    if (!doc || !doc.stage || doc.stage === "همه مراحل" || doc.stage === "حسب مورد") return true;
+    if (doc.stage === "شخص حقوقی") return c.entityType === "LEGAL" || c.entityType === "ORG";
+    if (!currentStage) return true;
+    var labels = String(doc.stage).split(/[\/،]/).map(function(x) { return x.trim(); }).filter(Boolean);
+    return labels.some(function(label) {
+      return currentStage.indexOf(label) !== -1 || label.indexOf(currentStage) !== -1;
+    });
+  });
+  var requiredDocCount = reqDocs.filter(function(doc) { return doc.mandatory !== false; }).length;
 
   function bindToolbar() {
     if (!toolbar || toolbar.dataset.bound === "1") return;
@@ -2056,12 +2069,17 @@ function renderActiveCaseDocsChecklist() {
         var safeCode = escapeHtmlCore(d.code);
         var safeTitle = escapeHtmlCore(d.title);
         var filesForDoc = managedFiles.filter(function(file) { return String(file.docCode) === String(d.code); });
-        if (filesForDoc.length) doneCount++;
-        else missing.push(d.title);
+        if (filesForDoc.length) {
+          if (d.mandatory !== false) doneCount++;
+        } else if (d.mandatory !== false) {
+          missing.push(d.title);
+        }
 
         var statusHtml = filesForDoc.length
           ? '<span class="badge bg-success">✅ در Google Drive (' + escapeHtmlCore(toFa(filesForDoc.length)) + ' فایل)</span>'
-          : '<span class="badge bg-danger">❌ مدرک در بایگانی ابری موجود نیست</span>';
+          : (d.mandatory === false
+            ? '<span class="badge bg-secondary">در صورت شمول / اختیاری</span>'
+            : '<span class="badge bg-danger">❌ مدرک الزامی در بایگانی ابری موجود نیست</span>');
 
         var fileActions = filesForDoc.map(function(file) {
           var safeId = escapeHtmlCore(file.fileId || file.id || "");
@@ -2081,7 +2099,9 @@ function renderActiveCaseDocsChecklist() {
 
         rows += '<tr class="' + (filesForDoc.length ? 'table-success' : '') + '">' +
           '<td class="text-center fw-bold">' + escapeHtmlCore(toFa(i + 1)) + '</td>' +
-          '<td><b>' + safeTitle + '</b>' + (d.legalRef ? '<br><small class="text-primary">⚖️ مستند قانونی: ' + escapeHtmlCore(d.legalRef) + '</small>' : '') + '</td>' +
+          '<td><b>' + safeTitle + '</b>' +
+          (d.stage ? '<br><small class="text-muted">مرحله: ' + escapeHtmlCore(d.stage) + '</small>' : '') +
+          (d.legalRef ? '<br><small class="text-primary">⚖️ مستند / مبنا: ' + escapeHtmlCore(d.legalRef) + '</small>' : '') + '</td>' +
           '<td>' + statusHtml + '</td>' +
           '<td><div class="d-flex flex-column gap-1">' +
           '<label class="btn btn-sm btn-primary fw-bold m-0" style="cursor:pointer;">📤 افزودن فایل<input type="file" multiple data-doc-action="upload" data-doc-code="' + safeCode + '" data-doc-title="' + safeTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp" hidden></label>' +
@@ -2187,7 +2207,7 @@ function renderActiveCaseDocsChecklist() {
 
       if (missing.length === 0) {
         banner.className = "alert alert-success fw-bold mb-3";
-        banner.textContent = "🎉 پرونده «" + String(c.name || "") + "» کامل است و تمامی " + toFa(reqDocs.length) + " عنوان مدرک در Google Drive موجود است.";
+        banner.textContent = "🎉 مدارک الزامی مرحله انتخاب‌شده برای پرونده «" + String(c.name || "") + "» کامل است (" + toFa(requiredDocCount) + " عنوان الزامی).";
       } else {
         var badges = "";
         for (var m = 0; m < missing.length; m++) {
