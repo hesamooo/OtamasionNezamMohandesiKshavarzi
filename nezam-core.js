@@ -749,10 +749,36 @@ try {
     var loadedLetters = JSON.parse(initialLettersRaw);
     if (Array.isArray(loadedLetters)) lettersDB = loadedLetters;
   }
+function mergeSavedDocChecklists(savedDocs) {
+  if (!savedDocs || typeof savedDocs !== "object" || Array.isArray(savedDocs)) return;
+  // نسخه قبلی بدون حذف در مرورگر نگهداری می‌شود تا مدیر بتواند هر زمان آن را بررسی کند.
+  try {
+    var backupKey = "nezam636_doc_checklists_legacy_backup_20261205";
+    if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify(savedDocs));
+  } catch (backupError) {}
+  Object.keys(savedDocs).forEach(function(group) {
+    var saved = savedDocs[group];
+    var sourceDefaults = DEFAULT_DOC_CHECKLISTS[group];
+    if (Array.isArray(sourceDefaults) && Array.isArray(saved)) {
+      var defaultCodes = {};
+      sourceDefaults.forEach(function(doc) { if (doc && doc.code) defaultCodes[String(doc.code)] = true; });
+      var customByCode = {};
+      saved.forEach(function(doc) {
+        if (!doc || !doc.code) return;
+        var code = String(doc.code);
+        // فقط مدارکی که خود مدیر با ابزار «افزودن مدرک» ساخته حفظ می‌شوند.
+        if (code.indexOf("CDOC_") === 0 && !defaultCodes[code]) customByCode[code] = doc;
+      });
+      DOC_CHECKLISTS[group] = sourceDefaults.concat(Object.keys(customByCode).map(function(code) { return customByCode[code]; }));
+    } else if (Array.isArray(saved) && !Array.isArray(sourceDefaults)) {
+      DOC_CHECKLISTS[group] = saved;
+    }
+  });
+}
+
   if (localStorage.getItem("nezam636_tasks")) tasksDB = JSON.parse(localStorage.getItem("nezam636_tasks"));
   if (localStorage.getItem("nezam636_doc_checklists_v2")) {
-    var loadedDocs = JSON.parse(localStorage.getItem("nezam636_doc_checklists_v2"));
-    for (var dk in loadedDocs) DOC_CHECKLISTS[dk] = loadedDocs[dk];
+    mergeSavedDocChecklists(JSON.parse(localStorage.getItem("nezam636_doc_checklists_v2")));
   }
   if (localStorage.getItem("nezam636_active_case_id") !== null) {
     activeCaseId = localStorage.getItem("nezam636_active_case_id");
@@ -2691,8 +2717,7 @@ window.reloadAllStateFromLocalStorage = function() {
       if (Array.isArray(loadedTasks)) tasksDB = loadedTasks;
     }
     if (localStorage.getItem("nezam636_doc_checklists_v2")) {
-      var loadedDocs = JSON.parse(localStorage.getItem("nezam636_doc_checklists_v2"));
-      for (var dk in loadedDocs) DOC_CHECKLISTS[dk] = loadedDocs[dk];
+      mergeSavedDocChecklists(JSON.parse(localStorage.getItem("nezam636_doc_checklists_v2")));
     }
     if (localStorage.getItem("nezam636_active_case_id") !== null) {
       activeCaseId = localStorage.getItem("nezam636_active_case_id");
