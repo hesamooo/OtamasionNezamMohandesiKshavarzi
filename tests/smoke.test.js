@@ -22,7 +22,7 @@ test('package and TypeScript configuration are valid JSON', () => {
 });
 
 test('main JavaScript modules have valid syntax', () => {
-  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
+  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-beneficiary-information.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
     assert.doesNotThrow(() => new Function(read(file)), file);
   }
 });
@@ -1356,6 +1356,25 @@ test('DXF controls are backed by a loaded module and automatic unit detection is
   assert.ok(source.includes('function detectDxfUnitScale'));
 });
 
+
+test('beneficiary delivery records use the shared official office letterhead for printing', () => {
+  const source = read('nezam-beneficiary-information.js');
+  const html = read('index.html');
+  const start = source.indexOf('function printHtml(record)');
+  const end = source.indexOf('function printRecord(record)', start);
+  assert.ok(start >= 0 && end > start, 'beneficiary print renderer must exist');
+  const printSource = source.slice(start, end);
+  assert.match(printSource, /window\\.buildSingleA4HTML/);
+  assert.match(printSource, /window\\.buildPaperExportCss/);
+  assert.match(printSource, /querySelector\\('\.lh-top'\\)/);
+  assert.match(printSource, /querySelector\\('\.lh-foot'\\)/);
+  assert.match(printSource, /nbi-print-header/);
+  assert.match(printSource, /nbi-print-footer/);
+  assert.match(printSource, /@page\\{size:A4;margin:42mm 10mm 29mm/);
+  assert.match(printSource, /تحویل\\-دهنده \\/ مسئول دفتر/);
+  assert.match(printSource, /دریافت\\-کننده \\/ بهره\\-بردار/);
+  assert.match(html, /nezam-beneficiary-information\\.js\\?v=20261206-office-letterhead-r4/);
+});
 
 test('applicant case center is a single rebuilt workspace that preserves the existing case data and business controls', () => {
   const html = read('index.html');
