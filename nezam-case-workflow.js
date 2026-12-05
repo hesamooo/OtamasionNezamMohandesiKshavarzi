@@ -66,7 +66,7 @@
     if (!identityComplete) return 'sub-info';
     var guide = getPermitState(c);
     if (!guide.formFileId || guide.status !== 'generated-and-archived') return 'sub-guide';
-    if (!ARCHIVE_STATS || ARCHIVE_STATS.caseId !== String(c.id) || !ARCHIVE_STATS.required || ARCHIVE_STATS.done < ARCHIVE_STATS.required) return 'sub-docs';
+    if (!ARCHIVE_STATS || ARCHIVE_STATS.caseId !== String(c.id) || Number(ARCHIVE_STATS.done || 0) < Number(ARCHIVE_STATS.required || 0)) return 'sub-docs';
     var agencies = ['water','elec','road','gas','env','natres','vet'];
     var inquiries = c.inquiries || {};
     if (!agencies.every(function (key) { return inquiries[key] && inquiries[key] !== 'NONE'; })) return 'sub-matrix';
@@ -79,7 +79,6 @@
     var guide = getPermitState(c);
     var guideComplete = !!(guide.formFileId && guide.status === 'generated-and-archived');
     var docsComplete = !!(ARCHIVE_STATS && ARCHIVE_STATS.caseId === String(c.id) &&
-      Number(ARCHIVE_STATS.required || 0) > 0 &&
       Number(ARCHIVE_STATS.done || 0) >= Number(ARCHIVE_STATS.required || 0));
     var agencies = ['water','elec','road','gas','env','natres','vet'];
     var inquiries = c.inquiries || {};
