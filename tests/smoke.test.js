@@ -1565,7 +1565,7 @@ test('direct existing-operation cases require land-use approval before the ordin
   assert.match(center, /!guideComplete\(currentCase\)/);
   assert.match(center, /استعلام‌های مرحله تأسیس در مسیر بهره‌برداری موجود مطالبه نمی‌شوند/);
   assert.match(core, /function getCaseChecklistDocumentDefinitions\(c\)/);
-  assert.match(core, /guide\.documents\.forEach/);
+  assert.match(core, /guide\.documents\.filter/);
   assert.match(core, /getCaseChecklistDocumentDefinitions\(current\)/);
 
   assert.match(html, /nezam-core\.js\?v=20261206-existing-operation-/);
