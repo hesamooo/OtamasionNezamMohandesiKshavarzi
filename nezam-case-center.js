@@ -160,9 +160,7 @@
     state.current = 'sub-list';
     decorateInfoForm();
     buildDirectory();
-    bindShell();
     state.mounted = true;
-    render();
   }
 
   function buildDirectory() {
