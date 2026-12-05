@@ -243,8 +243,8 @@
   function printHtml(record) {
     var brand=window.brandCfg || {};
     var title=record.title || 'اطلاعات ارائه‌شده به بهره‌بردار';
-    var header=(brand.orgSubtitle || 'سازمان نظام مهندسی کشاورزی و منابع طبیعی') +
-      '<br>' + (brand.officeName || 'دفتر خدمات کشاورزی و منابع طبیعی');
+    var header=esc(brand.orgSubtitle || 'سازمان نظام مهندسی کشاورزی و منابع طبیعی') +
+      '<br>' + esc(brand.officeName || 'دفتر خدمات کشاورزی و منابع طبیعی');
     var items=(record.items || []).map(function(item,index){
       return '<section class="item"><h3>' + esc(fa(index+1)) + '. ' + esc(item.title) + '</h3>' +
         (item.source ? '<div class="source">مستند / مرجع: ' + esc(item.source) + '</div>' : '') +
