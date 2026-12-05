@@ -1221,7 +1221,8 @@
       setStatus('در حال جست‌وجوی ضوابط و دستورالعمل‌های متناسب با طرح…', true);
       var retrieved = await searchLegal(c, request);
       if (current !== generation || String((getCase() || {}).id || '') !== caseId) return;
-      var guide = await aiSteps(c, request, docs, retrieved, metrics);
+      var structuredOfficeRules = getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES';
+      var guide = structuredOfficeRules ? null : await aiSteps(c, request, docs, retrieved, metrics);
       if (current !== generation || String((getCase() || {}).id || '') !== caseId) return;
       if (!guide) {
         guide = {
