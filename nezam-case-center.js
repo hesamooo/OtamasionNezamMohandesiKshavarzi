@@ -603,6 +603,7 @@
   window.updateCaseWorkflowArchiveStats = function (stats) {
     var c = activeCase();
     if (!c || !stats || typeof stats !== 'object') return;
+    if (stats.caseId && String(stats.caseId) !== String(c.id)) return;
     state.archiveStats = Object.assign({}, stats, {
       caseId: String(c.id),
       updatedAt: Date.now()
