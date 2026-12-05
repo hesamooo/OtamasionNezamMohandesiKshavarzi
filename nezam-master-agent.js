@@ -28,7 +28,6 @@
     case_form: 'pane-cases',
     case_matrix: 'pane-cases',
     case_documents: 'pane-cases',
-    consultation: 'pane-consultation',
     croquis: 'pane-croquis',
     letters: 'pane-letters',
     print: 'pane-print',
@@ -44,7 +43,6 @@
     case_form: 'فرم مشخصات پرونده',
     case_matrix: 'ماتریس استعلام‌ها',
     case_documents: 'چک‌لیست مدارک پرونده',
-    consultation: 'فرم مشاوره مجوز',
     croquis: 'کروکی UTM',
     letters: 'دبیرخانه',
     print: 'چاپ و فرم‌ها',
@@ -143,7 +141,7 @@
         properties: {
           section: {
             type: 'STRING',
-            enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'consultation', 'croquis', 'letters', 'print', 'office', 'ai', 'guide'],
+            enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'croquis', 'letters', 'print', 'office', 'ai', 'guide'],
             description: 'کلید صفحه مقصد'
           }
         },
