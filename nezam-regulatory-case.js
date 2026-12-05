@@ -229,13 +229,18 @@
       panel = byId(PANEL_ID);
       if (!panel) return;
       var groupSelect = byId('c-main-group');
-      if (groupSelect) groupSelect.addEventListener('change', function () { render(getActive()); });
+      if (groupSelect) groupSelect.addEventListener('change', function () {
+        var current = getActive();
+        var pending = collect();
+        if (current && pending) current.regulatoryProfile = pending;
+        render(current);
+      });
       var stageSelect = byId('rg-request-stage');
       if (stageSelect) stageSelect.addEventListener('change', function () { updateVisibility(getGroup()); });
       var estimateBtn = byId('nrc-apply-estimate');
       if (estimateBtn) estimateBtn.addEventListener('click', applyInternalEstimate);
     }
-    var group = String(c.mainGroup || getGroup());
+    var group = String((byId('c-main-group') || {}).value || c.mainGroup || getGroup());
     var config = groupConfig(group);
     var profile = ensureProfile(c);
     byId('nrc-group-title').textContent = config.title;
@@ -252,7 +257,7 @@
       else if (inputs[i].tagName === 'SELECT' && inputs[i].options.length) inputs[i].selectedIndex = 0;
       else inputs[i].value = '';
     }
-    if (!profile['rg-request-stage']) {
+    if (config.stages.indexOf(byId('rg-request-stage').value) < 0) {
       var defaultStage = config.stages.filter(function(x){return x === 'موافقت اصولی' || x === 'پروانه تأسیس';})[0] || config.stages[0];
       byId('rg-request-stage').value = defaultStage;
     }
@@ -271,6 +276,8 @@
     }
     values.updatedAt = new Date().toISOString();
     values.group = getGroup();
+    var currentProfile = ensureProfile(getActive());
+    if (currentProfile.internalEstimate) values.internalEstimate = currentProfile.internalEstimate;
     values.sourceNote = groupConfig(values.group).source;
     return values;
   }
