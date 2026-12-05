@@ -1190,43 +1190,7 @@ function updateAiBadgeStatus(online) {
 }
 
 // پایگاه دانش قوانین محلی مرکز ۶۳۶ (پشتیبان آفلاین)
-var AI_KNOWLEDGE_BASE = [
-  {
-    keywords: ['گلخانه', 'صیفی', 'سبزی', 'سازه', 'اسپانیایی'],
-    answer:
-      'احداث گلخانه سبزی و صیفی در شهرستان خفر:\n• حداقل زمین مورد نیاز: ۳۰۰۰ متر مربع (سازه مفید حداقل ۱۰۰۰ متر مربع)\n• استعلام‌های الزامی: امور آب (تأمین ۵۰۰۰ لیتر آب در شبانه‌روز در هکتار)، شرکت گاز یا نفت، جهاد کشاورزی و محیط زیست.',
-  },
-  {
-    keywords: ['قارچ', 'کمپوست'],
-    answer:
-      'پرورش قارچ خوراکی دکمه‌ای:\n• حداقل ظرفیت مجاز صدور پروانه: ۵۰ تن در سال\n• نیاز آبی: ۵۰۰ لیتر در شبانه‌روز\n• مدارک مورد نیاز: سند مالکیت یا اجاره‌نامه رسمی، کروکی UTM عرصه، آزمایش آب و تأییدیه نظام مهندسی.',
-  },
-  {
-    keywords: ['گوسفند', 'بره', 'پرواری', 'داشتی'],
-    answer:
-      'دامپروری گوسفند و بره در خفر:\n• حداقل ظرفیت پرواربندی: ۱۰۰ رأس | حداقل مساحت زمین: ۱۲۰۰ متر مربع\n• گوسفند داشتی: حداقل ۵۰ رأس | زمین مورد نیاز: ۱۰۰۰ متر مربع\n• فواصل قانونی: رعایت حداقل حریم ۵۰۰ متری از مرز روستا و مراکز مسکونی طبق دستورالعمل نظام دامپروری.',
-  },
-  {
-    keywords: ['گاو', 'شیری', 'گوساله'],
-    answer:
-      'گاوداری شیری و پرواری:\n• حداقل ظرفیت گوساله پرواری: ۵۰ رأس\n• حداقل ظرفیت گاو شیری: ۲۰ رأس مولد\n• الزامات: رعایت حریم راه، تأمین آب شرب استاندارد، حریم زیست‌محیطی و اخذ استعلام دامپزشکی.',
-  },
-  {
-    keywords: ['مرغ', 'مرغداری', 'طیور', 'گوشتی', 'تخمگذار'],
-    answer:
-      'مرغداری گوشتی و تخم‌گذار:\n• حداقل ظرفیت گوشتی: ۲۰,۰۰۰ قطعه در دوره\n• حداقل مساحت عرصه: ۵۰۰۰ متر مربع\n• فواصل بهداشتی: حداقل ۱۰۰۰ متر از مرغداری‌های هم‌نوع و ۲۰۰۰ متر از کانون‌های جمعیتی و مزارع مرغ مادر.',
-  },
-  {
-    keywords: ['داروخانه', 'گیاهپزشکی', 'سموم', 'کلینیک'],
-    answer:
-      'تأسیس داروخانه و کلینیک گیاهپزشکی در خفر:\n• شرایط متقاضی: کارشناس یا کارشناس ارشد گیاهپزشکی عضو سازمان نظام مهندسی با رتبه معتبر\n• چک‌لیست: فرم ۱۸ بندی بازرسی، سند یا اجاره‌نامه با کاربری تجاری/خدماتی، تهویه استاندارد، کپسول آتش‌نشانی و انبار ایمن سموم.',
-  },
-  {
-    keywords: ['کروکی', 'utm', 'جی پی اس', 'ابعاد', 'زون'],
-    answer:
-      'ضوابط کروکی UTM مرکز ۶۳۶ خفر:\n• زون غالب شهرستان خفر: Zone 39R در نیمکره شمالی (بیضوی WGS84)\n• فرمت استاندارد نقاط: X,Y,Z,Zone (مثال چپ‌به‌راست: 645120,3198450,1150,39)\n• شیت چاپی کروکی به صورت خودکار در ۲ برگ تفکیک می‌شود.',
-  },
-];
+var AI_KNOWLEDGE_BASE = []; // پاسخ‌های قانونی ثابت و بدون ارجاع غیرفعال شدند؛ مبنا مخزن منبع‌محور است.
 
 // موتور آفلاین استخراج اطلاعات با عبارات باقاعده (همراه با فرمت X,Y,Z,Zone چپ‌به‌راست)
 function localOfflineExtractFields(rawText) {
@@ -1703,12 +1667,41 @@ async function aiSendChatMessage() {
   var q = input.value.trim();
   if (!q) return;
 
-  // ارسال خلاصه پرونده به Gemini فقط با رضایت صریح کاربر از طریق چک‌باکس.
+  // قوانین و دستورالعمل‌های دفتر از مخزن منبع‌محور بازیابی می‌شوند؛ نبود نتیجه به معنی نبود حکم قانونی نیست.
+  var legalRetrieval = { context: '', sources: [], hits: [] };
+  try {
+    if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.buildContext === 'function') {
+      legalRetrieval = await window.Nezaam636Knowledge.buildContext(q, 9000);
+    }
+  } catch (retrievalError) {
+    console.warn('Nezam636 legal knowledge retrieval failed:', retrievalError);
+  }
+
+  var internalSourcesHtml = '';
+  if (legalRetrieval.sources && legalRetrieval.sources.length) {
+    internalSourcesHtml = '<div class="mt-2 pt-2 border-top small text-muted">' +
+      '<b>منابع داخلی دفتر:</b> ' +
+      legalRetrieval.sources.map(function (source) {
+        var label = '[' + escapeHtml(source.ref || '') + '] ' + escapeHtml(source.source || 'سند بدون عنوان');
+        var meta = [source.issuer, source.effectiveDate, source.category].filter(Boolean).map(escapeHtml).join(' · ');
+        return '<div class="mt-1">' + label + (meta ? '<div class="text-muted ms-3">' + meta + '</div>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+
   var promptForModel = q;
+  if (legalRetrieval.context) {
+    promptForModel += '\n\n--- اسناد داخلی بازیابی‌شده از مخزن قوانین دفتر ---\n' +
+      legalRetrieval.context +
+      '\n--- پایان اسناد داخلی ---\n' +
+      'دستور پاسخ: برای مسائل قانونی و فرایندهای مجوز، ابتدا به همین اسناد داخلی استناد کن. هر ادعای قانونی، عدد، مهلت، شرط، فاصله یا مدرک باید با شناسه [S#] پشتیبانی شود و در صورت وجود شماره ماده، بند و صفحه را ذکر کن. اصطلاحات خود سند را حفظ کن. سال صدور سند را آشکار کن؛ سند قدیمی را بدون مدرک جدید، مقرره جاری معرفی نکن. متن صریح منبع، محاسبه، برداشت کارشناسی و اطلاعات تأییدنشده را از هم جدا کن. اگر اسناد پاسخ کافی ندارند، صریحاً بگو در مخزن پاسخ مستند پیدا نشد و هیچ حدنصاب یا الزام قانونی نساز. جستجوی وب فقط برای بررسی اصلاحیه یا وضعیت جاری است و باید از منبع داخلی تفکیک شود.';
+  } else {
+    promptForModel += '\n\nیادآوری: در مخزن قوانین داخلیِ قابل جستجو برای این پرسش نتیجه‌ای بازیابی نشد. درباره حکم قانونی، عدد، مهلت یا شرط قطعی حدس نزن؛ نبود نتیجه را اعلام کن و در صورت دسترسی، منبع رسمی جاری را جداگانه بررسی کن.';
+  }
+
+  // ارسال خلاصه پرونده به Gemini فقط با رضایت صریح کاربر از طریق چک‌باکس.
   try {
     var contextToggle = document.getElementById('ai-case-context-toggle');
     if (contextToggle && contextToggle.checked && typeof window.buildNezam636AIContext === 'function') {
-      // رضایت به اشتراک‌گذاری فقط برای همین پیام معتبر است و پس از مصرف خاموش می‌شود.
       contextToggle.checked = false;
       var caseContext = window.buildNezam636AIContext();
       if (caseContext) {
@@ -1732,7 +1725,7 @@ async function aiSendChatMessage() {
 
   var botLoadingDiv = document.createElement('div');
   botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-secondary small';
-  botLoadingDiv.innerHTML = '🤖 <i>در حال ارتباط و دریافت پاسخ از مدل <code>' + escapeHtml(selectedModel) + '</code>...</i>';
+  botLoadingDiv.innerHTML = '🤖 <i>در حال بررسی اسناد داخلی و دریافت پاسخ از مدل <code>' + escapeHtml(selectedModel) + '</code>...</i>';
   history.appendChild(botLoadingDiv);
   history.scrollTop = history.scrollHeight;
 
@@ -1744,27 +1737,22 @@ async function aiSendChatMessage() {
           var hItem = aiChatHistoryBuffer[hi];
           directContents.push({
             role: hItem.role === 'user' ? 'user' : 'model',
-            parts: [{ text: hItem.text || '' }],
+            parts: [{ text: hItem.text || '' }]
           });
         }
       }
-      directContents.push({
-        role: 'user',
-        parts: [{ text: promptForModel }],
-      });
+      directContents.push({ role: 'user', parts: [{ text: promptForModel }] });
 
       var directChatResult = await fetchDirectGeminiWithFallback(
         userKey,
         {
           contents: directContents,
           systemInstruction: {
-            parts: [
-              {
-                text: 'شما مشاور و کارشناس رسمی نظام مهندسی کشاورزی ۶۳۶ شهرستان خفر استان فارس هستید. پاسخ دقیق و فارسی بدهید. درباره قوانین و ضوابط جاری از جستجوی وب و منابع معتبر استفاده کنید؛ اگر منبع معتبر در دسترس نیست، عدم قطعیت را روشن اعلام کنید و حدنصاب، فاصله یا الزام قانونی را حدس نزنید.',
-              },
-            ],
+            parts: [{
+              text: 'شما مشاور فنی و اداری مرکز خدمات کشاورزی ۶۳۶ شهرستان خفر هستید. پاسخ فارسی و دقیق بدهید. هرگاه متن «اسناد داخلی بازیابی‌شده» در پیام کاربر وجود دارد، برای مقررات دفتر آن را مبنا قرار دهید و شناسه [S#] را حفظ کنید. سند تاریخی را بدون تأیید اصلاحیه‌ها جاری تلقی نکنید. اگر منبع کافی نیست، صریحاً بگویید پاسخ مستندی در مخزن یافت نشد؛ عدد، مهلت، فاصله یا الزام قانونی نسازید. جستجوی وب را فقط برای تکمیل یا بررسی وضعیت جاری به کار ببرید و منابع وب را از اسناد داخلی جدا کنید.'
+            }]
           },
-          tools: [{ googleSearch: {} }],
+          tools: [{ googleSearch: {} }]
         },
         selectedModel
       );
@@ -1801,21 +1789,17 @@ async function aiSendChatMessage() {
           setStoredGeminiModel(activeChatModel);
           var selEl = document.getElementById('gemini-model-select');
           if (selEl) selEl.value = activeChatModel;
-
           aiChatHistoryBuffer.push({ role: 'user', text: q });
           aiChatHistoryBuffer.push({ role: 'model', text: candidateText });
           var directFmtText = formatMarkdownToHtml(candidateText);
-
           botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
           botLoadingDiv.innerHTML =
             '<div class="d-flex justify-content-between align-items-center mb-1">' +
             '<b class="text-success">🤖 کارشناس هوشمند مرکز ۶۳۶ (' + escapeHtml(activeChatModel) + '):</b>' +
-            '<span class="badge ' + (directGroundingChunks.length ? 'bg-success-subtle text-success' : 'bg-light text-secondary') +
-            ' border" style="font-size:10px;">' + (directGroundingChunks.length ? '🔎 جستجوی وب و منبع' : 'پاسخ بدون منبع برخط') + '</span>' +
-            '</div>' +
-            directFmtText +
-            directSourcesHtml;
-
+            '<span class="badge ' + (directGroundingChunks.length || legalRetrieval.sources.length ? 'bg-success-subtle text-success' : 'bg-light text-secondary') +
+            ' border" style="font-size:10px;">' +
+            (legalRetrieval.sources.length ? '📚 استناد به مخزن داخلی' : (directGroundingChunks.length ? '🔎 جستجوی وب و منبع' : 'بدون منبع بازیابی‌شده')) +
+            '</span></div>' + directFmtText + internalSourcesHtml + directSourcesHtml;
           history.scrollTop = history.scrollHeight;
           updateAiBadgeStatus(true);
           return;
@@ -1828,12 +1812,8 @@ async function aiSendChatMessage() {
 
   if (!isStaticHostEnvironment()) {
     try {
-      var headers = {
-        'Content-Type': 'application/json',
-        'x-gemini-model': selectedModel,
-      };
+      var headers = { 'Content-Type': 'application/json', 'x-gemini-model': selectedModel };
       if (userKey) headers['x-gemini-api-key'] = userKey;
-
       var res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: headers,
@@ -1842,19 +1822,16 @@ async function aiSendChatMessage() {
           history: aiChatHistoryBuffer,
           apiKey: userKey,
           model: selectedModel,
-          useSearch: true,
-        }),
+          useSearch: true
+        })
       });
-
       if (res.ok) {
         var data = await res.json();
         if (data && data.text) {
           aiChatHistoryBuffer.push({ role: 'user', text: q });
           aiChatHistoryBuffer.push({ role: 'model', text: data.text });
-
           var formattedText = formatMarkdownToHtml(data.text);
           var modelUsed = data.model || selectedModel;
-
           var sourcesHtml = '';
           if (data.groundingChunks && data.groundingChunks.length > 0) {
             var links = [];
@@ -1862,38 +1839,24 @@ async function aiSendChatMessage() {
               var chunk = data.groundingChunks[i];
               if (chunk && chunk.web && chunk.web.uri) {
                 var title = chunk.web.title || chunk.web.uri;
-                links.push(
-                  '<a href="' +
-                    escapeHtml(chunk.web.uri) +
-                    '" target="_blank" rel="noopener noreferrer" class="badge bg-light text-primary text-truncate border me-1 my-1 d-inline-block" style="max-width:240px;" title="' +
-                    escapeHtml(title) +
-                    '">🔗 ' +
-                    escapeHtml(title) +
-                    '</a>'
-                );
+                links.push('<a href="' + escapeHtml(chunk.web.uri) +
+                  '" target="_blank" rel="noopener noreferrer" class="badge bg-light text-primary text-truncate border me-1 my-1 d-inline-block" style="max-width:240px;" title="' +
+                  escapeHtml(title) + '">🔗 ' + escapeHtml(title) + '</a>');
               }
             }
-            if (links.length > 0) {
-              sourcesHtml =
-                '<div class="mt-2 pt-2 border-top small text-muted">' +
-                '<div class="fw-bold mb-1">🔍 منابع مستند و جستجوی برخط ضوابط:</div>' +
-                links.join(' ') +
-                '</div>';
+            if (links.length) {
+              sourcesHtml = '<div class="mt-2 pt-2 border-top small text-muted">' +
+                '<div class="fw-bold mb-1">🔍 منابع جستجوی وب:</div>' + links.join(' ') + '</div>';
             }
           }
-
           botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
           botLoadingDiv.innerHTML =
             '<div class="d-flex justify-content-between align-items-center mb-1">' +
             '<b class="text-success">🤖 کارشناس هوشمند مرکز ۶۳۶ (' + escapeHtml(modelUsed) + '):</b>' +
-            '<span class="badge ' + (data.groundingChunks && data.groundingChunks.length ? 'bg-success-subtle text-success' : (data.fallback ? 'bg-warning-subtle text-warning' : 'bg-light text-secondary')) +
+            '<span class="badge ' + (legalRetrieval.sources.length ? 'bg-success-subtle text-success' : (data.groundingChunks && data.groundingChunks.length ? 'bg-success-subtle text-success' : (data.fallback ? 'bg-warning-subtle text-warning' : 'bg-light text-secondary'))) +
             ' border" style="font-size:10px;">' +
-            (data.groundingChunks && data.groundingChunks.length ? '🔎 منابع جستجوی وب' : (data.fallback ? 'پاسخ پشتیبان محلی' : 'بدون منبع برخط')) +
-            '</span>' +
-            '</div>' +
-            formattedText +
-            sourcesHtml;
-
+            (legalRetrieval.sources.length ? '📚 استناد به مخزن داخلی' : (data.groundingChunks && data.groundingChunks.length ? '🔎 منابع وب' : (data.fallback ? 'پاسخ پشتیبان' : 'بدون منبع'))) +
+            '</span></div>' + formattedText + internalSourcesHtml + sourcesHtml;
           history.scrollTop = history.scrollHeight;
           updateAiBadgeStatus(true);
           return;
@@ -1904,32 +1867,21 @@ async function aiSendChatMessage() {
     }
   }
 
-  var respText = '';
-  var qLower = q.toLowerCase();
-  for (var kIdx = 0; kIdx < AI_KNOWLEDGE_BASE.length; kIdx++) {
-    var item = AI_KNOWLEDGE_BASE[kIdx];
-    for (var k = 0; k < item.keywords.length; k++) {
-      if (qLower.indexOf(item.keywords[k]) !== -1) {
-        respText = item.answer;
-        break;
-      }
-    }
-    if (respText) break;
+  // حالت آفلاین فقط متن‌های واقعاً بازیابی‌شده از اسناد را نمایش می‌دهد؛ اعداد ثابت قدیمی، حکم جاری تلقی نمی‌شوند.
+  var respText;
+  if (legalRetrieval.context) {
+    respText = 'نتیجه جستجو در اسناد داخلی (بدون تفسیر قطعی):\n\n' + legalRetrieval.context +
+      '\n\nاین قطعه‌ها عین متن‌های بازیابی‌شده از اسناد هستند. قبل از اعلام الزام جاری، تاریخ و اعتبار سند و اصلاحیه‌های بعدی را کنترل کنید.';
+  } else {
+    respText = 'در اسناد قابل جستجوی مخزن دفتر، بخش مرتبطی پیدا نشد. بنابراین در حالت آفلاین نمی‌توانم عدد، حدنصاب، مهلت یا شرط قانونی قطعی اعلام کنم. ابتدا بسته قوانین دفتر را از بخش «مخزن دانش قوانین و دستورالعمل‌ها» وارد کنید یا منبع رسمی جاری را بررسی کنید.';
   }
-
-  if (!respText) {
-    respText =
-      'در مرکز خدمات کشاورزی ۶۳۶ خفر، پرونده‌ها در ۳ گروه اصلی (۱. گلخانه و قارچ، ۲. دام و طیور و شیلات، ۳. کلینیک و داروخانه گیاهپزشکی) رسیدگی می‌شوند. برای پاسخ دقیق، کلیدواژه طرح خود (مثل گوسفند، گلخانه، قارچ یا داروخانه) را قید بفرمایید یا اتصال اینترنت و کلید Gemini را بررسی کنید.';
-  }
-
   botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
   botLoadingDiv.innerHTML =
     '<div class="d-flex justify-content-between align-items-center mb-1">' +
-    '<b class="text-secondary">🤖 مشاور فنی مرکز ۶۳۶ (موتور آفلاین):</b>' +
-    '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:10px;">🟡 حالت آفلاین</span>' +
-    '</div>' +
-    respText.replace(/\n/g, '');
-
+    '<b class="text-secondary">🤖 مشاور فنی مرکز ۶۳۶ (پاسخ منبع‌محور آفلاین):</b>' +
+    '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:10px;">' +
+    (legalRetrieval.sources.length ? '📚 متن از مخزن دفتر' : 'بدون منبع داخلی') +
+    '</span></div>' + formatMarkdownToHtml(respText) + internalSourcesHtml;
   history.scrollTop = history.scrollHeight;
 }
 
