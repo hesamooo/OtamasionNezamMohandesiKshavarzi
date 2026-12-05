@@ -1,536 +1,535 @@
-/* ==========================================================================
-   NEZAM636 REGULATORY CASE PROFILE
-   لایه اطلاعات تخصصی پرونده بر پایه سه مجموعه سند ارسالی کاربر
-   اطلاعات این ماژول در خود رکورد پرونده ذخیره می‌شود.
-   ========================================================================== */
+/* =====================================================================
+   NEZAM636 | Practical Permit Guide
+   جایگزین فرم‌های پراکنده قبلی با راهنمای اجرایی منبع‌محور پرونده
+   داده‌های قبلی regulatoryProfile حفظ می‌شوند؛ اطلاعات جدید در permitGuide ذخیره می‌شود.
+   ===================================================================== */
 (function () {
   'use strict';
   if (window.__nezam636RegulatoryCaseLoaded) return;
   window.__nezam636RegulatoryCaseLoaded = true;
 
   var PANEL_ID = 'nezam636-regulatory-case-panel';
-  var PLANT_ACTIVITY_TO_UNIT = {
-    pharmacy: 'داروخانه گیاه‌پزشکی',
-    clinic_plant: 'کلینیک گیاه‌پزشکی',
-    plant_diagnostic_lab: 'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
-    insectarium: 'انستکتاریوم',
-    bio_control_center: 'مرکز تولید عوامل کنترل بیولوژیک آفات',
-    pest_control_co: 'شرکت دفع آفات نباتی و ضدعفونی',
-    pesticide_distribution_company: 'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
-    pesticide_distribution_rep: 'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
-    pesticide_store: 'فروشگاه آفت‌کش‌های نباتی'
+  var generationNo = 0;
+  var renderedCaseId = '';
+  var GROUP_LABELS = {
+    GREENHOUSE_MUSHROOM: 'گلخانه و قارچ خوراکی',
+    LIVESTOCK_POULTRY_FISHERIES: 'دام، طیور و شیلات',
+    CLINIC_PHARMACY: 'واحدهای گیاه‌پزشکی'
   };
-  var PLANT_UNIT_TO_ACTIVITY = Object.keys(PLANT_ACTIVITY_TO_UNIT).reduce(function(out, key) {
-    out[PLANT_ACTIVITY_TO_UNIT[key]] = key;
-    return out;
-  }, {});
-
-  var GROUPS = {
-    GREENHOUSE_MUSHROOM: {
-      title: 'گلخانه و قارچ خوراکی',
-      source: 'نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، نشریه ۴۷۲؛ نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷',
-      warning: 'در نظام پایش ارسالی، ماده ۷ قسمت ب برای صدور پروانه تأسیس حداکثر دو ماه از ثبت تقاضا و قسمت ج برای صدور پروانه بهره‌برداری یک ماه از ثبت تقاضا ذکر می‌کند. این مهلت‌ها عین متن نسخه ارسالی‌اند و پیش از استناد اداری باید اعتبار و اصلاحات بعدی آن کنترل شود. تغییر نام، گروه محصول و توسعه سطح نیز در نشریه ۴۷۲ مطرح شده است.',
-      stages: [
-        'موافقت اصولی',
-        'پروانه تأسیس',
-        'پروانه بهره‌برداری',
-        'تمدید / بررسی اعتبار',
-        'اصلاح نام یا گروه محصول',
-        'توسعه / افزایش سطح'
-      ]
-    },
-    LIVESTOCK_POULTRY_FISHERIES: {
-      title: 'دام، طیور و شیلات',
-      source: 'قانون نظام جامع دامپروری کشور و آیین‌نامه‌های آن، نسخه سال ۱۳۸۶، فصل فرایند صدور پروانه و فرم‌های ۱ تا ۳',
-      warning: 'نسخه بررسی‌شده مرداد ۱۳۸۶ است. گردش‌کار آن فرم ۱ و موافقت اصولی، فرم ۲ و تکمیل مدارک، فرم ۳ و بازدید محل، بررسی طرح در کمیسیون استانی و فرم ۱۰ برای بازدید مشترک مرحله بهره‌برداری را تفکیک می‌کند. در متن بررسی‌شده برای این مراحل مهلت عددی ثابت درج نشده؛ زمان جاری را از مرجع صادرکننده کنترل کن. اعتبار و اصلاحات بعدی نیز باید استعلام شود.',
-      stages: [
-        'موافقت اصولی',
-        'پروانه تأسیس',
-        'پروانه بهره‌برداری',
-        'توسعه / افزایش ظرفیت',
-        'تمدید',
-        'انتقال واحد'
-      ]
-    },
-    CLINIC_PHARMACY: {
-      title: 'کلینیک و واحدهای گیاه‌پزشکی',
-      source: 'نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، نسخه بررسی‌شده سال ۱۳۹۳، فرم‌های ۱ تا ۴',
-      warning: 'نظام سال ۱۳۹۳ فرم‌های تأسیس، بهره‌برداری، تمدید و گزارش بازدید را جدا می‌کند. فرم‌های ۱۵ و ۱۶ مخصوص فروشگاه آفت‌کش نباتی و فرم‌های ۱۳ و ۱۴ مخصوص نمایندگی‌اند؛ این‌ها را با «داروخانه گیاه‌پزشکی» یکی فرض نکن. برای داروخانه، در این نسخه فرم اختصاصی هم‌نام با همین عنوان احراز نشده و باید ضابطه/فرم جداگانه بررسی شود. توسعه و ابطال برای برخی فعالیت‌ها ذکر شده‌اند؛ دامنه شمول را برای نوع واحد کنترل کن.',
-      stages: [
-        'پروانه تأسیس',
-        'پروانه بهره‌برداری',
-        'تمدید مجوز / پروانه',
-        'توسعه / اصلاح فعالیت',
-        'ابطال / لغو (در موارد پیش‌بینی‌شده)'
-      ]
-    }
+  var REQUESTS = {
+    GREENHOUSE_MUSHROOM: [
+      { value: 'new', label: 'احداث واحد جدید', stages: ['بررسی شرایط و زمین', 'موافقت اصولی', 'پروانه تأسیس', 'احداث و تکمیل واحد', 'پروانه بهره‌برداری'] },
+      { value: 'operation', label: 'دریافت پروانه بهره‌برداری', stages: ['کنترل پروانه تأسیس و نقشه مصوب', 'تکمیل ساخت و تجهیزات', 'بازدید و رفع نقص', 'صدور پروانه بهره‌برداری'] },
+      { value: 'renewal', label: 'تمدید پروانه', stages: ['بررسی اعتبار پروانه', 'تکمیل مدارک تمدید', 'بازدید یا بررسی کارشناسی در صورت لزوم', 'تمدید پروانه'] },
+      { value: 'change', label: 'تغییر نام، محصول یا مشخصات واحد', stages: ['تعیین نوع تغییر', 'بررسی ضوابط مرتبط', 'ثبت درخواست اصلاح', 'صدور مجوز اصلاحی در صورت تأیید'] },
+      { value: 'expansion', label: 'توسعه یا افزایش سطح', stages: ['تعیین سطح فعلی و سطح درخواستی', 'بررسی ضوابط توسعه', 'اصلاح طرح و نقشه', 'اخذ مجوز توسعه'] }
+    ],
+    LIVESTOCK_POULTRY_FISHERIES: [
+      { value: 'new', label: 'احداث واحد جدید', stages: ['بررسی نوع و ظرفیت فعالیت', 'بررسی زمین و محل استقرار', 'موافقت اصولی', 'پروانه تأسیس', 'احداث و تکمیل واحد', 'بازدید و پروانه بهره‌برداری'] },
+      { value: 'operation', label: 'دریافت پروانه بهره‌برداری', stages: ['کنترل پروانه تأسیس و طرح مصوب', 'تکمیل تأسیسات و تجهیزات', 'درخواست بازدید', 'رفع نواقص احتمالی', 'صدور پروانه بهره‌برداری'] },
+      { value: 'renewal', label: 'تمدید پروانه', stages: ['بررسی نوع و اعتبار پروانه', 'تکمیل مدارک تمدید', 'بازدید یا استعلام در صورت شمول', 'تمدید پروانه'] },
+      { value: 'expansion', label: 'افزایش ظرفیت یا توسعه واحد', stages: ['ثبت ظرفیت فعلی و ظرفیت درخواستی', 'بررسی ضوابط ظرفیت و استقرار', 'اصلاح طرح و نقشه', 'اخذ مجوز توسعه'] },
+      { value: 'transfer', label: 'انتقال یا تغییر مالکیت واحد', stages: ['بررسی وضعیت پروانه موجود', 'بررسی شرایط انتقال', 'تکمیل مدارک طرفین', 'تأیید مرجع صادرکننده و اصلاح پروانه'] },
+      { value: 'change', label: 'تغییر نوع فعالیت یا اصلاح مشخصات', stages: ['تعیین دقیق تغییر', 'بررسی ضوابط نوع فعالیت جدید', 'ثبت درخواست اصلاح', 'صدور مجوز اصلاحی در صورت تأیید'] }
+    ],
+    CLINIC_PHARMACY: [
+      { value: 'new', label: 'تأسیس واحد گیاه‌پزشکی', stages: ['تعیین دقیق نوع واحد', 'بررسی شرایط مؤسس، محل و نیروی انسانی', 'درخواست پروانه تأسیس', 'بازدید و تکمیل مدارک', 'پروانه بهره‌برداری'] },
+      { value: 'operation', label: 'دریافت پروانه بهره‌برداری', stages: ['کنترل پروانه تأسیس', 'تکمیل محل، تجهیزات و نیروی انسانی', 'بازدید کارشناسی', 'رفع نقص و صدور پروانه بهره‌برداری'] },
+      { value: 'renewal', label: 'تمدید مجوز یا پروانه', stages: ['بررسی نوع واحد و اعتبار مجوز', 'تکمیل مدارک تمدید', 'بازدید یا ارزیابی در صورت شمول', 'تمدید مجوز'] },
+      { value: 'change', label: 'توسعه یا اصلاح فعالیت', stages: ['تعیین نوع واحد و تغییر موردنظر', 'بررسی دامنه شمول ضوابط', 'درخواست اصلاح یا توسعه', 'صدور مجوز اصلاحی در صورت تأیید'] },
+      { value: 'cancel', label: 'ابطال یا لغو مجوز', stages: ['بررسی علت و مبنای درخواست', 'تکمیل مستندات', 'رسیدگی مرجع صادرکننده', 'ثبت نتیجه و مختومه‌سازی'] }
+    ]
   };
-
-  function ensureStyles() {
-    if (byId('nezam636-regulatory-case-style')) return;
-    var style = document.createElement('style');
-    style.id = 'nezam636-regulatory-case-style';
-    style.textContent = [
-      '#' + PANEL_ID + '{margin-top:16px;border:1px solid #dfe8e0;border-radius:14px;overflow:hidden;background:#fff}',
-      '#' + PANEL_ID + ' .nrc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:15px 17px;background:#f7faf7;border-bottom:1px solid #e4ece5}',
-      '#' + PANEL_ID + ' .nrc-head strong{display:block;color:#1f5134;font-size:14px}',
-      '#' + PANEL_ID + ' .nrc-head small{display:block;color:#728076;font-size:11px;margin-top:4px}',
-      '#' + PANEL_ID + ' .nrc-source-badge{font-size:10px;font-weight:700;color:#315d3d;background:#edf5ee;border:1px solid #d8e8da;padding:5px 9px;border-radius:20px}',
-      '#' + PANEL_ID + ' .nrc-source-note{padding:10px 15px;background:#fbfcf7;border-bottom:1px solid #edf0e7;color:#69734d;font-size:10px;line-height:1.9}',
-      '#' + PANEL_ID + ' .nrc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 15px}',
-      '#' + PANEL_ID + ' .nrc-field{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#4e6254;min-width:0}',
-      '#' + PANEL_ID + ' .nrc-field input,#' + PANEL_ID + ' .nrc-field select,#' + PANEL_ID + ' .nrc-field textarea{width:100%;min-width:0;border:1px solid #d6e0d8;border-radius:8px;padding:9px 10px;background:#fff;color:#203629;font:12px Tahoma,Arial,sans-serif;outline:none}',
-      '#' + PANEL_ID + ' .nrc-field input:focus,#' + PANEL_ID + ' .nrc-field select:focus,#' + PANEL_ID + ' .nrc-field textarea:focus{border-color:#5a9a70;box-shadow:0 0 0 2px rgba(62,133,85,.10)}',
-      '#' + PANEL_ID + ' .nrc-field textarea{resize:vertical;line-height:1.9}',
-      '#' + PANEL_ID + ' [data-rg-group]{border-top:1px solid #e9eee9;padding-top:12px}',
-      '#' + PANEL_ID + ' [data-rg-group] h5{font-size:12px;font-weight:800;color:#2e6945;padding:0 15px;margin:6px 0 0}',
-      '#' + PANEL_ID + ' .nrc-estimate-box{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 15px 14px;padding:12px;border:1px dashed #cbd9ce;border-radius:10px;background:#fbfdfb}',
-      '#' + PANEL_ID + ' .nrc-estimate-box b{display:block;color:#31543a;font-size:11px}',
-      '#' + PANEL_ID + ' .nrc-estimate-box small{display:block;color:#758177;font-size:10px;line-height:1.8;max-width:520px;margin-top:3px}',
-      '#' + PANEL_ID + ' #nrc-estimate-values{font-size:11px;color:#344a39;line-height:1.9}',
-      '#' + PANEL_ID + ' .nrc-estimate-btn{border:1px solid #bfd2c3;background:#fff;border-radius:8px;padding:8px 11px;color:#315c3d;font:700 10px Tahoma;cursor:pointer}',
-      '#' + PANEL_ID + ' .nrc-footnote{padding:10px 15px;border-top:1px solid #e8eee9;color:#7a8179;font-size:10px;line-height:1.9}',
-      '#' + PANEL_ID + ' [hidden]{display:none!important}',
-      '@media(max-width:900px){#' + PANEL_ID + ' .nrc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-      '@media(max-width:560px){#' + PANEL_ID + ' .nrc-grid{grid-template-columns:1fr}}'
-    ].join('');
-    document.head.appendChild(style);
-  }
 
   function byId(id) { return document.getElementById(id); }
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
-      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];
+      return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch];
     });
   }
-  function toFa(value) {
-    if (typeof window.toFa === 'function') return window.toFa(value);
-    return String(value == null ? '' : value);
+  function getActive() { return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null; }
+  function getGroup(c) {
+    return String((byId('c-main-group') || {}).value || (c || getActive() || {}).mainGroup || 'GREENHOUSE_MUSHROOM');
   }
-  function getActive() {
-    return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null;
+  function getActivity(c) {
+    c = c || getActive() || {};
+    var key = (byId('c-act-type') || {}).value || c.actType || '';
+    var spec = (window.ACT_SPECS || {})[key] || {};
+    var unit = (byId('rg-ph-unit-type') || {}).value || '';
+    return { key: key, title: unit || spec.title || c.project || 'فعالیت ثبت‌شده در پرونده', unit: spec.unit || '' };
   }
-  function getGroup() {
-    var control = byId('c-main-group');
-    var c = getActive();
-    return String((control && control.value) || (c && c.mainGroup) || 'GREENHOUSE_MUSHROOM');
-  }
-  function groupConfig(group) { return GROUPS[group] || GROUPS.GREENHOUSE_MUSHROOM; }
   function ensureProfile(c) {
     if (!c) return {};
-    if (!c.regulatoryProfile || typeof c.regulatoryProfile !== 'object' || Array.isArray(c.regulatoryProfile)) {
-      c.regulatoryProfile = {};
-    }
+    if (!c.regulatoryProfile || typeof c.regulatoryProfile !== 'object' || Array.isArray(c.regulatoryProfile)) c.regulatoryProfile = {};
     return c.regulatoryProfile;
   }
-  function field(id, label, type, placeholder, options, extra) {
-    extra = extra || {};
-    var valueAttr = extra.value ? ' value="' + esc(extra.value) + '"' : '';
-    var html = '<label class="nrc-field">' + esc(label);
-    if (type === 'select') {
-      html += '<select id="' + id + '" data-rg="' + id + '">';
-      (options || []).forEach(function (item) {
-        var optionValue = typeof item === 'string' ? item : item.value;
-        var optionLabel = typeof item === 'string' ? item : item.label;
-        html += '<option value="' + esc(optionValue) + '">' + esc(optionLabel) + '</option>';
-      });
-      html += '</select>';
-    } else if (type === 'textarea') {
-      html += '<textarea id="' + id + '" data-rg="' + id + '" rows="' + (extra.rows || 2) +
-        '" placeholder="' + esc(placeholder || '') + '"></textarea>';
-    } else {
-      html += '<input id="' + id + '" data-rg="' + id + '" type="' + (type || 'text') +
-        '" placeholder="' + esc(placeholder || '') + '"' + valueAttr + '>';
-    }
-    html += '</label>';
-    return html;
+  function getRequest(group, value) {
+    var list = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
+    return list.find(function (x) { return x.value === value; }) || list[0];
   }
-  function section(title, content, group) {
-    return '<section class="nrc-subsection" ' + (group ? 'data-rg-group="' + group + '"' : '') + '>' +
-      '<h5>' + esc(title) + '</h5><div class="nrc-grid">' + content + '</div></section>';
+  function currentRequest() {
+    return getRequest(getGroup(), (byId('nrc-request-type') || {}).value || 'new');
   }
-  function buildMarkup() {
-    var common = [
-      field('rg-request-stage', 'مرحله / نوع درخواست', 'select', '', ['موافقت اصولی','پروانه تأسیس','پروانه بهره‌برداری','تمدید','توسعه / اصلاح','انتقال','ابطال / لغو']),
-      field('rg-process-status', 'وضعیت رسیدگی این مرحله', 'select', '', ['هنوز شروع نشده','در حال تکمیل مدارک','ثبت درخواست / تشکیل پرونده','در انتظار استعلام','در انتظار بازدید / کارشناسی','در انتظار کمیسیون / تأیید','رفع نقص','آماده صدور','صادر شده','مختومه']),
-      field('rg-previous-license-type', 'نوع مجوز / پروانه قبلی', 'select', '', ['ندارد / درخواست نخستین','موافقت اصولی','پروانه تأسیس','پروانه بهره‌برداری','مجوز تمدیدشده','سایر']),
-      field('rg-previous-license-number', 'شماره مجوز / پروانه قبلی', 'text', 'شماره دقیق روی مجوز'),
-      field('rg-previous-license-date', 'تاریخ صدور مجوز قبلی', 'text', 'تاریخ درج‌شده روی مجوز'),
-      field('rg-previous-license-expiry', 'تاریخ اعتبار / انقضای مجوز قبلی', 'text', 'در صورت درج روی مجوز'),
-      field('rg-land-right-type', 'نوع مدرک مالکیت / حق استفاده از زمین یا محل', 'select', '', ['سند مالکیت','اجاره‌نامه رسمی','گواهی واگذاری / تخصیص','حکم قطعی / رأی مرجع صالح','گواهی ثبتی / سند جایگزین','سایر / نیازمند بررسی']),
-      field('rg-land-right-holder', 'نام مالک / صاحب حق استفاده', 'text', 'مطابق سند یا قرارداد'),
-      field('rg-land-right-number', 'شماره سند / قرارداد / گواهی', 'text', 'شماره یا شناسه مدرک'),
-      field('rg-land-right-term', 'مدت / تاریخ اعتبار حق استفاده', 'text', 'فقط در صورت وجود در سند یا قرارداد'),
-      field('rg-land-right-notes', 'توضیحات مدرک زمین یا محل', 'textarea', 'تطبیق نام، پلاک، حدود و مدت استفاده را یادداشت کنید', null, {rows:2}),
-      field('rg-technical-advisor', 'نام مشاور / طراح / کارشناس ذی‌ربط', 'text', 'در صورت معرفی'),
-      field('rg-technical-manager', 'نام مسئول فنی / مدیر فنی', 'text', 'در صورت شمول برای فعالیت'),
-      field('rg-technical-manager-degree', 'مدرک و رشته مسئول فنی', 'text', 'مطابق مدرک تحصیلی'),
-      field('rg-technical-manager-membership', 'شماره عضویت / شناسه حرفه‌ای مسئول فنی', 'text', 'در صورت وجود / شمول'),
-      field('rg-application-received-date', 'تاریخ دریافت درخواست کامل', 'text', 'تاریخ ثبت درخواست'),
-      field('rg-application-registration-date', 'تاریخ ثبت درخواست و تشکیل پرونده', 'text', 'تاریخ ثبت در دفتر / سامانه'),
-      field('rg-tracking-code', 'کد رهگیری اعلام‌شده به متقاضی', 'text', 'کد دقیق رهگیری'),
-      field('rg-required-documents-delivered-date', 'تاریخ تحویل فرم‌ها و اعلام مدارک / استعلامات', 'text', 'تاریخ اعلام کتبی به متقاضی'),
-      field('rg-deficiency-notice-date', 'تاریخ اعلام نقص مدارک', 'text', 'در صورت وجود'),
-      field('rg-deficiency-details', 'شرح نواقص اعلام‌شده', 'textarea', 'هر نقص را دقیق و قابل پیگیری ثبت کن', null, {rows:2}),
-      field('rg-deficiency-response-date', 'تاریخ رفع نقص / دریافت پاسخ متقاضی', 'text', 'در صورت رفع نقص'),
-      field('rg-inquiry-requests-date', 'تاریخ ارسال استعلام‌ها به دستگاه‌ها', 'text', 'تاریخ ارسال'),
-      field('rg-inquiry-responses-status', 'وضعیت کلی پاسخ استعلام‌ها', 'select', '', ['ارسال نشده','در انتظار پاسخ','بخشی پاسخ داده‌اند','همه پاسخ‌ها دریافت شده','پاسخ منفی / نیازمند رسیدگی']),
-      field('rg-committee-referral-date', 'تاریخ ارجاع به کمیسیون / کمیته', 'text', 'در صورت ارجاع'),
-      field('rg-committee-result', 'نتیجه کمیسیون / کمیته', 'select', '', ['ارجاع نشده','در انتظار بررسی','تأیید','رد','عودت برای رفع نقص','موکول به ارائه مدرک']),
-      field('rg-committee-result-reference', 'شماره و تاریخ صورتجلسه / رأی کمیسیون', 'text', 'در صورت تشکیل جلسه'),
-      field('rg-license-issue-date', 'تاریخ صدور پروانه / مجوز', 'text', 'مطابق نسخه صادرشده'),
-      field('rg-license-number', 'شماره پروانه / مجوز صادرشده', 'text', 'شماره درج‌شده روی پروانه'),
-      field('rg-license-delivery-date', 'تاریخ تحویل پروانه به متقاضی', 'text', 'تاریخ تحویل'),
-      field('rg-license-delivery-receipt', 'رسید تحویل پروانه / نام تحویل‌گیرنده', 'text', 'شماره رسید یا مشخصات تحویل‌گیرنده')
+  function ensureStyles() {
+    if (byId('nrc-permit-guide-style')) return;
+    var style = document.createElement('style');
+    style.id = 'nrc-permit-guide-style';
+    style.textContent = [
+      '#' + PANEL_ID + '{margin:16px 0;border:1px solid #dfe8e1;border-radius:16px;overflow:hidden;background:#fff;color:#24392d}',
+      '#' + PANEL_ID + ' *{box-sizing:border-box}',
+      '#' + PANEL_ID + ' .nrc-head{padding:18px 20px;background:linear-gradient(115deg,#f1f7f2,#fbfcf8);border-bottom:1px solid #e4ece5}',
+      '#' + PANEL_ID + ' .nrc-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:900;color:#205436}',
+      '#' + PANEL_ID + ' .nrc-subtitle{margin-top:7px;color:#66786b;font-size:11px;line-height:1.9}',
+      '#' + PANEL_ID + ' .nrc-controls{padding:16px 18px;border-bottom:1px solid #edf1ed}',
+      '#' + PANEL_ID + ' .nrc-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
+      '#' + PANEL_ID + ' .nrc-control{display:flex;flex-direction:column;gap:6px;min-width:0;color:#405b49;font-size:11px;font-weight:800}',
+      '#' + PANEL_ID + ' .nrc-control select,#' + PANEL_ID + ' .nrc-control textarea{width:100%;border:1px solid #d7e2d9;border-radius:10px;padding:10px;background:#fff;color:#253a2d;font:12px Tahoma,Arial,sans-serif;min-height:42px}',
+      '#' + PANEL_ID + ' .nrc-control textarea{min-height:72px;line-height:1.9;resize:vertical}',
+      '#' + PANEL_ID + ' .nrc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}',
+      '#' + PANEL_ID + ' .nrc-btn{border:1px solid #cbd9ce;border-radius:9px;padding:9px 13px;background:#fff;color:#315d3e;font:800 11px Tahoma;cursor:pointer}',
+      '#' + PANEL_ID + ' .nrc-btn.primary{background:#246441;color:#fff;border-color:#246441}',
+      '#' + PANEL_ID + ' .nrc-btn:disabled{opacity:.55;cursor:wait}',
+      '#' + PANEL_ID + ' .nrc-status{margin-top:10px;color:#66786b;font-size:11px;line-height:1.9}',
+      '#' + PANEL_ID + ' .nrc-results{padding:16px 18px}',
+      '#' + PANEL_ID + ' .nrc-empty{padding:20px;border:1px dashed #cbd9ce;border-radius:12px;background:#fafcf9;color:#6b796e;font-size:12px;line-height:2}',
+      '#' + PANEL_ID + ' .nrc-overview{padding:13px 15px;border-right:4px solid #3d8355;background:#f4f8f4;border-radius:10px;font-size:12px;line-height:2;margin-bottom:14px}',
+      '#' + PANEL_ID + ' .nrc-section-title{font-size:13px;font-weight:900;color:#2d6542;margin:16px 0 9px}',
+      '#' + PANEL_ID + ' .nrc-step{border:1px solid #e2eae4;border-radius:12px;padding:13px;margin:9px 0;background:#fff}',
+      '#' + PANEL_ID + ' .nrc-step-top{display:flex;align-items:flex-start;gap:10px}',
+      '#' + PANEL_ID + ' .nrc-step-no{flex:0 0 28px;width:28px;height:28px;border-radius:9px;background:#edf5ee;color:#2d6743;display:grid;place-items:center;font-weight:900;font-size:12px}',
+      '#' + PANEL_ID + ' .nrc-step-title{font-size:12px;font-weight:900;color:#274d35;line-height:1.8}',
+      '#' + PANEL_ID + ' .nrc-step p{font-size:11px;line-height:2;color:#56685b;margin:7px 0 0}',
+      '#' + PANEL_ID + ' .nrc-step ul{padding-right:20px;margin:6px 0 0;color:#4f6255;font-size:11px;line-height:2}',
+      '#' + PANEL_ID + ' .nrc-step-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px solid #eef2ee}',
+      '#' + PANEL_ID + ' .nrc-done{display:flex;align-items:center;gap:7px;font-size:11px;color:#3e654a;font-weight:800}',
+      '#' + PANEL_ID + ' .nrc-source-ref{font-size:10px;color:#52735b;background:#eff6f0;border-radius:20px;padding:3px 8px}',
+      '#' + PANEL_ID + ' .nrc-note{margin:8px 0;padding:10px 12px;border:1px solid #eee6ce;border-radius:9px;background:#fffdf6;color:#76633c;font-size:11px;line-height:1.9}',
+      '#' + PANEL_ID + ' .nrc-message{white-space:pre-wrap;padding:13px;border:1px solid #dfe8e1;border-radius:10px;background:#f9fbf9;color:#334b39;font-size:12px;line-height:2}',
+      '#' + PANEL_ID + ' .nrc-source{padding:10px 12px;border:1px solid #e7ede8;border-radius:9px;margin:7px 0;background:#fcfdfc}',
+      '#' + PANEL_ID + ' .nrc-source b{font-size:11px;color:#365c40}',
+      '#' + PANEL_ID + ' .nrc-source small{display:block;color:#7a877d;font-size:10px;margin-top:3px;line-height:1.8}',
+      '#' + PANEL_ID + ' .nrc-source p{font-size:10px;line-height:1.9;color:#58675d;margin:7px 0 0;white-space:pre-wrap}',
+      '#' + PANEL_ID + ' [hidden]{display:none!important}',
+      '@media(max-width:680px){#' + PANEL_ID + ' .nrc-control-grid{grid-template-columns:1fr}#' + PANEL_ID + ' .nrc-head{padding:15px}#' + PANEL_ID + ' .nrc-results,#' + PANEL_ID + ' .nrc-controls{padding:13px}}'
     ].join('');
-
-    var greenhouse = [
-      field('rg-gh-crop-group', 'گروه محصول / کشت', 'select', '', ['سبزی و صیفی','گل و گیاهان زینتی','گیاهان دارویی','تولید نشاء و نهال','محصولات باغی / میوه‌ای','علوفه‌ای','قارچ دکمه‌ای','قارچ صدفی / شاه‌صدفی','سایر']),
-      field('rg-gh-cultivation-method', 'روش کشت', 'select', '', ['خاکی','بدون خاک / هیدروپونیک','سایر / ترکیبی']),
-      field('rg-gh-area-approved', 'مساحت / سطح مصوب در مجوز (مترمربع)', 'text', 'مطابق مجوز یا نقشه مصوب'),
-      field('rg-gh-area-current', 'سطح موجود / اجراشده (مترمربع)', 'text', 'بر اساس بازدید یا نقشه به‌روز'),
-      field('rg-gh-change-type', 'موضوع تغییر / توسعه', 'select', '', ['بدون تغییر','تغییر نام','تغییر گروه محصول','افزایش / توسعه سطح','اصلاح طرح یا نقشه','سایر']),
-      field('rg-gh-design-status', 'وضعیت طرح و نقشه', 'select', '', ['تهیه نشده','در دست تهیه','تهیه‌شده توسط مشاور / طراح','ارائه شده برای بررسی','تأیید / تصویب شده','نیازمند اصلاح']),
-      field('rg-gh-plan-reference', 'شماره / تاریخ طرح یا نقشه مصوب', 'text', 'در صورت وجود'),
-      field('rg-gh-completion-certificate', 'مشخصات گواهی پایان کار / تأیید ناظر', 'text', 'شماره، تاریخ یا نام ناظر'),
-      field('rg-gh-operation-readiness', 'وضعیت آمادگی بهره‌برداری', 'select', '', ['ساخت آغاز نشده','در حال ساخت','ساخت تکمیل شده','تجهیزات نصب شده','آماده بازدید / بهره‌برداری','در حال تولید']),
-      field('rg-gh-consultant-name', 'نام مهندس مشاور تهیه‌کننده طرح', 'text', 'مطابق قرارداد'),
-      field('rg-gh-consultant-contract-date', 'تاریخ قرارداد متقاضی و مهندس مشاور', 'text', 'تاریخ قرارداد تهیه طرح'),
-      field('rg-gh-consultant-pledge', 'وضعیت تعهد محضری مهندس مشاور', 'select', '', ['ارائه نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-gh-supervisor-name', 'نام مهندس ناظر', 'text', 'مطابق قرارداد / پروانه'),
-      field('rg-gh-supervisor-contract-date', 'تاریخ قرارداد ناظر با متقاضی', 'text', 'تاریخ قرارداد'),
-      field('rg-gh-supervisor-pledge', 'وضعیت تعهد محضری مهندس ناظر', 'select', '', ['ارائه نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-gh-contractor-name', 'نام پیمانکار دارای صلاحیت', 'text', 'مطابق قرارداد ساخت'),
-      field('rg-gh-construction-contract-date', 'تاریخ قرارداد ساخت متقاضی و پیمانکار', 'text', 'تاریخ قرارداد'),
-      field('rg-gh-contractor-pledge', 'وضعیت تعهد محضری پیمانکار', 'select', '', ['ارائه نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-gh-construction-changes', 'تغییرات طرح حین اجرا', 'textarea', 'تغییرات اعلام‌شده و وضعیت تأیید سازمان را ثبت کن', null, {rows:2}),
-      field('rg-gh-final-work-date', 'تاریخ درخواست گواهی پایان کار', 'text', 'در صورت تکمیل ساخت'),
-      field('rg-gh-final-work-certificate-no', 'شماره / تاریخ گواهی پایان کار تأییدشده', 'text', 'گواهی مهندس ناظر'),
-      field('rg-gh-technical-pledge', 'وضعیت فرم محضری مسئول فنی', 'select', '', ['ارائه نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-gh-technical-contract-date', 'تاریخ قرارداد مسئول فنی با متقاضی', 'text', 'تاریخ قرارداد')
-    ].join('');
-
-    var livestock = [
-      field('rg-ls-kind', 'نوع واحد / گونه دام، طیور یا آبزی', 'text', 'مطابق نوع فعالیت پرونده'),
-      field('rg-ls-production-type', 'نوع تولید / نظام پرورش', 'select', '', ['داشتی','پرواربندی','شیری','گوشتی','تخم‌گذار','مولد / اصلاح نژاد','آبزی‌پروری','سایر']),
-      field('rg-ls-capacity-status', 'وضعیت ظرفیت', 'select', '', ['ظرفیت درخواستی','ظرفیت مصوب','ظرفیت موجود / فعال','ظرفیت توسعه پس از اجرا']),
-      field('rg-ls-design-reference', 'مشخصات طرح / نقشه فنی', 'text', 'شماره، تاریخ یا تهیه‌کننده'),
-      field('rg-ls-form1-date', 'تاریخ تکمیل فرم ۱ و درخواست اولیه', 'text', 'درخواست ایجاد واحد'),
-      field('rg-ls-initial-approval-date', 'تاریخ صدور موافقت اصولی', 'text', 'پس از بررسی اولیه درخواست'),
-      field('rg-ls-form2-delivery-date', 'تاریخ تحویل فرم ۲ و اعلام مدارک پس از موافقت اصولی', 'text', 'به متقاضی'),
-      field('rg-ls-form2-completion-date', 'تاریخ دریافت فرم ۲ و مدارک تکمیل‌شده', 'text', 'تاریخ دریافت از متقاضی'),
-      field('rg-ls-form3-inspection-date', 'تاریخ بازدید محل و تکمیل فرم ۳', 'text', 'بازدید کارشناسی محل'),
-      field('rg-ls-form3-report-reference', 'شماره / تاریخ گزارش فرم ۳', 'text', 'گزارش بازدید محل'),
-      field('rg-ls-design-received-date', 'تاریخ دریافت طرح و نقشه‌های فنی', 'text', 'پس از مرحله اولیه'),
-      field('rg-ls-design-committee-date', 'تاریخ طرح در کمیسیون استانی', 'text', 'تاریخ جلسه بررسی طرح'),
-      field('rg-ls-design-committee-result', 'نتیجه بررسی طرح در کمیسیون', 'select', '', ['بررسی نشده','در انتظار جلسه','تأیید طرح','رفع اشکال / اصلاح طرح','رد طرح']),
-      field('rg-ls-form10-inspection-date', 'تاریخ بازدید مشترک مرحله بهره‌برداری (فرم ۱۰)', 'text', 'کارشناسان دامپروری و دامپزشکی'),
-      field('rg-ls-form10-report-reference', 'شماره / تاریخ گزارش فرم ۱۰', 'text', 'گزارش بازدید مشترک'),
-            field('rg-ls-visit-report', 'مشخصات گزارش بازدید کارشناسی', 'text', 'شماره / تاریخ فرم بازدید یا گزارش'),
-      field('rg-ls-technical-approval', 'وضعیت بررسی فنی / کمیسیون', 'select', '', ['بررسی نشده','در حال بررسی','رفع نقص','تأیید شده','رد شده / نیازمند تصمیم']),
-      field('rg-ls-transfer-from', 'در صورت انتقال: نام دارنده قبلی', 'text', 'مطابق مجوز قبلی'),
-      field('rg-ls-transfer-to', 'در صورت انتقال: نام دارنده جدید', 'text', 'مطابق درخواست انتقال'),
-      field('rg-ls-transfer-details', 'جزئیات انتقال و مدارک مرتبط', 'textarea', 'شماره مجوز قبلی، طرفین و مدارک انتقال', null, {rows:2}),
-      field('rg-ls-existing-capacity', 'ظرفیت فعلی / مصوب واحد', 'text', 'مطابق پروانه یا بازدید'),
-      field('rg-ls-requested-capacity', 'ظرفیت درخواستی / ظرفیت پس از توسعه', 'text', 'عدد و واحد'),
-      field('rg-ls-capacity-increase', 'میزان افزایش ظرفیت در درخواست توسعه', 'text', 'تفاوت ظرفیت فعلی و درخواستی'),
-      field('rg-ls-appeal-submission-date', 'تاریخ ثبت اعتراض متقاضی به تصمیم کمیسیون', 'text', 'در صورت اعتراض'),
-      field('rg-ls-appeal-subject', 'موضوع اعتراض و تصمیم مورد اعتراض', 'textarea', 'شرح تصمیم، دلایل و مستندات اعتراض', null, {rows:2}),
-      field('rg-ls-appeal-review-status', 'وضعیت رسیدگی به اعتراض', 'select', '', ['اعتراض ثبت نشده','در انتظار بررسی کمیسیون استانی','در حال بررسی در ستاد مرکزی','پاسخ ابلاغ شده','اعتراض پذیرفته شد','اعتراض رد شد']),
-      field('rg-ls-appeal-result-reference', 'شماره / تاریخ پاسخ یا صورتجلسه رسیدگی به اعتراض', 'text', 'در صورت صدور پاسخ')
-    ].join('');
-
-    var plant = [
-      field('rg-ph-unit-type', 'نوع واحد گیاه‌پزشکی', 'select', '', [
-        'داروخانه گیاه‌پزشکی',
-        'کلینیک گیاه‌پزشکی',
-        'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
-        'انستکتاریوم',
-        'مرکز تولید عوامل کنترل بیولوژیک آفات',
-        'شرکت دفع آفات نباتی و ضدعفونی',
-        'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
-        'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
-        'فروشگاه آفت‌کش‌های نباتی'
-      ]),
-      field('rg-ph-company-type', 'نوع شخصیت حقوقی / نوع شرکت یا تعاونی', 'text', 'مطابق اساسنامه و مدارک ثبتی'),
-      field('rg-ph-company-registration-date', 'تاریخ ثبت شرکت / تعاونی', 'text', 'مطابق روزنامه رسمی'),
-      field('rg-ph-applicant-identity-serial', 'شماره شناسنامه متقاضی / صاحب امضای مجاز', 'text', 'مطابق شناسنامه'),
-      field('rg-ph-applicant-birth-date', 'تاریخ تولد متقاضی / صاحب امضای مجاز', 'text', 'مطابق مدرک هویتی'),
-      field('rg-ph-residential-address', 'آدرس محل سکونت متقاضی', 'textarea', 'نشانی کامل محل سکونت', null, {rows:2}),
-      field('rg-ph-business-address', 'نشانی محل کار / واحد', 'textarea', 'نشانی دقیق محل فعالیت', null, {rows:2}),
-      field('rg-ph-applicant-father', 'نام پدر متقاضی', 'text', 'مطابق شناسنامه'),
-      field('rg-ph-education', 'مدرک تحصیلی متقاضی / مؤسس', 'text', 'مقطع تحصیلی'),
-      field('rg-ph-major', 'رشته تحصیلی متقاضی / مؤسس', 'text', 'مطابق دانشنامه'),
-      field('rg-ph-unit-manager', 'نام مدیر واحد', 'text', 'مطابق فرم بازدید'),
-      field('rg-ph-unit-license-date', 'تاریخ اخذ مجوز واحد', 'text', 'مطابق مجوز'),
-      field('rg-ph-unit-address', 'نشانی واحد', 'textarea', 'نشانی محل واحد', null, {rows:2}),
-      field('rg-ph-unit-phone', 'تلفن واحد', 'text', 'شماره تماس محل فعالیت'),
-      field('rg-ph-unit-postal-code', 'کد پستی واحد', 'text', '۱۰ رقم'),
-      field('rg-ph-inspector-name', 'نام و نام خانوادگی کارشناس بازدیدکننده', 'text', 'مطابق گزارش بازدید'),
-      field('rg-ph-inspector-father', 'نام پدر کارشناس بازدیدکننده', 'text', 'مطابق مشخصات کارشناس'),
-      field('rg-ph-inspector-degree', 'رشته تحصیلی کارشناس بازدیدکننده', 'text', 'مطابق مدرک تحصیلی'),
-      field('rg-ph-inspector-membership', 'شماره نظام مهندسی / عضویت کارشناس', 'text', 'شماره درج‌شده در فرم بازدید'),
-      field('rg-ph-inspector-work-address', 'نشانی و تلفن محل کار کارشناس', 'textarea', 'مشخصات تماس کارشناس', null, {rows:2}),
-      field('rg-ph-staff-doctorate', 'تعداد کارکنان دارای مدرک دکترا', 'number', 'تعداد'),
-      field('rg-ph-staff-postdoc', 'تعداد کارکنان دارای مدرک فوق‌لیسانس', 'number', 'تعداد'),
-      field('rg-ph-staff-masters', 'تعداد کارکنان دارای مدرک لیسانس', 'number', 'تعداد'),
-      field('rg-ph-staff-bachelors', 'تعداد کارکنان دارای مدرک فوق‌دیپلم', 'number', 'تعداد'),
-      field('rg-ph-staff-diploma', 'تعداد کارکنان دارای مدرک دیپلم', 'number', 'تعداد'),
-      field('rg-ph-staff-under-diploma', 'تعداد کارکنان زیر دیپلم', 'number', 'تعداد'),
-      field('rg-ph-lab-equipment', 'امکانات آزمایشگاهی / کارگاهی', 'textarea', 'فهرست تجهیزات و امکانات مرتبط', null, {rows:2}),
-      field('rg-ph-it-equipment', 'پایگاه اطلاعاتی و تجهیزات رایانه‌ای', 'textarea', 'شرح امکانات و سامانه‌ها', null, {rows:2}),
-      field('rg-ph-inspection', 'نتیجه / نکات بازدید کارشناس', 'textarea', 'خلاصه مشاهده و موارد نیازمند اصلاح', null, {rows:3}),
-      field('rg-ph-applicant-pledge-status', 'وضعیت تعهد محضری متقاضی / مؤسس (فرم ۵)', 'select', '', ['شامل این نوع واحد نیست / بررسی نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-ph-technical-pledge-status', 'وضعیت تعهد محضری مسئول فنی (فرم ۶)', 'select', '', ['شامل این نوع واحد نیست / بررسی نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
-      field('rg-ph-technical-license-number', 'شماره پروانه اشتغال مسئول فنی (فرم ۲۲)', 'text', 'شماره روی پروانه اشتغال'),
-      field('rg-ph-technical-license-date', 'تاریخ صدور پروانه اشتغال مسئول فنی', 'text', 'تاریخ درج‌شده روی پروانه'),
-      field('rg-ph-visit-date', 'تاریخ بازدید کارشناسی', 'text', 'تاریخ بازدید و تکمیل فرم ۴')
-    ].join('');
-
-    return '<section id="' + PANEL_ID + '" class="card-clean nrc-card">' +
-      '<div class="nrc-head"><div><strong>⚖️ اطلاعات تخصصی پرونده بر اساس نظام صدور مجوز</strong>' +
-      '<small id="nrc-group-title"></small></div>' +
-      '<span class="nrc-source-badge">مبتنی بر اسناد ارسالی</span></div>' +
-      '<div class="nrc-source-note" id="nrc-source-note"></div>' +
-      '<div class="nrc-grid nrc-common">' + common + '</div>' +
-      '<div id="nrc-group-greenhouse" data-rg-group="GREENHOUSE_MUSHROOM"><h5>اطلاعات ویژه گلخانه و قارچ</h5><div class="nrc-grid">' + greenhouse + '</div></div>' +
-      '<div id="nrc-group-livestock" data-rg-group="LIVESTOCK_POULTRY_FISHERIES"><h5>اطلاعات ویژه دام، طیور و شیلات</h5><div class="nrc-grid">' + livestock + '</div></div>' +
-      '<div id="nrc-group-plant" data-rg-group="CLINIC_PHARMACY"><h5>اطلاعات ویژه واحد گیاه‌پزشکی</h5><div class="nrc-grid">' + plant + '</div></div>' +
-      '<div class="nrc-estimate-box"><div><b>برآورد محاسباتی داخلی سامانه</b><small>ضرایب ACT_SPECS قانون محسوب نمی‌شوند؛ مقدار مساحت، آب و سازه باید با مدرک و ضابطه معتبر کنترل شود.</small></div>' +
-      '<div id="nrc-estimate-values">پس از انتخاب فعالیت و ظرفیت، فقط برآورد داخلی نمایش داده می‌شود.</div>' +
-      '<button type="button" class="nrc-estimate-btn" id="nrc-apply-estimate">درج برآورد داخلی در فیلدهای فرم</button></div>' +
-      '<div class="nrc-footnote">اطلاعات این بخش همراه پرونده ذخیره می‌شود. اسناد گیاه‌پزشکی بررسی‌شده مربوط به ۱۳۹۳ و نظام دامپروری بررسی‌شده مربوط به ۱۳۸۶ است؛ این تاریخ‌ها به‌تنهایی اعتبار جاری مقررات را اثبات نمی‌کنند.</div>' +
+    document.head.appendChild(style);
+  }
+  function markup() {
+    return '<section id="' + PANEL_ID + '" class="nrc-card">' +
+      '<header class="nrc-head"><div class="nrc-title"><span>🧭</span><span>دستیار اجرایی صدور مجوز</span></div>' +
+      '<div class="nrc-subtitle" id="nrc-case-context">مراحل عملی، مدارک لازم، مرجع مراجعه و نواقص پرونده بر اساس اسناد موجود در مخزن قوانین دفتر</div></header>' +
+      '<div class="nrc-controls"><div class="nrc-control-grid">' +
+      '<label class="nrc-control">نوع درخواست<select id="nrc-request-type"></select></label>' +
+      '<label class="nrc-control">وضعیت فعلی یا سؤال متقاضی<textarea id="nrc-case-question" placeholder="مثلاً زمین تهیه شده، هنوز موافقت اصولی نگرفته‌ایم؛ از کجا شروع کنیم؟"></textarea></label>' +
+      '</div><div class="nrc-actions"><button type="button" class="nrc-btn primary" id="nrc-generate">ساخت راهنمای مرحله‌به‌مرحله</button>' +
+      '<button type="button" class="nrc-btn" id="nrc-save">ذخیره پیشرفت در پرونده</button>' +
+      '<button type="button" class="nrc-btn" id="nrc-open-library">بازکردن مخزن قوانین</button></div>' +
+      '<div class="nrc-status" id="nrc-status">ابتدا نوع درخواست را انتخاب و سپس راهنما را بسازید.</div></div>' +
+      '<div class="nrc-results" id="nrc-results"><div class="nrc-empty">پس از ساخت راهنما، ترتیب اقدامات، مدارک هر مرحله، مرجع مراجعه و متن قابل تحویل به متقاضی در این قسمت نمایش داده می‌شود.</div></div>' +
       '</section>';
   }
-
-  function buildStageOptions(group, selected) {
-    var config = groupConfig(group);
-    var select = byId('rg-request-stage');
+  function setStatus(message, busy) {
+    var status = byId('nrc-status');
+    var button = byId('nrc-generate');
+    if (status) status.textContent = message;
+    if (button) { button.disabled = Boolean(busy); button.textContent = busy ? 'در حال بررسی اسناد و ساخت راهنما…' : 'ساخت راهنمای مرحله‌به‌مرحله'; }
+  }
+  function setupRequestOptions(c) {
+    var select = byId('nrc-request-type');
     if (!select) return;
-    var current = selected || select.value;
-    select.innerHTML = '';
-    config.stages.forEach(function (stage) {
-      var option = document.createElement('option');
-      option.value = stage;
-      option.textContent = stage;
-      select.appendChild(option);
-    });
-    if (config.stages.indexOf(current) >= 0) select.value = current;
+    var group = getGroup(c);
+    var options = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
+    var saved = ensureProfile(c).permitGuide || {};
+    var wanted = saved.group === group ? saved.requestType : '';
+    select.innerHTML = options.map(function (item) { return '<option value="' + esc(item.value) + '">' + esc(item.label) + '</option>'; }).join('');
+    select.value = options.some(function (item) { return item.value === wanted; }) ? wanted : options[0].value;
   }
-
-  function updateVisibility(group) {
-    var panels = document.querySelectorAll('#' + PANEL_ID + ' [data-rg-group]');
-    for (var i = 0; i < panels.length; i++) {
-      panels[i].hidden = panels[i].getAttribute('data-rg-group') !== group;
-    }
-    var stage = (byId('rg-request-stage') || {}).value || '';
-    var isTransfer = stage.indexOf('انتقال') !== -1;
-    var transfer = byId('rg-ls-transfer-details');
-    if (transfer) {
-      var wrap = transfer.closest('label');
-      if (wrap) wrap.hidden = !isTransfer;
-    }
-    ['rg-ls-transfer-from','rg-ls-transfer-to'].forEach(function (id) {
-      var input = byId(id);
-      if (input && input.closest('label')) input.closest('label').hidden = !isTransfer;
-    });
-    var prevSection = ['rg-previous-license-number','rg-previous-license-type','rg-previous-license-date','rg-previous-license-expiry'];
-    var showPrevious = stage !== 'موافقت اصولی' && stage !== 'پروانه تأسیس';
-    prevSection.forEach(function (id) {
-      var input = byId(id);
-      if (input && input.closest('label')) input.closest('label').hidden = !showPrevious;
-    });
-    var ghChange = byId('rg-gh-change-type');
-    if (ghChange && ghChange.closest('label')) {
-      ghChange.closest('label').hidden = !(/اصلاح|تغییر|توسعه/.test(stage));
-    }
+  function contextLabel(c) {
+    var group = getGroup(c);
+    var activity = getActivity(c);
+    var person = c && c.name && c.name !== 'متقاضی جدید' ? 'متقاضی: ' + c.name : 'پرونده جدید';
+    return person + ' | ' + (GROUP_LABELS[group] || 'فعالیت کشاورزی') + ' | فعالیت: ' + activity.title;
   }
-
+  function bind() {
+    var generate = byId('nrc-generate');
+    if (generate && generate.dataset.bound !== '1') {
+      generate.dataset.bound = '1';
+      generate.addEventListener('click', generateGuide);
+    }
+    var save = byId('nrc-save');
+    if (save && save.dataset.bound !== '1') {
+      save.dataset.bound = '1';
+      save.addEventListener('click', function () {
+        if (typeof window.saveActiveCaseChanges === 'function') window.saveActiveCaseChanges(false);
+        else if (typeof window.saveAllDB === 'function') window.saveAllDB();
+      });
+    }
+    var library = byId('nrc-open-library');
+    if (library && library.dataset.bound !== '1') {
+      library.dataset.bound = '1';
+      library.addEventListener('click', function () {
+        if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.open === 'function') window.Nezaam636Knowledge.open();
+        else setStatus('مخزن قوانین بارگذاری نشده است. صفحه را تازه‌سازی کنید.', false);
+      });
+    }
+    var results = byId('nrc-results');
+    if (results && results.dataset.bound !== '1') {
+      results.dataset.bound = '1';
+      results.addEventListener('change', function (event) {
+        var input = event.target;
+        if (!input || input.getAttribute('data-nrc-step') == null) return;
+        var c = getActive();
+        var profile = ensureProfile(c);
+        var state = profile.permitGuide || {};
+        state.completed = state.completed || {};
+        state.completed[input.getAttribute('data-nrc-step')] = Boolean(input.checked);
+        state.updatedAt = new Date().toISOString();
+        profile.permitGuide = state;
+        updateProgress(state);
+      });
+      results.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('[data-nrc-copy]') : null;
+        if (!btn) return;
+        var text = byId('nrc-applicant-message');
+        if (text) copyText(text.textContent || text.innerText || '');
+      });
+    }
+    var type = byId('nrc-request-type');
+    if (type && type.dataset.bound !== '1') {
+      type.dataset.bound = '1';
+      type.addEventListener('change', function () {
+        var c = getActive();
+        var p = ensureProfile(c);
+        p.permitGuide = p.permitGuide || {};
+        p.permitGuide.group = getGroup(c);
+        p.permitGuide.requestType = type.value;
+        p.permitGuide.question = byId('nrc-case-question').value || '';
+        showSavedGuide(c);
+      });
+    }
+    var question = byId('nrc-case-question');
+    if (question && question.dataset.bound !== '1') {
+      question.dataset.bound = '1';
+      question.addEventListener('input', function () {
+        var c = getActive();
+        var p = ensureProfile(c);
+        p.permitGuide = p.permitGuide || {};
+        p.permitGuide.question = question.value;
+        p.permitGuide.requestType = (byId('nrc-request-type') || {}).value || 'new';
+        p.permitGuide.group = getGroup(c);
+      });
+    }
+    ['c-main-group','c-act-type'].forEach(function (id) {
+      var el = byId(id);
+      if (el && el.dataset.nrcGuideBound !== '1') {
+        el.dataset.nrcGuideBound = '1';
+        el.addEventListener('change', function () { render(getActive()); });
+      }
+    });
+  }
   function render(c) {
     c = c || getActive();
     if (!c) return;
+    var nextCaseId = String(c.id || '');
+    if (renderedCaseId && nextCaseId && renderedCaseId !== nextCaseId) generationNo++;
+    renderedCaseId = nextCaseId;
     var host = byId('sub-info');
     if (!host) return;
     var panel = byId(PANEL_ID);
     if (!panel) {
-      var legal = byId('c-legal-extra-fields');
-      if (legal && legal.parentNode) legal.insertAdjacentHTML('afterend', buildMarkup());
+      var anchor = byId('c-legal-extra-fields');
+      if (anchor && anchor.parentNode) anchor.insertAdjacentHTML('afterend', markup());
+      else host.insertAdjacentHTML('beforeend', markup());
       panel = byId(PANEL_ID);
       if (!panel) return;
-      var groupSelect = byId('c-main-group');
-      if (groupSelect) groupSelect.addEventListener('change', function () {
-        var current = getActive();
-        var pending = collect();
-        if (current && pending) current.regulatoryProfile = pending;
-        render(current);
-      });
-      var stageSelect = byId('rg-request-stage');
-      if (stageSelect) stageSelect.addEventListener('change', function () {
-        updateVisibility(getGroup());
-        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
-      });
-      var unitTypeField = byId('rg-ph-unit-type');
-      if (unitTypeField) unitTypeField.addEventListener('change', function () {
-        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
-      });
-      var estimateBtn = byId('nrc-apply-estimate');
-      if (estimateBtn) estimateBtn.addEventListener('click', applyInternalEstimate);
     }
-    var group = String((byId('c-main-group') || {}).value || c.mainGroup || getGroup());
-    var config = groupConfig(group);
-    var profile = ensureProfile(c);
-    byId('nrc-group-title').textContent = config.title;
-    byId('nrc-source-note').textContent = config.source + ' — ' + config.warning;
-
-    var previousStage = profile['rg-request-stage'] || '';
-    buildStageOptions(group, previousStage);
-    var inputs = panel.querySelectorAll('[data-rg]');
-    for (var i = 0; i < inputs.length; i++) {
-      var key = inputs[i].getAttribute('data-rg');
-      var value = profile[key];
-      if (inputs[i].type === 'checkbox') inputs[i].checked = Boolean(value);
-      else if (value !== undefined && value !== null) inputs[i].value = String(value);
-      else if (inputs[i].tagName === 'SELECT' && inputs[i].options.length) inputs[i].selectedIndex = 0;
-      else inputs[i].value = '';
-    }
-    if (config.stages.indexOf(byId('rg-request-stage').value) < 0) {
-      var defaultStage = config.stages.filter(function(x){return x === 'موافقت اصولی' || x === 'پروانه تأسیس';})[0] || config.stages[0];
-      byId('rg-request-stage').value = defaultStage;
-    }
-    if (group === 'CLINIC_PHARMACY') {
-      var unitField = byId('rg-ph-unit-type');
-      if (unitField) {
-        var currentActivityKey = (byId('c-act-type') || {}).value || c.actType;
-        unitField.value = PLANT_ACTIVITY_TO_UNIT[currentActivityKey] || profile['rg-ph-unit-type'] || '';
-      }
-    }
-    updateVisibility(group);
-    updateInternalEstimate();
-    if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+    setupRequestOptions(c);
+    var ctx = byId('nrc-case-context');
+    if (ctx) ctx.textContent = contextLabel(c);
+    var saved = ensureProfile(c).permitGuide || {};
+    if (byId('nrc-case-question')) byId('nrc-case-question').value = saved.question || '';
+    bind();
+    showSavedGuide(c);
   }
-
   function collect() {
-    var panel = byId(PANEL_ID);
-    if (!panel) return null;
-    var values = {};
-    var inputs = panel.querySelectorAll('[data-rg]');
-    for (var i = 0; i < inputs.length; i++) {
-      var key = inputs[i].getAttribute('data-rg');
-      values[key] = inputs[i].type === 'checkbox' ? inputs[i].checked : String(inputs[i].value || '').trim();
-    }
-    values.updatedAt = new Date().toISOString();
-    values.group = getGroup();
-    var currentProfile = ensureProfile(getActive());
-    if (currentProfile.internalEstimate) values.internalEstimate = currentProfile.internalEstimate;
-    values.sourceNote = groupConfig(values.group).source;
-    return values;
-  }
-
-  function updateInternalEstimate() {
-    var target = byId('nrc-estimate-values');
-    if (!target) return;
-    var act = byId('c-act-type');
-    var countInput = byId('c-count');
-    var specs = window.ACT_SPECS || {};
-    var spec = specs[act ? act.value : ''];
-    var count = countInput ? Number(String(countInput.value || '').replace(/[^\d.]/g,'')) : 0;
-    var applyButton = byId('nrc-apply-estimate');
-    if (!spec || !(count > 0)) {
-      target.textContent = 'برای نمایش برآورد داخلی، نوع فعالیت و ظرفیت را انتخاب کنید.';
-      target.removeAttribute('data-estimate');
-      if (applyButton) applyButton.hidden = true;
-      return;
-    }
-    var water = Math.round(count * Number(spec.water || 0));
-    var land = Math.max(Number(spec.minL || 0), Math.round(count * Number(spec.land || 0)));
-    var roof = Math.round(count * Number(spec.roof || 0));
-    var open = Math.round(count * Number(spec.open || 0));
-    var hasEstimate = water > 0 || land > 0 || roof > 0 || open > 0;
-    if (!hasEstimate) {
-      target.textContent = 'برای این نوع فعالیت در بانک ضرایب داخلی سامانه برآورد عددی تعریف نشده است؛ مقدار قانونی یا فنی از اینجا استنتاج نمی‌شود.';
-      target.removeAttribute('data-estimate');
-      if (applyButton) applyButton.hidden = true;
-      return;
-    }
-    if (applyButton) applyButton.hidden = false;
-    target.textContent = 'زمین: ' + toFa(land) + ' مترمربع · آب: ' + toFa(water) +
-      ' لیتر/شبانه‌روز · مسقف: ' + toFa(roof) + ' مترمربع · محوطه: ' + toFa(open) + ' مترمربع';
-    target.setAttribute('data-estimate', JSON.stringify({land:land,water:water,roof:roof,open:open}));
-  }
-
-  function applyInternalEstimate() {
-    updateInternalEstimate();
-    var target = byId('nrc-estimate-values');
-    if (!target) return;
-    var raw = target.getAttribute('data-estimate');
-    if (!raw) {
-      if (typeof window.showToastMsg === 'function') window.showToastMsg('برای این فعالیت برآورد داخلی قابل محاسبه نیست.', true);
-      return;
-    }
-    var estimate;
-    try { estimate = JSON.parse(raw); } catch (e) { return; }
-    var message = 'این مقادیر صرفاً برآورد داخلی بر اساس ضرایب ACT_SPECS هستند و حکم یا حدنصاب قانونی محسوب نمی‌شوند. آیا آن‌ها را در فیلدهای مساحت، آب و تفکیک مسقف/محوطه درج می‌کنید؟';
-    if (!confirm(message)) return;
-    if (byId('c-land')) byId('c-land').value = toFa(estimate.land);
-    if (byId('c-water')) byId('c-water').value = toFa(estimate.water);
-    if (byId('c-subarea')) byId('c-subarea').value = 'مسقف: ' + toFa(estimate.roof) + ' م.م | محوطه: ' + toFa(estimate.open) + ' م.م';
     var c = getActive();
-    var profile = ensureProfile(c);
-    profile.internalEstimate = {
-      appliedAt: new Date().toISOString(),
-      actType: byId('c-act-type') ? byId('c-act-type').value : '',
-      count: byId('c-count') ? byId('c-count').value : '',
-      values: estimate,
-      basis: 'ACT_SPECS داخلی سامانه؛ فاقد ارزش به‌عنوان الزام قانونی'
-    };
-    if (typeof window.showToastMsg === 'function') window.showToastMsg('برآورد داخلی درج شد. پس از تطبیق با مدارک و ضوابط، ذخیره پرونده را بزنید.');
+    var old = Object.assign({}, ensureProfile(c));
+    if (byId('nrc-request-type')) {
+      var guide = Object.assign({}, old.permitGuide || {});
+      guide.group = getGroup(c);
+      guide.requestType = byId('nrc-request-type').value || guide.requestType || 'new';
+      guide.question = (byId('nrc-case-question') || {}).value || guide.question || '';
+      guide.updatedAt = new Date().toISOString();
+      old.permitGuide = guide;
+    }
+    old.group = getGroup(c);
+    old.updatedAt = new Date().toISOString();
+    return old;
   }
-
-  function bindCaseChanges() {
-    var activitySelect = byId('c-act-type');
-    var unitSelect = byId('rg-ph-unit-type');
-    if (activitySelect && activitySelect.dataset.plantUnitBound !== '1') {
-      activitySelect.dataset.plantUnitBound = '1';
-      activitySelect.addEventListener('change', function() {
-        var currentGroup = getGroup();
-        if (currentGroup === 'CLINIC_PHARMACY' && unitSelect) {
-          unitSelect.value = PLANT_ACTIVITY_TO_UNIT[activitySelect.value] || '';
-        }
-        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
-      });
+  function normalizeTextResult(result) {
+    var parts = result && result.data && result.data.candidates && result.data.candidates[0] &&
+      result.data.candidates[0].content && result.data.candidates[0].content.parts || [];
+    return parts.map(function (part) { return part && part.text ? part.text : ''; }).filter(Boolean).join('\n').trim();
+  }
+  function parseJson(raw) {
+    raw = String(raw || '').trim();
+    var fence = String.fromCharCode(96).repeat(3);
+    if (raw.indexOf(fence) === 0) {
+      raw = raw.slice(fence.length).replace(/^json\s*/i, '');
+      var endFence = raw.lastIndexOf(fence);
+      if (endFence >= 0) raw = raw.slice(0, endFence);
     }
-    if (unitSelect && unitSelect.dataset.activityBound !== '1') {
-      unitSelect.dataset.activityBound = '1';
-      unitSelect.addEventListener('change', function() {
-        var mappedActivity = PLANT_UNIT_TO_ACTIVITY[unitSelect.value];
-        if (mappedActivity && activitySelect && activitySelect.value !== mappedActivity) {
-          activitySelect.value = mappedActivity;
-          activitySelect.dispatchEvent(new Event('change', { bubbles:true }));
-        } else if (typeof window.renderActiveCaseDocsChecklist === 'function') {
-          window.renderActiveCaseDocsChecklist();
-        }
-      });
-    }
-    ['c-main-group','c-act-type','c-count'].forEach(function(id) {
-      var el = byId(id);
-      if (el && el.dataset.nrcBound !== '1') {
-        el.dataset.nrcBound = '1';
-        el.addEventListener('change', updateInternalEstimate);
-        el.addEventListener('input', updateInternalEstimate);
+    var start = raw.indexOf('{');
+    var end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('ساختار پاسخ هوش مصنوعی معتبر نبود.');
+    return JSON.parse(raw.slice(start, end + 1));
+  }
+  function buildSearchQuery(c, request) {
+    var group = getGroup(c);
+    var activity = getActivity(c);
+    var groupWords = group === 'GREENHOUSE_MUSHROOM' ? 'گلخانه قارچ خوراکی نشاء' :
+      group === 'LIVESTOCK_POULTRY_FISHERIES' ? 'دامداری طیور آبزی پروری شیلات' : 'گیاه پزشکی کلینیک داروخانه گیاه پزشکی فروشگاه آفت کش';
+    return [groupWords, activity.title, request.label, request.stages.join(' '), 'مراحل صدور مجوز مدارک لازم فرم کاربرگ بازدید مرجع صادرکننده'].join(' ');
+  }
+  async function retrieveSources(query) {
+    var api = window.Nezaam636Knowledge;
+    if (!api || typeof api.search !== 'function') throw new Error('مخزن دانش قوانین بارگذاری نشده است.');
+    var hits = await api.search(query, 18);
+    if (!Array.isArray(hits)) hits = [];
+    var sourceMap = {};
+    var sources = [];
+    var context = [];
+    var used = 0;
+    hits.forEach(function (hit) {
+      var id = String(hit.id || hit.source || 'unknown');
+      if (!sourceMap[id]) {
+        var ref = 'S' + (sources.length + 1);
+        sourceMap[id] = ref;
+        sources.push({ ref: ref, id: id, name: hit.source || 'سند بدون عنوان', category: hit.category || '', issuer: hit.issuer || '', effectiveDate: hit.effectiveDate || '', description: hit.description || '', excerpts: [] });
       }
+      var refName = sourceMap[id];
+      var sourceRecord = sources.find(function (item) { return item.ref === refName; });
+      var chunk = String(hit.text || '').trim();
+      if (sourceRecord && sourceRecord.excerpts.length < 2 && chunk) sourceRecord.excerpts.push(chunk.slice(0, 1100));
+      if (!chunk || used >= 19000) return;
+      var label = '[' + refName + ' | ' + (hit.source || 'سند') + (hit.effectiveDate ? ' | تاریخ/شماره: ' + hit.effectiveDate : '') + ']';
+      var take = chunk.slice(0, Math.min(2300, 19000 - used));
+      context.push(label + '\n' + take);
+      used += take.length + label.length + 8;
     });
+    return { hits: hits, sources: sources, context: context.join('\n\n---\n\n') };
   }
-
-  window.renderNezamRegulatoryCasePanel = function(c) { render(c); bindCaseChanges(); };
+  function promptForGuide(c, request, retrieved) {
+    var activity = getActivity(c);
+    var question = (byId('nrc-case-question') || {}).value || '';
+    var caseFacts = [
+      'نام متقاضی: ' + (c.name || 'درج نشده'),
+      'نوع فعالیت: ' + activity.title,
+      'ظرفیت: ' + (c.cap || c.count || 'درج نشده'),
+      'موقعیت: ' + (c.loc || 'درج نشده'),
+      'پلاک/مشخصات زمین: ' + (c.landParcel || 'درج نشده'),
+      'نوع درخواست: ' + request.label,
+      'سؤال یا وضعیت پرونده: ' + (question || 'ذکر نشده')
+    ].join('\n');
+    return [
+      'نقش: کارشناس ارشد راهنمایی متقاضیان صدور مجوز کشاورزی در دفتر خدمات کشاورزی شهرستان خفر.',
+      'وظیفه: برای همین پرونده، راهنمای اجرایی دقیق و قابل تحویل به متقاضی بنویس؛ نه خلاصه عمومی و نه فرم اطلاعاتی.',
+      'محدودیت قطعی: فقط از متن اسناد بازیابی‌شده استفاده کن. هر مدرک، مرحله، مرجع، مهلت، هزینه یا شرطی که در منابع حاضر نیست را حدس نزن.',
+      'اگر محل تهیه مدرک در منابع ذکر نشده، دقیقاً بنویس «در اسناد بررسی‌شده مشخص نشده؛ قبل از اعلام به متقاضی از مرجع صادرکننده استعلام شود».',
+      'اگر سند آموزشی است نه ضابطه صدور مجوز، آن را الزام قانونی تلقی نکن. تاریخ و مرجع هر سند را بررسی و در صورت قدیمی یا نامشخص بودن، هشدار بده که اعتبار جاری باید کنترل شود.',
+      'فرم‌ها و مجوزهای نزدیک به هم را یکی نکن؛ به‌خصوص تفاوت نوع واحدهای گیاه‌پزشکی را رعایت کن.',
+      'مراحل را به ترتیب واقعی و وابستگی‌ها بنویس. برای هر مرحله: متقاضی چه کار کند، کجا مراجعه کند (فقط اگر منبع مشخص کرده)، چه مدارکی آماده کند، دفتر چه چیزی را کنترل کند، خروجی مرحله چیست و چه چیزی باعث توقف/رفع نقص می‌شود.',
+      'هر ادعای مهم را با شناسه منبع مثل [S1] پشتیبانی کن. اگر منبعی پشتیبان ندارد، آن مورد را حذف کن یا نامشخص اعلام کن.',
+      'خروجی فقط JSON معتبر فارسی باشد و هیچ متن بیرون JSON ننویس. ساختار دقیق:',
+      '{"overview":"...","steps":[{"title":"...","applicantAction":"...","authority":"...","requiredDocuments":[{"name":"...","purpose":"...","whereToGet":"...","sourceRefs":["S1"]}],"officeCheck":"...","expectedOutput":"...","blockers":"...","sourceRefs":["S1"]}],"importantNotes":[{"text":"...","sourceRefs":["S1"]}],"applicantMessage":"متن کامل و محترمانه قابل تحویل به متقاضی با مراحل و مدارک بندبه‌بند","sourcesUsed":["S1"]}',
+      'برای مدارک و مراحل فقط داده‌های منبع را بیاور. اگر لازم است، برای بخش نامعلوم یک مرحله «استعلام از مرجع صادرکننده» تعریف کن و روشن بگو منبع جزئیات را مشخص نکرده است.',
+      'اطلاعات پرونده:', caseFacts,
+      'مراحل پایه انتخاب‌شده (صرفاً جهت تعیین دامنه درخواست، نه اثبات حکم قانونی): ' + request.stages.join(' ← '),
+      'فهرست اسناد و متن بازیابی‌شده:', retrieved.context
+    ].join('\n\n');
+  }
+  function fallbackGuide(c, request, retrieved) {
+    return {
+      overview: 'اسناد مرتبط از مخزن قوانین پیدا شد. برای جلوگیری از اعلام مدرک یا الزامِ تأییدنشده، جزئیات اجرایی هنوز به‌صورت خودکار استخراج نشده است. با فعال بودن کلید Gemini می‌توان همین منابع را به راهنمای بندبه‌بند تبدیل کرد.',
+      steps: request.stages.map(function (stage) {
+        return {
+          title: stage,
+          applicantAction: 'متن اسناد مرتبط زیر را برای این مرحله بررسی کنید؛ جزئیات این مرحله در این حالت به‌عنوان الزام قطعی اعلام نمی‌شود.',
+          authority: 'در قطعه‌های بازیابی‌شده، مرجع این مرحله به‌طور قطعی احراز نشده است.',
+          requiredDocuments: [],
+          officeCheck: 'بندهای مربوط به این مرحله در اسناد اصلی تطبیق داده شود.',
+          expectedOutput: 'پس از بررسی متن کامل سند و کنترل اعتبار آن تعیین شود.',
+          blockers: 'مدارک و مرجع باید قبل از اعلام به متقاضی با متن کامل ضابطه تطبیق داده شود.',
+          sourceRefs: retrieved.sources.slice(0, 3).map(function (s) { return s.ref; })
+        };
+      }),
+      importantNotes: [{ text: 'این خروجی فقط فهرست مراحل پایه و منابع مرتبط است؛ فهرست مدارک قطعی محسوب نمی‌شود.', sourceRefs: [] }],
+      applicantMessage: 'برای اعلام قطعی مدارک موردنیاز، راهنمای منبع‌محور باید با اتصال Gemini از متن کامل دستورالعمل‌ها استخراج و کنترل شود.',
+      sourcesUsed: retrieved.sources.map(function (s) { return s.ref; })
+    };
+  }
+  function safeArray(value) { return Array.isArray(value) ? value : (value ? [value] : []); }
+  function refsLabel(value) { return safeArray(value).map(function (x) { return String(x); }).join('، '); }
+  function renderList(items, mapper) {
+    items = safeArray(items);
+    if (!items.length) return '<div class="nrc-status">در منابع بازیابی‌شده برای این مورد، اطلاعات مشخصی پیدا نشد.</div>';
+    return '<ul>' + items.map(function (item) { return '<li>' + mapper(item) + '</li>'; }).join('') + '</ul>';
+  }
+  function renderGuide(result, sources, state) {
+    var root = byId('nrc-results');
+    if (!root) return;
+    result = result || {};
+    sources = Array.isArray(sources) ? sources : [];
+    state = state || {};
+    var html = '<div class="nrc-overview">' + esc(result.overview || 'راهنمای اجرایی بر اساس اسناد بازیابی‌شده') + '</div>';
+    var steps = safeArray(result.steps);
+    html += '<div class="nrc-section-title">مراحل اقدام و مدارک هر مرحله</div>';
+    steps.forEach(function (step, index) {
+      step = step || {};
+      var key = String(index) + ':' + String(step.title || 'مرحله').slice(0, 80);
+      var done = Boolean((state.completed || {})[key]);
+      var docs = renderList(step.requiredDocuments, function (doc) {
+        if (typeof doc === 'string') return esc(doc);
+        doc = doc || {};
+        return '<b>' + esc(doc.name || 'مدرک نامشخص') + '</b>' +
+          (doc.purpose ? ' — ' + esc(doc.purpose) : '') +
+          (doc.whereToGet ? '<br><span>محل تهیه: ' + esc(doc.whereToGet) + '</span>' : '') +
+          (safeArray(doc.sourceRefs).length ? '<br><span class="nrc-source-ref">منبع: ' + esc(refsLabel(doc.sourceRefs)) + '</span>' : '');
+      });
+      html += '<article class="nrc-step"><div class="nrc-step-top"><div class="nrc-step-no">' + (index + 1) + '</div><div style="flex:1;min-width:0"><div class="nrc-step-title">' + esc(step.title || ('مرحله ' + (index + 1))) + '</div>' +
+        (step.applicantAction ? '<p><b>اقدام متقاضی:</b> ' + esc(step.applicantAction) + '</p>' : '') +
+        (step.authority ? '<p><b>مرجع مراجعه:</b> ' + esc(step.authority) + '</p>' : '') +
+        '<div style="margin-top:7px;font-size:11px;font-weight:900;color:#45634d">مدارک موردنیاز</div>' + docs +
+        (step.officeCheck ? '<p><b>کنترل دفتر:</b> ' + esc(step.officeCheck) + '</p>' : '') +
+        (step.expectedOutput ? '<p><b>خروجی این مرحله:</b> ' + esc(step.expectedOutput) + '</p>' : '') +
+        (step.blockers ? '<p><b>موارد توقف یا رفع نقص:</b> ' + esc(step.blockers) + '</p>' : '') +
+        '</div></div><div class="nrc-step-foot"><label class="nrc-done"><input type="checkbox" data-nrc-step="' + esc(key) + '" ' + (done ? 'checked' : '') + '> این مرحله انجام شد</label>' +
+        (safeArray(step.sourceRefs).length ? '<span class="nrc-source-ref">استناد: ' + esc(refsLabel(step.sourceRefs)) + '</span>' : '') + '</div></article>';
+    });
+    var notes = safeArray(result.importantNotes);
+    if (notes.length) {
+      html += '<div class="nrc-section-title">نکات مهم و هشدارهای کارشناسی</div>';
+      notes.forEach(function (note) {
+        if (typeof note === 'string') html += '<div class="nrc-note">' + esc(note) + '</div>';
+        else html += '<div class="nrc-note">' + esc(note.text || '') + (safeArray(note.sourceRefs).length ? ' <b>[' + esc(refsLabel(note.sourceRefs)) + ']</b>' : '') + '</div>';
+      });
+    }
+    html += '<div class="nrc-section-title">متن آماده تحویل به متقاضی</div>' +
+      '<div class="nrc-actions" style="margin:0 0 8px"><button type="button" class="nrc-btn" data-nrc-copy="1">کپی متن راهنما</button></div>' +
+      '<div class="nrc-message" id="nrc-applicant-message">' + esc(result.applicantMessage || 'برای این راهنما متن جداگانه‌ای تولید نشده است.') + '</div>';
+    html += '<div class="nrc-section-title">اسناد و بخش‌های استفاده‌شده</div>';
+    if (!sources.length) html += '<div class="nrc-empty">سندی در مخزن دانش پیدا نشد. بسته قوانین دفتر را در مخزن دانش وارد و سپس دوباره راهنما را بسازید.</div>';
+    sources.forEach(function (source) {
+      html += '<div class="nrc-source"><b>[' + esc(source.ref) + '] ' + esc(source.name) + '</b>' +
+        '<small>' + esc([source.category, source.issuer, source.effectiveDate].filter(Boolean).join(' | ')) + '</small>' +
+        (source.excerpts || []).map(function (excerpt) { return '<p>' + esc(excerpt) + '</p>'; }).join('') + '</div>';
+    });
+    root.innerHTML = html;
+    updateProgress(state);
+  }
+  function updateProgress(state) {
+    var status = byId('nrc-status');
+    if (!status) return;
+    var steps = byId('nrc-results') ? byId('nrc-results').querySelectorAll('[data-nrc-step]') : [];
+    if (!steps.length) return;
+    var done = 0;
+    for (var i = 0; i < steps.length; i++) if (steps[i].checked) done++;
+    status.textContent = 'پیشرفت این راهنما: ' + done + ' از ' + steps.length + ' مرحله انجام شده است. برای ثبت دائمی، «ذخیره پیشرفت در پرونده» را بزنید.';
+  }
+  function showSavedGuide(c) {
+    var saved = ensureProfile(c).permitGuide || {};
+    var request = currentRequest();
+    if (saved.result && saved.group === getGroup(c) && saved.requestType === request.value) {
+      renderGuide(saved.result, saved.sources || [], saved);
+      if (saved.question && byId('nrc-case-question')) byId('nrc-case-question').value = saved.question;
+      setStatus('راهنمای ذخیره‌شده این درخواست بارگذاری شد. می‌توانید وضعیت مراحل را به‌روزرسانی کنید.', false);
+    } else {
+      var root = byId('nrc-results');
+      if (root) root.innerHTML = '<div class="nrc-empty">برای «' + esc(request.label) + '» هنوز راهنمایی در این پرونده ساخته نشده است. دکمه ساخت راهنما را بزنید تا اسناد مرتبط بررسی شوند.</div>';
+      setStatus('نوع فعالیت و درخواست مشخص است؛ برای استخراج مدارک و مراحل مستند، راهنما را بسازید.', false);
+    }
+  }
+  async function generateGuide() {
+    var c = getActive();
+    if (!c) { setStatus('ابتدا یک پرونده را انتخاب کنید.', false); return; }
+    var request = currentRequest();
+    var group = getGroup(c);
+    var thisRun = ++generationNo;
+    var caseId = String(c.id || '');
+    try {
+      setStatus('در حال جست‌وجوی دستورالعمل‌های مرتبط در مخزن قوانین…', true);
+      var query = buildSearchQuery(c, request);
+      var retrieved = await retrieveSources(query);
+      if (thisRun !== generationNo || String((getActive() || {}).id || '') !== caseId) return;
+      if (!retrieved.hits.length || !retrieved.context) {
+        byId('nrc-results').innerHTML = '<div class="nrc-empty">برای این فعالیت و نوع درخواست، سند قابل جست‌وجویی پیدا نشد. وارد مخزن قوانین شوید و بررسی کنید فایل‌های گلخانه، دامداری یا گیاه‌پزشکی وارد و شاخص‌گذاری شده باشند.</div>';
+        setStatus('منبع قابل استنادی پیدا نشد؛ هیچ مدرک یا شرطی حدس زده نشد.', false);
+        return;
+      }
+      var key = typeof window.getStoredGeminiApiKey === 'function' ? window.getStoredGeminiApiKey() : '';
+      var result;
+      if (key && typeof window.fetchDirectGeminiWithFallback === 'function') {
+        setStatus('منابع پیدا شد؛ در حال استخراج مراحل، مدارک و محل مراجعه از متن اسناد…', true);
+        var model = typeof window.getStoredGeminiModel === 'function' ? window.getStoredGeminiModel() : '';
+        var generated = await window.fetchDirectGeminiWithFallback(key, {
+          contents: [{ parts: [{ text: promptForGuide(c, request, retrieved) }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 7000, responseMimeType: 'application/json' }
+        }, model);
+        if (thisRun !== generationNo || String((getActive() || {}).id || '') !== caseId) return;
+        result = parseJson(normalizeTextResult(generated));
+        if (!Array.isArray(result.steps) || !result.steps.length) throw new Error('پاسخ مدل فاقد مراحل اجرایی قابل استفاده بود.');
+      } else {
+        result = fallbackGuide(c, request, retrieved);
+      }
+      var profile = ensureProfile(c);
+      var previous = profile.permitGuide || {};
+      var saved = {
+        group: group,
+        requestType: request.value,
+        question: (byId('nrc-case-question') || {}).value || '',
+        activityTitle: getActivity(c).title,
+        result: result,
+        sources: retrieved.sources,
+        completed: {},
+        generatedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        generatedWithAI: Boolean(key && typeof window.fetchDirectGeminiWithFallback === 'function')
+      };
+      if (previous.group === group && previous.requestType === request.value && previous.result) saved.completed = previous.completed || {};
+      profile.permitGuide = saved;
+      renderGuide(result, retrieved.sources, saved);
+      setStatus(saved.generatedWithAI ? 'راهنما از متن اسناد بازیابی‌شده استخراج شد. وضعیت هر مرحله را علامت بزنید و پیشرفت را ذخیره کنید.' : 'منابع مرتبط پیدا شد؛ به‌دلیل آماده نبودن اتصال Gemini، فقط مراحل پایه و اسناد نمایش داده شدند و مدارک قطعی اعلام نشدند.', false);
+    } catch (error) {
+      if (thisRun !== generationNo || String((getActive() || {}).id || '') !== caseId) return;
+      setStatus('ساخت راهنما ناموفق بود: ' + (error && error.message ? error.message : String(error)), false);
+      if (typeof window.showToastMsg === 'function') window.showToastMsg('ساخت راهنمای مجوز با خطا روبه‌رو شد؛ وضعیت اتصال و مخزن قوانین را بررسی کنید.', true);
+    }
+  }
+  function copyText(value) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () {
+        if (typeof window.showToastMsg === 'function') window.showToastMsg('متن راهنمای متقاضی کپی شد.');
+      }).catch(function () { legacyCopy(value); });
+    } else legacyCopy(value);
+  }
+  function legacyCopy(value) {
+    var temp = document.createElement('textarea');
+    temp.value = value;
+    temp.style.position = 'fixed'; temp.style.opacity = '0';
+    document.body.appendChild(temp); temp.select();
+    try { document.execCommand('copy'); if (typeof window.showToastMsg === 'function') window.showToastMsg('متن راهنمای متقاضی کپی شد.'); }
+    catch (e) { if (typeof window.showToastMsg === 'function') window.showToastMsg('کپی خودکار انجام نشد؛ متن را دستی انتخاب کنید.', true); }
+    temp.remove();
+  }
+  window.renderNezamRegulatoryCasePanel = function (c) { render(c); };
   window.collectNezamRegulatoryProfileFromForm = collect;
-  window.updateNezamRegulatoryCaseEstimate = updateInternalEstimate;
+  window.updateNezamRegulatoryCaseEstimate = function () {};
 
   function init() {
     ensureStyles();
     var c = getActive();
     if (c) render(c);
-    bindCaseChanges();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
