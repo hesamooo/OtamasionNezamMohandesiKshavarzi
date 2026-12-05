@@ -1385,6 +1385,26 @@ function recalcCaseSpecsFromHeadcount() {
       : "";
   }
 
+  var calculationNote = document.getElementById("case-auto-calculation-note");
+  if (calculationNote) {
+    if (!(count > 0)) {
+      calculationNote.textContent = "برای مشاهده مقادیر محاسباتی، ابتدا مقدار پایه ظرفیت را وارد کنید.";
+    } else {
+      var basis = calculation.basis || {};
+      var parts = [
+        "طرح: " + (calculation.title || spec.title || "فعالیت انتخاب‌شده"),
+        "ظرفیت: " + toFa(count) + " " + unit,
+        "زمین: " + (basis.land || "ضریب داخلی ACT_SPECS")
+          + (Number(calculation.minimumLand || 0) > 0 ? "؛ حداقل عرصه جدول: " + displayNumber(calculation.minimumLand) + " مترمربع" : ""),
+        "آب: " + (basis.water || "ضریب داخلی ACT_SPECS"),
+        "مسقف: " + (basis.covered || "ضریب داخلی ACT_SPECS"),
+        "غیرمسقف: " + (basis.open || "ضریب داخلی ACT_SPECS")
+      ];
+      calculationNote.textContent = parts.join(" | ") +
+        " — ارقام داخلی برآورد اولیه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.";
+    }
+  }
+
   if (typeof window.updateNezamRegulatoryCaseEstimate === "function") {
     window.updateNezamRegulatoryCaseEstimate();
   }
