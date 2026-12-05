@@ -1010,7 +1010,8 @@ function switchMainPane(paneId) {
   // ورود به دبیرخانه آزاد است؛ فقط عملیات پرونده‌محور همچنان به انتخاب متقاضی نیاز دارند.
   var guardedPanes = {
     "pane-croquis": "ورود به ابزار تخصصی کروکی زمین و نقشه UTM",
-    "pane-print": "مشاهده و چاپ سربرگ و فرم‌های رسمی متقاضی"
+    "pane-print": "مشاهده و چاپ سربرگ و فرم‌های رسمی متقاضی",
+    "pane-consultation": "ثبت فرم مشاوره و توجیه مراحل مجوز"
   };
   var independentOfficeLetterFlow = window.__nezamOfficeLetterDraftMode === true;
 
@@ -1029,6 +1030,7 @@ function switchMainPane(paneId) {
   var mapBtn = {
     "pane-dashboard": "nav-btn-dashboard",
     "pane-cases": "nav-btn-cases",
+    "pane-consultation": "nav-btn-consultation",
     "pane-croquis": "nav-btn-croquis",
     "pane-letters": "nav-btn-letters",
     "pane-print": "nav-btn-print",
