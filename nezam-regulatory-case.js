@@ -10,6 +10,7 @@
   var PANEL_ID = 'nezam636-regulatory-case-panel';
   var lastFormHtml = '';
   var lastFormCaseId = '';
+  var lastFormSignature = '';
   var generation = 0;
 
   var GROUP_LABELS = {
@@ -213,6 +214,7 @@
       '</div><div class="nrc-status" id="nrc-project-status"></div></div>' +
       '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی محاسبه‌شده طرح</h4>' +
       '<div class="nrc-metrics" id="nrc-metrics"></div>' +
+      '<div class="nrc-actions"><button type="button" class="nrc-btn" id="nrc-apply-metrics">درج ارقام در مشخصات اصلی پرونده</button></div>' +
       '<div class="nrc-status" id="nrc-forage-result"></div>' +
       '<div class="nrc-note" id="nrc-metric-basis"></div>' +
       '</div>' +
@@ -316,7 +318,7 @@
 
   function metricField(key, label, value, unit, basis) {
     return '<div class="nrc-metric"><label for="nrc-metric-' + key + '">' + esc(label) + '</label>' +
-      '<input id="nrc-metric-' + key + '" type="number" min="0" step="0.01" value="' + esc(value) + '" data-nrc-metric="' + key + '">' +
+      '<input id="nrc-metric-' + key + '" type="text" inputmode="decimal" dir="ltr" value="' + esc(fmt(value, 2)) + '" data-nrc-metric="' + key + '">' +
       '<small>' + esc(unit) + (basis ? ' · ' + esc(basis) : '') + '</small></div>';
   }
 
@@ -330,7 +332,7 @@
     var unit = activity.unit || spec.unit || 'واحد';
     var basis = result.law ? result.law.source : 'ضریب جدول داخلی ACT_SPECS؛ برآورد اولیه و غیرمستقل از بررسی کارشناس';
     byId('nrc-metrics').innerHTML =
-      metricField('land', 'مساحت زمین / عرصه طرح', values.land, 'مترمربع', 'حداقل ثبت‌شده: ' + fmt(spec.minL || 0, 0)) +
+      metricField('land', 'مساحت زمین / عرصه طرح', values.land, 'مترمربع', 'کف محاسبات داخلی: ' + fmt(spec.minL || 0, 0)) +
       metricField('water', 'نیاز آب محاسباتی', values.water, 'لیتر در شبانه‌روز', result.law && result.law.water != null ? 'سرانه مستند' : 'ضریب داخلی برای ' + unit) +
       metricField('covered', 'مساحت مسقف', values.covered, 'مترمربع', result.law && result.law.roof != null ? 'سرانه مستند' : 'ضریب داخلی') +
       metricField('open', 'مساحت غیرمسقف', values.open, 'مترمربع', result.law && result.law.open != null ? 'سرانه مستند' : 'ضریب داخلی');
@@ -878,6 +880,48 @@
     root.innerHTML = html;
   }
 
+  function safeDriveUrl(value) {
+    var url = String(value || '');
+    return /^https:\/\/drive\.google\.com\//i.test(url) ? url : '';
+  }
+  async function applyMetricsToCase() {
+    var c = getCase();
+    if (!c) return;
+    var metrics = calculate(c, true);
+    if (!(metrics.capacity > 0)) {
+      setStatus('ابتدا ظرفیت طرح را در مشخصات پرونده تکمیل کنید.', false);
+      return;
+    }
+    var activity = metrics.activity;
+    var values = metrics.values;
+    var land = fa(Math.round(values.land));
+    var water = fa(Math.round(values.water));
+    var covered = fa(Math.round(values.covered));
+    var open = fa(Math.round(values.open));
+    if (byId('c-land')) byId('c-land').value = land;
+    if (byId('c-water')) byId('c-water').value = water;
+    if (byId('c-subarea')) byId('c-subarea').value = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
+    c.land = land;
+    c.water = water;
+    c.subarea = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
+    c.project = activity.title;
+    c.cap = fa(metrics.capacity) + ' ' + (activity.unit || 'واحد');
+    var state = guideState(c);
+    state.metricSignature = metrics.signature;
+    state.metricOverrides = Object.assign({}, values);
+    state.forageMode = metrics.forageMode;
+    state.metricsAppliedAt = new Date().toISOString();
+    logCase(c, 'ارقام محاسباتی طرح در مشخصات اصلی پرونده درج شد؛ مبنای هر عدد در فرم راهنما ثبت است.');
+    var localSaved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
+    var cloudSaved = false;
+    if (typeof window.syncAllDataToDrive === 'function') {
+      try { cloudSaved = await window.syncAllDataToDrive(false); } catch (e) { console.warn('Metrics sync failed:', e); }
+    }
+    setStatus('ارقام مساحت زمین، آب، مسقف و غیرمسقف در مشخصات پرونده درج شد.' +
+      (localSaved ? ' ذخیره محلی انجام شد.' : ' ذخیره محلی نیازمند بررسی است.') +
+      (cloudSaved ? ' نسخه اصلی Drive نیز همگام‌سازی شد.' : ' همگام‌سازی Drive تأیید نشد.'), !cloudSaved);
+  }
+
   function setFormReady(file) {
     var print = byId('nrc-print-form');
     var signed = byId('nrc-signed-label');
@@ -885,15 +929,16 @@
     if (print) print.hidden = !lastFormHtml;
     if (signed) signed.hidden = !lastFormHtml;
     if (info) {
+      var url = file ? safeDriveUrl(file.webViewLink || file.downloadUrl) : '';
       info.innerHTML = file
-        ? 'فرم اصلی در بایگانی Google Drive همین پرونده ذخیره شد: <a class="nrc-file-link" target="_blank" rel="noopener noreferrer" href="' + esc(file.webViewLink || file.downloadUrl || '#') + '">' + esc(file.fileName || file.name || 'مشاهده فرم') + '</a>'
-        : 'فرم برای چاپ آماده شده است؛ اما ذخیره فایل در Drive تأیید نشده است.';
+        ? 'فرم اصلی در بایگانی Google Drive همین پرونده ذخیره شد: ' + (url ? '<a class="nrc-file-link" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + esc(file.fileName || file.name || 'مشاهده فرم') + '</a>' : esc(file.fileName || file.name || 'فرم بایگانی‌شده'))
+        : 'فرم برای چاپ آماده است؛ ذخیره فایل در Drive تأیید نشده است.';
     }
   }
 
   function printLastForm() {
     var c = getCase();
-    if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId)) {
+    if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId) || currentSignature(c) !== lastFormSignature) {
       if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم نهایی همین پرونده را بسازید.', true);
       return;
     }
@@ -937,8 +982,12 @@
       if (!result.successes || !result.successes.length) throw new Error(result.failures && result.failures[0] ? result.failures[0].message : 'فایل امضاشده ذخیره نشد.');
       logCase(c, 'نسخه امضاشده فرم راهنمای متقاضی در بایگانی پرونده ذخیره شد.');
       if (typeof window.saveAllDB === 'function') window.saveAllDB();
+      if (typeof window.syncAllDataToDrive === 'function') {
+        var syncOk = await window.syncAllDataToDrive(false);
+        if (!syncOk) console.warn('Signed form history saved locally; master database sync was not confirmed.');
+      }
       if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
-      setStatus('نسخه امضاشده با موفقیت در بایگانی Google Drive این پرونده ثبت شد.', false);
+      setStatus('نسخه امضاشده در پوشه Google Drive این پرونده ثبت شد.' + (window.__nezam636LastStorageWarningAt ? ' همگام‌سازی سوابق پرونده نیازمند کنترل است.' : ''), false);
     } catch (error) {
       setStatus('ذخیره نسخه امضاشده ناموفق بود: ' + (error.message || String(error)), false);
     } finally {
@@ -994,6 +1043,7 @@
       var html = buildFormHtml(c, request, metrics, docs, guide, retrieved.sources, generatedAt);
       lastFormHtml = html;
       lastFormCaseId = caseId;
+      lastFormSignature = metrics.signature;
 
       setStatus('فرم آماده شد؛ در حال ذخیره نسخه قابل چاپ در بایگانی پرونده Google Drive…', true);
       var drive = window.NezamDriveDocuments;
@@ -1106,6 +1156,11 @@
       });
     }
     var signed = byId('nrc-signed-file');
+    var applyMetrics = byId('nrc-apply-metrics');
+    if (applyMetrics && applyMetrics.dataset.bound !== '1') {
+      applyMetrics.dataset.bound = '1';
+      applyMetrics.addEventListener('click', applyMetricsToCase);
+    }
     if (signed && signed.dataset.bound !== '1') {
       signed.dataset.bound = '1';
       signed.addEventListener('change', function () { uploadSignedFile(signed); });
@@ -1168,7 +1223,8 @@
     renderSources(state.sources || []);
     if (state.formFileId && state.formFileName) {
       var info = byId('nrc-form-file-info');
-      if (info) info.textContent = 'آخرین فرم بایگانی‌شده: ' + state.formFileName + ' — برای تهیه نسخه جدید، فرم را دوباره بسازید.';
+      var savedUrl = safeDriveUrl(state.formDriveUrl);
+      if (info) info.innerHTML = 'آخرین فرم بایگانی‌شده: ' + (savedUrl ? '<a class="nrc-file-link" target="_blank" rel="noopener noreferrer" href="' + esc(savedUrl) + '">' + esc(state.formFileName) + '</a>' : esc(state.formFileName)) + ' — برای ساخت نسخه جدید، فرم را دوباره تولید کنید.';
     }
     bind();
   }
