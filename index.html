@@ -1622,36 +1622,7 @@
          ===================================================================== -->
     <section id="pane-cases" class="sec-pane">
       <!-- گردش‌کار یکپارچه پرونده: مراحل به ترتیب ثابت و قابل پیگیری -->
-      <section id="case-workflow-dashboard" class="case-workflow-dashboard">
-        <div class="case-workflow-heading">
-          <div>
-            <div class="case-workflow-eyebrow">مرکز مدیریت پرونده‌های متقاضیان</div>
-            <h2>مسیر رسیدگی پرونده</h2>
-            <p>از تشکیل پرونده تا صدور راهنما، تکمیل مدارک، استعلام‌ها و ثبت سوابق؛ هر مرحله فقط یک کار اصلی دارد.</p>
-          </div>
-          <div class="case-workflow-create">
-            <span>تشکیل پرونده جدید</span>
-            <button type="button" onclick="startNewCaseWizard('GREENHOUSE_MUSHROOM')">گلخانه و قارچ</button>
-            <button type="button" onclick="startNewCaseWizard('LIVESTOCK_POULTRY_FISHERIES')">دام، طیور و شیلات</button>
-            <button type="button" onclick="startNewCaseWizard('CLINIC_PHARMACY')">گیاه‌پزشکی</button>
-          </div>
-        </div>
-        <div id="case-flow-active-case" class="case-flow-active-case">
-          <span class="case-flow-empty">برای شروع، یک پرونده را انتخاب کنید یا پرونده جدید بسازید.</span>
-        </div>
-        <div class="case-flow-progress">
-          <div class="case-flow-progress-track"><span id="case-flow-progress-fill"></span></div>
-          <div class="case-flow-progress-caption"><span id="case-flow-progress-label">۰ از ۶ مرحله تکمیل</span><span id="case-flow-next-hint">مرحله اول: انتخاب یا تشکیل پرونده</span></div>
-        </div>
-        <nav class="case-flow-steps" aria-label="مراحل رسیدگی پرونده">
-          <button type="button" id="btn-sub-list" class="case-subtab-btn case-flow-step active" data-case-flow-target="sub-list" onclick="switchCaseSubTab('sub-list')"><span class="case-flow-number">۱</span><span class="case-flow-step-text"><b>انتخاب پرونده</b><small>جستجو و تشکیل</small></span></button>
-          <button type="button" id="btn-sub-info" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-info" onclick="switchCaseSubTab('sub-info')"><span class="case-flow-number">۲</span><span class="case-flow-step-text"><b>مشخصات متقاضی و طرح</b><small>هویت، ظرفیت، زمین و مختصات</small></span></button>
-          <button type="button" id="btn-sub-guide" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-guide" onclick="switchCaseSubTab('sub-guide')"><span class="case-flow-number">۳</span><span class="case-flow-step-text"><b>راهنمای مجوز</b><small>قوانین و فرم قابل امضا</small></span></button>
-          <button type="button" id="btn-sub-docs" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-docs" onclick="switchCaseSubTab('sub-docs')"><span class="case-flow-number">۴</span><span class="case-flow-step-text"><b>مدارک و بایگانی</b><small>تحویل و نسخه‌های اسناد</small></span></button>
-          <button type="button" id="btn-sub-matrix" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-matrix" onclick="switchCaseSubTab('sub-matrix')"><span class="case-flow-number">۵</span><span class="case-flow-step-text"><b>استعلام‌ها</b><small>پیگیری ۷ مرجع</small></span></button>
-          <button type="button" id="btn-sub-history" class="case-subtab-btn case-flow-step" data-case-flow-target="sub-history" onclick="switchCaseSubTab('sub-history')"><span class="case-flow-number">۶</span><span class="case-flow-step-text"><b>سوابق پرونده</b><small>اقدامات و تغییرات</small></span></button>
-        </nav>
-      </section>
+      
 
       <!-- زیرتب ۱: فهرست جامع و جستجوی پیشرفته (sub-list) -->
       <div id="sub-list" class="case-subpane active">
@@ -3370,8 +3341,7 @@
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=20261205-case-workflow-r5"></script>
   <script src="./nezam-regulatory-case.js?v=20261206-print-layout-r11"></script>
-  <script src="./nezam-drive-documents.js?v=20261205-versioned-docs-r3"></script>
-  <script src="./nezam-case-workflow.js?v=20261205-workflow-r3"></script>\n  <script src="./nezam-case-redesign.js?v=20261206-case-redesign-r2"></script>
+  <script src="./nezam-drive-documents.js?v=20261205-versioned-docs-r3"></script>\n
   <script src="./nezam-beneficiary-information.js?v=20261205-beneficiary-r3"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
   <script src="./nezam-customizer.js?v=20261128-applicant-signature-r1"></script>
@@ -6495,5 +6465,6 @@
 </style>
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
+<script src="./nezam-case-center.js?v=20261206-case-center-r1"></script>
 </body>
 </html>
