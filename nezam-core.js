@@ -199,59 +199,75 @@ var ACT_SPECS = JSON.parse(JSON.stringify(DEFAULT_ACT_SPECS));
    بخش دوم: چک‌لیست‌های تخصصی مدارک برای ۳ گروه متقاضیان
    ========================================================================= */
 var DEFAULT_DOC_CHECKLISTS = {
+  // منابع گلخانه: نظام صدور پروانه واحدهای گلخانه‌ای (نشریه ۴۷۲) و نظام پایش گلخانه‌ها (ماده ۷).
   GREENHOUSE: [
-    { code: "ID_CARD", title: "تصویر کارت ملی، شناسنامه و کارت پایان خدمت/معافیت متقاضی (یا آگهی تأسیس و روزنامه رسمی برای اشخاص حقوقی)", mandatory: true, legalRef: "بند الف ماده ۴ دستورالعمل صدور مجوزهای گلخانه" },
-    { code: "LAND_DEED", title: "سند مالکیت رسمی، بنچاق معتبر، نسق زراعی یا اجاره‌نامه رسمی محضری (حداقل ۵ ساله)", mandatory: true, legalRef: "ماده ۵ ضوابط مالکیت اراضی در سامانه سماک" },
-    { code: "UTM_MAP", title: "نقشه کروکی چندلایه زمین و جدول مختصات UTM (زون 39R) ممهور به مهر کارشناس نظام مهندسی", mandatory: true, legalRef: "تبصره ۱ ماده ۶ نظام فنی و اجرایی گلخانه‌ها" },
-    { code: "WATER_PERMIT", title: "پروانه بهره‌برداری چاه مجاز، گواهی حقابه از امور آب منطقه‌ای یا قرارداد تأمین آب معتبر", mandatory: true, legalRef: "ماده ۷ قانون توزیع عادلانه آب و ضوابط گلخانه" },
-    { code: "WATER_SOIL", title: "نتیجه آزمایش فیزیکی و شیمیایی آب و خاک (EC و pH مجاز) از آزمایشگاه معتمد", mandatory: true, legalRef: "پیوست فنی نشریه نظام مهندسی کشاورزی" },
-    { code: "FEASIBILITY", title: "طرح توجیه فنی و اقتصادی و پلان سازه گالوانیزه استاندارد (فاقد لوله سیاه و جوشکاری)", mandatory: true, legalRef: "ماده ۹ استاندارد ملی سازه‌های گلخانه‌ای" },
-    { code: "TECH_DIR", title: "معرفی‌نامه و قرارداد مسئول فنی واجد صلاحیت دارای پروانه اشتغال در سامانه سانکا", mandatory: true, legalRef: "ماده ۳۳ قانون افزایش بهره‌وری بخش کشاورزی" }
+    { code: "GH_ID", title: "مدارک هویتی متقاضی و مدارک سمت / نمایندگی؛ برای شخص حقوقی مدارک ثبتی شرکت", mandatory: true, stage: "همه مراحل", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، فرم درخواست و مدارک متقاضی" },
+    { code: "GH_LAND_RIGHT", title: "مدرک مالکیت یا حق قانونی استفاده از زمین محل اجرای طرح؛ نوع و مشخصات مدرک ثبت شود", mandatory: true, stage: "موافقت اصولی / تأسیس", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، بخش شرایط زمین و مستندات محل" },
+    { code: "GH_SITE_PLAN", title: "نقشه محل و کروکی عرصه / جانمایی طرح و مشخصات محدوده اجرایی", mandatory: true, stage: "تأسیس / اصلاح / توسعه", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، بخش طرح و محل اجرا" },
+    { code: "GH_APPLICATION", title: "فرم درخواست تکمیل‌شده و ثبت درخواست / کد رهگیری پرونده", mandatory: true, stage: "همه مراحل", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، فرایند اجرایی" },
+    { code: "GH_DESIGN", title: "طرح و نقشه فنی تهیه‌شده توسط مشاور / طراح ذی‌صلاح و سوابق بررسی / تأیید آن", mandatory: false, stage: "پروانه تأسیس", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ب" },
+    { code: "GH_WATER", title: "مدارک منبع و نحوه تأمین آب و پاسخ استعلام‌های مرتبط، در صورت مطالبه برای پرونده", mandatory: false, stage: "حسب مورد", legalRef: "نظام صدور پروانه گلخانه و نظام پایش گلخانه‌ها؛ تکمیل استعلام‌های مرتبط با محل" },
+    { code: "GH_COMPLETION", title: "گواهی پایان کار تأییدشده توسط مهندس ناظر و مدارک تطبیق اجرای طرح با نقشه مصوب", mandatory: true, stage: "پروانه بهره‌برداری", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ج" },
+    { code: "GH_TECH_MANAGER", title: "فرم محضری / قرارداد مسئول فنی و مشخصات مسئول فنی واحد", mandatory: true, stage: "پروانه بهره‌برداری", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ج" },
+    { code: "GH_AMENDMENT", title: "مجوز یا مکاتبات قبلی و مدارک تغییر نام، گروه محصول یا توسعه سطح", mandatory: false, stage: "اصلاح / توسعه", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، بخش اصلاح و تغییرات پروانه" }
   ],
   MUSHROOM: [
-    { code: "ID_CARD", title: "مدارک هویتی کامل متقاضی حقیقی یا مدارک ثبتی شرکت حقوقی", mandatory: true, legalRef: "بند ۱ دستورالعمل واحدهای قارچ خوراکی" },
-    { code: "LAND_UTM", title: "سند مالکیت یا اجاره‌نامه رسمی عرصه به همراه کروکی دقیق UTM و جانمایی سالن‌ها", mandatory: true, legalRef: "بند ۲ ضوابط صدور موافقت اصولی قارچ" },
-    { code: "INQ_ENV_WATER", title: "موافقت استعلام آب منطقه‌ای، برق، گاز و حفاظت محیط زیست (مدیریت پساب و کمپوست)", mandatory: true, legalRef: "ماده ۱۱ ضوابط استقرار واحدهای تولیدی کشاورزی" },
-    { code: "SKILL_CERT", title: "گواهی مهارت فنی پرورش قارچ خوراکی یا معرفی مسئول فنی دارای پروانه اشتغال", mandatory: true, legalRef: "بند ۵ آیین‌نامه اجرایی نظام مهندسی کشاورزی" }
+    { code: "MU_ID", title: "مدارک هویتی متقاضی و مدارک سمت / نمایندگی؛ برای شخص حقوقی مدارک ثبتی", mandatory: true, stage: "همه مراحل", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، فرم درخواست و مدارک متقاضی" },
+    { code: "MU_LAND_RIGHT", title: "مدرک مالکیت یا حق قانونی استفاده از محل اجرای واحد قارچ", mandatory: true, stage: "موافقت اصولی / تأسیس", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، بخش شرایط محل اجرا" },
+    { code: "MU_SITE_PLAN", title: "نقشه محل، جانمایی سالن‌ها و طرح فنی واحد قارچ", mandatory: true, stage: "تأسیس / توسعه", legalRef: "نظام صدور پروانه واحدهای گلخانه‌ای و قارچ خوراکی، بخش طرح و محل اجرا" },
+    { code: "MU_APPLICATION", title: "فرم درخواست تکمیل‌شده و ثبت درخواست / کد رهگیری", mandatory: true, stage: "همه مراحل", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، فرایند اجرایی" },
+    { code: "MU_DESIGN", title: "طرح فنی و نقشه‌های واحد و سوابق بررسی / اصلاح آن‌ها", mandatory: false, stage: "پروانه تأسیس", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ب" },
+    { code: "MU_COMPLETION", title: "گواهی پایان کار / تأیید ناظر و تطبیق واحد اجراشده با طرح مصوب", mandatory: true, stage: "پروانه بهره‌برداری", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ج" },
+    { code: "MU_TECH_MANAGER", title: "فرم و قرارداد مسئول فنی، در صورت شمول فعالیت", mandatory: true, stage: "پروانه بهره‌برداری", legalRef: "نظام پایش گلخانه‌ها و قارچ خوراکی، ماده ۷، قسمت ج" }
   ],
   LIVESTOCK: [
-    { code: "ID_CARD", title: "تصویر کارت ملی و تمام صفحات شناسنامه متقاضی (یا مدارک ثبتی شرکت حقوقی)", mandatory: true, legalRef: "ماده ۳ آیین‌نامه اجرایی قانون نظام جامع دامپروری" },
-    { code: "MILITARY", title: "کارت پایان خدمت یا معافیت دائم (ویژه آقایان در اشخاص حقیقی)", mandatory: true, legalRef: "ماده ۱۰ قانون خدمت وظیفه عمومی" },
-    { code: "LAND_DEED", title: "سند مالکیت زمین / اجاره‌نامه رسمی محضری یا گواهی واگذاری مدیریت امور اراضی", mandatory: true, legalRef: "فصل دوم دستورالعمل صدور پروانه دامپروری" },
-    { code: "UTM_MAP", title: "نقشه کروکی چندلایه (عرصه کل + محل جایگاه مسقف و بهاربند) با جدول UTM", mandatory: true, legalRef: "بند ۴ ضوابط فنی نقشه‌برداری مراکز خدمات" },
-    { code: "INQ_WATER", title: "پاسخ موافقت استعلام مدیریت منابع آب شهرستان خفر (تأمین آب شرب دام)", mandatory: true, legalRef: "ماده ۶ دستورالعمل استعلام‌های موافقت اصولی" },
-    { code: "INQ_ELEC", title: "پاسخ موافقت استعلام مدیریت توزیع برق شهرستان خفر (رعایت حریم شبکه برق)", mandatory: true, legalRef: "آیین‌نامه حرایم خطوط نیروی برق" },
-    { code: "INQ_NATRES", title: "پاسخ استعلام اداره منابع طبیعی و آبخیزداری (تعیین وضعیت ملی یا مستثنیات بودن زمین)", mandatory: true, legalRef: "ماده ۵۶ قانون حفاظت و بهره‌برداری از جنگل‌ها و مراتع" },
-    { code: "INQ_ENV_ROAD", title: "پاسخ استعلام حفاظت محیط زیست، حریم راهداری و منطقه ۵ انتقال گاز", mandatory: true, legalRef: "ضوابط زیست‌محیطی و ایمنی حرایم جاده و خطوط گاز" },
-    { code: "VET_PERMIT", title: "پروانه بهداشتی موافقت اصولی / تأسیس از شبکه دامپزشکی و رعایت فواصل بهداشتی", mandatory: true, legalRef: "مواد ۵ و ۷ قانون سازمان دامپزشکی کشور" }
+    { code: "LS_ID", title: "مدارک هویتی متقاضی و مدارک سمت / نمایندگی؛ برای شخص حقوقی مدارک ثبتی", mandatory: true, stage: "همه مراحل", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه" },
+    { code: "LS_LAND_RIGHT", title: "مدرک مالکیت یا حق استفاده از عرصه و مشخصات پلاک / موقعیت زمین", mandatory: true, stage: "موافقت اصولی / تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، مستندات محل اجرای طرح" },
+    { code: "LS_FORM1", title: "فرم درخواست اولیه و اطلاعات نوع فعالیت، ظرفیت، محل و مشخصات متقاضی", mandatory: true, stage: "درخواست / موافقت اصولی", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه، فرم شماره ۱" },
+    { code: "LS_FORM2", title: "مدارک تکمیلی و فرم مربوط به بررسی محل / طرح پس از موافقت اولیه", mandatory: true, stage: "پروانه تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه، فرم شماره ۲" },
+    { code: "LS_DESIGN", title: "طرح و نقشه‌های فنی واحد تهیه‌شده توسط مشاور و مدارک اصلاح / تأیید طرح", mandatory: false, stage: "پروانه تأسیس / توسعه", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه و بررسی فنی" },
+    { code: "LS_VISIT", title: "گزارش بازدید کارشناسی و فرم بازدید محل / وضعیت تأسیسات", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرم شماره ۳ و فرایند بازدید" },
+    { code: "LS_COMPLETION", title: "مدارک تکمیل ساخت و گزارش تطبیق واحد اجراشده با طرح تأییدشده", mandatory: true, stage: "پروانه بهره‌برداری", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه بهره‌برداری" },
+    { code: "LS_PREVIOUS_LICENSE", title: "تصویر پروانه قبلی و مشخصات دارنده مجوز", mandatory: false, stage: "تمدید / توسعه / انتقال", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، مراحل پروانه و فصل انتقال" },
+    { code: "LS_TRANSFER", title: "مدارک طرفین و مستندات مرتبط با انتقال واحد / پروانه", mandatory: false, stage: "انتقال", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فصل انتقال دامداری‌ها" }
   ],
   POULTRY: [
-    { code: "ID_CARD", title: "مدارک هویتی متقاضی یا اساسنامه و روزنامه رسمی شرکت تعاونی/خصوصی", mandatory: true, legalRef: "ماده ۳ قانون نظام جامع دامپروری" },
-    { code: "LAND_UTM", title: "سند زمین و نقشه کروکی UTM با نمایش سالن‌ها، دان‌خوری، قرنطینه و فواصل بهداشتی", mandatory: true, legalRef: "جدول فواصل بهداشتی مرغداری‌ها مصوب دامپزشکی" },
-    { code: "VET_BIO", title: "تأییدیه بهداشتی و قرنطینه‌ای شبکه دامپزشکی و موافقت کمیسیون صدور پروانه استان", mandatory: true, legalRef: "آیین‌نامه نظارت بهداشتی دامپزشکی" },
-    { code: "INQ_ALL", title: "پاسخ موافقت استعلام‌های آب، برق، گاز، راهداری، محیط زیست و منابع طبیعی", mandatory: true, legalRef: "ماده ۸ دستورالعمل صدور پروانه تأسیس طیور" }
+    { code: "PO_ID", title: "مدارک هویتی متقاضی و مدارک سمت / نمایندگی؛ برای شخص حقوقی مدارک ثبتی", mandatory: true, stage: "همه مراحل", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه" },
+    { code: "PO_LAND", title: "مدرک مالکیت یا حق استفاده از محل اجرای واحد و مشخصات موقعیت", mandatory: true, stage: "موافقت اصولی / تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، مستندات محل اجرای طرح" },
+    { code: "PO_APPLICATION", title: "فرم درخواست و اطلاعات فعالیت، ظرفیت، محل و نقشه / طرح", mandatory: true, stage: "درخواست / تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه" },
+    { code: "PO_DESIGN", title: "طرح فنی و نقشه جانمایی تأسیسات و سوابق بررسی / اصلاح آن", mandatory: false, stage: "پروانه تأسیس / توسعه", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند بررسی طرح" },
+    { code: "PO_VISIT", title: "گزارش بازدید کارشناسی و مستندات تطبیق محل با طرح", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند بازدید" },
+    { code: "PO_PREVIOUS_LICENSE", title: "تصویر مجوز قبلی و مدارک درخواست تمدید / توسعه، در صورت وجود", mandatory: false, stage: "تمدید / توسعه", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، مراحل صدور و تمدید" }
   ],
   FISHERIES: [
-    { code: "ID_CARD", title: "مدارک هویتی متقاضی یا ثبت شرکت شیلاتی", mandatory: true, legalRef: "ماده ۲ دستورالعمل صدور مجوزهای آبزی‌پروری" },
-    { code: "WATER_ALLOC", title: "مجوز تخصیص آب یا پروانه بهره‌برداری چاه/چشمه با دبی کافی از امور آب منطقه‌ای", mandatory: true, legalRef: "بند ب ماده ۴ قانون حفاظت و بهره‌برداری از منابع آبزی" },
-    { code: "UTM_PONDS", title: "نقشه کروکی UTM جانمایی استخرهای پرورش، حوضچه رسوب‌گیر و کانال ورودی/خروجی", mandatory: true, legalRef: "ضوابط فنی مهندسی مزارع پرورش ماهی" },
-    { code: "ENV_VET", title: "موافقت‌نامه محیط زیست (کنترل کیفیت پساب خروجی) و تأییدیه بهداشتی دامپزشکی", mandatory: true, legalRef: "ضوابط زیست‌محیطی مزارع آبزی‌پروری" }
+    { code: "FI_ID", title: "مدارک هویتی متقاضی و مدارک سمت / نمایندگی؛ برای شخص حقوقی مدارک ثبتی", mandatory: true, stage: "همه مراحل", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه" },
+    { code: "FI_LAND_RIGHT", title: "مدرک حق استفاده از محل، عرصه یا تأسیسات مورد درخواست", mandatory: true, stage: "درخواست / تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، محل اجرای طرح" },
+    { code: "FI_APPLICATION", title: "فرم درخواست و اطلاعات ظرفیت، نوع آبزی‌پروری و محل", mandatory: true, stage: "درخواست / تأسیس", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند صدور پروانه" },
+    { code: "FI_PLAN", title: "نقشه و طرح فنی محل و تأسیسات پرورش", mandatory: false, stage: "پروانه تأسیس / توسعه", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، بررسی طرح" },
+    { code: "FI_VISIT", title: "گزارش بازدید و بررسی تطبیق واحد با طرح", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند بازدید" },
+    { code: "FI_WATER", title: "مدارک منبع / تخصیص آب و پاسخ استعلام‌های لازم، حسب نوع طرح", mandatory: false, stage: "حسب مورد", legalRef: "بسته ضوابط تخصصی آبزی‌پروری ارسالی؛ بررسی متناسب با نوع طرح" }
   ],
   PHARMACY: [
-    { code: "ID_EDU", title: "تصویر کارت ملی، شناسنامه، مدرک تحصیلی کارشناسی/ارشد گیاهپزشکی و عضویت معتبر سانکا", mandatory: true, legalRef: "ماده ۳ آیین‌نامه اجرایی تأسیس داروخانه‌های گیاهپزشکی" },
-    { code: "SHOP_RENT", title: "سند مالکیت تجاری یا اجاره‌نامه رسمی محل داروخانه و انبار مجزا (حداقل ۳ ساله)", mandatory: true, legalRef: "ماده ۵ ضوابط مکان و انبار داروخانه گیاهپزشکی" },
-    { code: "NOTARY_PLEDGE", title: "تعهدنامه محضری مؤسس و مسئول فنی مبنی بر عدم فروش سموم قاچاق، تاریخ‌گذشته و بدون نسخه", mandatory: true, legalRef: "ماده ۹ دستورالعمل نظارت بر توزیع سموم نباتی" },
-    { code: "TECH_CONTRACT", title: "پروانه اشتغال و قرارداد حضور تمام‌وقت مسئول فنی داروخانه گیاهپزشکی در سامانه سانکا", mandatory: true, legalRef: "تبصره ۲ ماده ۷ دستورالعمل سازمان حفظ نباتات" },
-    { code: "VISIT_UTM", title: "فرم گزارش بازدید کارشناسی ۱۸ بندی مرکز ۶۳۶ و کروکی موقعیت UTM داروخانه", mandatory: true, legalRef: "فرم استاندارد کمیته فنی گیاهپزشکی استان فارس" }
+    { code: "PH_FORM1", title: "فرم شماره ۱: درخواست صدور مجوز تأسیس واحد گیاه‌پزشکی", mandatory: true, stage: "تأسیس", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱، صفحه چاپی ۳۲" },
+    { code: "PH_ID", title: "مشخصات هویتی متقاضی: نام، نام خانوادگی، نام پدر، شماره شناسنامه، کد ملی و نشانی", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم‌های ۱ و ۲" },
+    { code: "PH_EDUCATION", title: "مدرک تحصیلی و رشته تحصیلی متقاضی / مؤسس، مطابق فرم درخواست", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم‌های ۱ و ۲" },
+    { code: "PH_LEGAL_ENTITY", title: "در صورت شخص حقوقی: نام شرکت / تعاونی، شماره ثبت، تاریخ ثبت و شناسه ملی", mandatory: false, stage: "شخص حقوقی", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم شماره ۱" },
+    { code: "PH_FORM2", title: "فرم شماره ۲: درخواست صدور پروانه بهره‌برداری واحد گیاه‌پزشکی", mandatory: true, stage: "بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۲، صفحه چاپی ۳۳" },
+    { code: "PH_FORM3", title: "فرم شماره ۳: درخواست تمدید مجوز تأسیس / پروانه بهره‌برداری و مشخصات مجوز قبلی", mandatory: true, stage: "تمدید", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۳، صفحه چاپی ۳۴" },
+    { code: "PH_FORM4", title: "فرم شماره ۴: گزارش بازدید کارشناس، مشخصات مدیر و مسئول فنی، نیروی انسانی و امکانات", mandatory: false, stage: "بازدید / تمدید / توسعه", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۴، صفحه چاپی ۳۵" },
+    { code: "PH_TECH_MANAGER", title: "مشخصات مسئول فنی و مستندات تحصیلی / حرفه‌ای مرتبط، حسب نوع واحد", mandatory: false, stage: "حسب مورد", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۴ و ضوابط مسئول فنی" }
   ],
   CLINIC: [
-    { code: "ID_EDU", title: "مدارک هویتی، دانشنامه تحصیلی رشته‌های گیاهپزشکی و گواهی سابقه کار کارشناسی", mandatory: true, legalRef: "ماده ۴ دستورالعمل تأسیس کلینیک‌های گیاهپزشکی" },
-    { code: "EQUIP_LIST", title: "سند/اجاره‌نامه محل کلینیک + فهرست تجهیزات آزمایشگاهی (استریومیکروسکوپ، انکوباتور، اتوکلاو)", mandatory: true, legalRef: "پیوست ۲ جدول تجهیزات الزامی کلینیک گیاهپزشکی" },
-    { code: "SANKA_LICENSE", title: "گواهی ثبت درخواست در درگاه ملی مجوزها، سامانه سانکا و تأییدیه حفظ نباتات", mandatory: true, legalRef: "آیین‌نامه رتبه‌بندی و صدور پروانه کلینیک‌های گیاهپزشکی" },
-    { code: "UTM_CLINIC", title: "کروکی UTM محل استقرار کلینیک و رعایت ضوابط دسترسی بهره‌برداران", mandatory: true, legalRef: "ضوابط مکانی مراکز خدمات و کلینیک‌ها" }
+    { code: "CL_FORM1", title: "فرم شماره ۱: درخواست صدور مجوز تأسیس واحد گیاه‌پزشکی", mandatory: true, stage: "تأسیس", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۱، صفحه چاپی ۳۲" },
+    { code: "CL_ID", title: "مشخصات هویتی متقاضی: نام، نام خانوادگی، نام پدر، شماره شناسنامه، کد ملی و نشانی", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم‌های ۱ و ۲" },
+    { code: "CL_EDUCATION", title: "مدرک تحصیلی و رشته تحصیلی متقاضی / مؤسس، مطابق فرم درخواست", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم‌های ۱ و ۲" },
+    { code: "CL_LEGAL_ENTITY", title: "در صورت شخص حقوقی: نام شرکت / تعاونی، شماره ثبت، تاریخ ثبت و شناسه ملی", mandatory: false, stage: "شخص حقوقی", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم شماره ۱" },
+    { code: "CL_FORM2", title: "فرم شماره ۲: درخواست صدور پروانه بهره‌برداری کلینیک / واحد تخصصی", mandatory: true, stage: "بهره‌برداری", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۲، صفحه چاپی ۳۳" },
+    { code: "CL_FORM3", title: "فرم شماره ۳: درخواست تمدید مجوز تأسیس / پروانه بهره‌برداری و مشخصات مجوز قبلی", mandatory: true, stage: "تمدید", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۳، صفحه چاپی ۳۴" },
+    { code: "CL_FORM4", title: "فرم شماره ۴: گزارش بازدید کارشناس، مشخصات مدیر و مسئول فنی، نیروی انسانی و امکانات آزمایشگاهی / کارگاهی / رایانه‌ای", mandatory: false, stage: "بازدید / تمدید / توسعه", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۴، صفحه چاپی ۳۵" },
+    { code: "CL_TECH_MANAGER", title: "مشخصات مسئول فنی و مستندات تحصیلی / حرفه‌ای مرتبط، حسب نوع واحد", mandatory: false, stage: "حسب مورد", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، فرم ۴ و ضوابط مسئول فنی" }
   ]
 };
-
 var DOC_CHECKLISTS = JSON.parse(JSON.stringify(DEFAULT_DOC_CHECKLISTS));
 
 /* =========================================================================
@@ -758,6 +774,8 @@ function normalizeAllCasesSchema() {
     if (!c.caseStatus) c.caseStatus = "ACTIVE";
     if (!c.utmZone) c.utmZone = "39R";
     if (!Array.isArray(c.customFields)) c.customFields = [];
+    if (!c.regulatoryProfile || typeof c.regulatoryProfile !== "object" || Array.isArray(c.regulatoryProfile)) c.regulatoryProfile = {};
+    if (!Array.isArray(c.beneficiaryInformationRecords)) c.beneficiaryInformationRecords = [];
     // مهاجرت امن پلاک ثبتی از فیلدهای سفارشی قدیمی به فیلد مستقل پرونده
     if (c.landParcel == null || c.landParcel === "") {
       var legacyParcel = "";
@@ -1011,7 +1029,6 @@ function switchMainPane(paneId) {
   var guardedPanes = {
     "pane-croquis": "ورود به ابزار تخصصی کروکی زمین و نقشه UTM",
     "pane-print": "مشاهده و چاپ سربرگ و فرم‌های رسمی متقاضی",
-    "pane-consultation": "ثبت فرم مشاوره و توجیه مراحل مجوز"
   };
   var independentOfficeLetterFlow = window.__nezamOfficeLetterDraftMode === true;
 
@@ -1030,12 +1047,10 @@ function switchMainPane(paneId) {
   var mapBtn = {
     "pane-dashboard": "nav-btn-dashboard",
     "pane-cases": "nav-btn-cases",
-    "pane-consultation": "nav-btn-consultation",
     "pane-croquis": "nav-btn-croquis",
     "pane-letters": "nav-btn-letters",
     "pane-print": "nav-btn-print",
     "pane-office": "nav-btn-office",
-    "pane-mechanization": "nav-btn-mechanization",
     "pane-ai": "nav-btn-ai",
     "pane-guide": "nav-btn-guide"
   };
@@ -1224,23 +1239,17 @@ function loadActiveCaseIntoForm() {
   }
 
   renderCustomFieldsSummary();
+  if (typeof window.renderNezamRegulatoryCasePanel === "function") window.renderNezamRegulatoryCasePanel(c);
 }
 
 function recalcCaseSpecsFromHeadcount() {
   var key = document.getElementById("c-act-type").value;
   var count = parseFloat(toEn(document.getElementById("c-count").value)) || 0;
   var sp = ACT_SPECS[key] || ACT_SPECS.sheep_high;
-
-  var water = Math.round(count * sp.water);
-  var land = Math.max(sp.minL, Math.round(count * sp.land));
-  var roof = Math.round(count * sp.roof);
-  var open = Math.round(count * sp.open);
-
+  // عنوان و واحد ظرفیت از نوع فعالیت گرفته می‌شوند؛ ضرایب زمین/آب/زیربنا فقط برآورد داخلی هستند.
   document.getElementById("c-project").value = sp.title;
   document.getElementById("c-cap").value = toFa(count) + " " + sp.unit;
-  document.getElementById("c-water").value = toFa(water);
-  document.getElementById("c-land").value = toFa(land);
-  document.getElementById("c-subarea").value = "مسقف: " + toFa(roof) + " م.م | بهاربند/محوطه: " + toFa(open) + " م.م";
+  if (typeof window.updateNezamRegulatoryCaseEstimate === "function") window.updateNezamRegulatoryCaseEstimate();
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
 
@@ -1277,6 +1286,8 @@ function startNewCaseWizard(presetGroup) {
     expDate: "۱۴۰۶/۰۲/۱۳",
     caseStatus: "ACTIVE",
     customFields: [],
+    regulatoryProfile: {},
+    beneficiaryInformationRecords: [],
     inquiries: { water: "NONE", elec: "NONE", road: "NONE", gas: "NONE", env: "NONE", natres: "NONE", vet: "NONE" },
     history: [
       { date: todayShamsi() + " - " + nowTimeFa(), action: "ایجاد پرونده جدید در سامانه", by: "مدیر مرکز ۶۳۶" }
@@ -1350,6 +1361,10 @@ function saveActiveCaseChanges(goToLetters) {
   c.loc = document.getElementById("c-loc").value.trim();
   c.subarea = document.getElementById("c-subarea").value.trim();
   c.utm = toEn(document.getElementById("c-utm").value.trim());
+  if (typeof window.collectNezamRegulatoryProfileFromForm === "function") {
+    var regulatoryProfile = window.collectNezamRegulatoryProfileFromForm();
+    if (regulatoryProfile) c.regulatoryProfile = regulatoryProfile;
+  }
 
   logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
   saveAllDB();
