@@ -168,6 +168,8 @@
     var select = byId('nrc-request-type');
     if (!select) return;
     var group = getGroup(c), saved = guideState(c);
+    var stageControl = byId('nrc-stage-control');
+    if (stageControl) stageControl.hidden = group === 'CLINIC_PHARMACY';
     if (group !== 'CLINIC_PHARMACY') {
       var stageSelect = byId('nrc-permit-stage');
       var stage = saved.requestGroup === group ? (saved.permitStage || 'establishment') : 'establishment';
@@ -238,7 +240,7 @@
       '<header class="nrc-head"><div class="nrc-title"><span>📋</span><span>فرم راهنمای طرح و صدور مجوز</span></div>' +
       '<div class="nrc-subtitle" id="nrc-case-context">با انتخاب طرح و ظرفیت در همین پرونده، مشخصات فنی، مدارک و مراحل راهنمای متقاضی آماده می‌شود.</div></header>' +
       '<div class="nrc-block"><div class="nrc-grid">' +
-      '<label class="nrc-control">مرحله مجوز<select id="nrc-permit-stage"></select></label>' +
+      '<label class="nrc-control" id="nrc-stage-control">مرحله مجوز<select id="nrc-permit-stage"></select></label>' +
       '<label class="nrc-control">نوع درخواست<select id="nrc-request-type"></select></label>' +
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
       '</div><div class="nrc-status" id="nrc-project-status"></div></div>' +
@@ -492,12 +494,15 @@
     };
     var common = [{
       title: 'کنترل نوع فعالیت و مشخصات متقاضی و طرح',
-      applicantAction: 'نوع فعالیت، مشخصات هویتی، مشخصات زمین و منبع تأمین آب را اعلام و مدارک پایه را ارائه کنید.',
+      applicantAction: 'نوع فعالیت، مشخصات هویتی، مشخصات زمین و منبع تأمین آب را اعلام و مدارک پایه را ارائه کنید.' +
+        (group === 'LIVESTOCK_POULTRY_FISHERIES' && stage === 'establishment' ? ' توجه: اخذ موافقت اصولی برای دام، طیور و شیلات الزامی است و باید پیش از ورود به تأسیس ارائه شود.' : ''),
       authority: 'دفتر خدمات کشاورزی شهرستان خفر',
       officeCheck: 'تطبیق مشخصات متقاضی، زمین و منبع آب با اطلاعات پرونده',
       expectedOutput: 'آماده شدن اطلاعات پایه برای بررسی درخواست',
-      blockers: 'ناقص بودن مدارک هویتی، مشخصات زمین یا اطلاعات منبع آب',
-      requiredDocuments: ['مدارک هویتی سه‌جلدی شامل شناسنامه و کارت ملی', 'مشخصات زمین', 'مدارک منبع تأمین آب'],
+      blockers: 'ناقص بودن مدارک هویتی، مشخصات زمین یا اطلاعات منبع آب' +
+        (group === 'LIVESTOCK_POULTRY_FISHERIES' && stage === 'establishment' ? '؛ نداشتن موافقت اصولی' : ''),
+      requiredDocuments: ['مدارک هویتی سه‌جلدی شامل شناسنامه و کارت ملی', 'مشخصات زمین', 'مدارک منبع تأمین آب'].concat(
+        group === 'LIVESTOCK_POULTRY_FISHERIES' && stage === 'establishment' ? ['موافقت اصولی الزامی'] : []),
       sourceRefs: []
     }];
     var specific = [];
