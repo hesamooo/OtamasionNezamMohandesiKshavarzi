@@ -1336,13 +1336,59 @@ function loadActiveCaseIntoForm() {
 }
 
 function recalcCaseSpecsFromHeadcount() {
-  var key = document.getElementById("c-act-type").value;
-  var count = parseFloat(toEn(document.getElementById("c-count").value)) || 0;
-  var sp = ACT_SPECS[key] || ACT_SPECS.sheep_high;
-  // عنوان و واحد ظرفیت از نوع فعالیت گرفته می‌شوند؛ ضرایب زمین/آب/زیربنا فقط برآورد داخلی هستند.
-  document.getElementById("c-project").value = sp.title;
-  document.getElementById("c-cap").value = count > 0 ? (toFa(count) + " " + sp.unit) : "";
-  if (typeof window.updateNezamRegulatoryCaseEstimate === "function") window.updateNezamRegulatoryCaseEstimate();
+  var activityField = document.getElementById("c-act-type");
+  var countField = document.getElementById("c-count");
+  if (!activityField || !countField) return false;
+
+  var key = activityField.value;
+  var count = parseFloat(toEn(countField.value)) || 0;
+  var spec = ACT_SPECS[key] || ACT_SPECS.sheep_high;
+  var calculation = null;
+
+  // منبع واحد محاسبه، همان ضرایب و اولویت ضرایب مستند مورد استفاده در فرم راهنمای مجوز است.
+  if (typeof window.calculateNezamRegulatoryBaseMetrics === "function") {
+    try { calculation = window.calculateNezamRegulatoryBaseMetrics(getActiveCase()); }
+    catch (error) { console.warn("Technical specification calculation failed:", error); }
+  }
+
+  // پشتیبان برای حالتی که ماژول راهنمای مجوز هنوز بارگذاری نشده باشد.
+  if (!calculation || !calculation.values) {
+    var values = {
+      land: count > 0 ? Math.max(Number(spec.minL || 0), count * Number(spec.land || 0)) : 0,
+      water: count * Number(spec.water || 0),
+      covered: count * Number(spec.roof || 0),
+      open: count * Number(spec.open || 0)
+    };
+    calculation = { title: spec.title, unit: spec.unit || "واحد", capacity: count, values: values };
+  }
+
+  function displayNumber(value) {
+    var rounded = Math.round(Number(value) || 0);
+    return toFa(rounded.toLocaleString("en-US").replace(/,/g, "،"));
+  }
+
+  var projectField = document.getElementById("c-project");
+  var capField = document.getElementById("c-cap");
+  var landField = document.getElementById("c-land");
+  var waterField = document.getElementById("c-water");
+  var subareaField = document.getElementById("c-subarea");
+  var unit = calculation.unit || spec.unit || "واحد";
+  var metrics = calculation.values || {};
+
+  if (projectField) projectField.value = calculation.title || spec.title || "";
+  if (capField) capField.value = count > 0 ? (toFa(count) + " " + unit) : "";
+  if (landField) landField.value = count > 0 ? displayNumber(metrics.land) : "";
+  if (waterField) waterField.value = count > 0 ? displayNumber(metrics.water) : "";
+  if (subareaField) {
+    subareaField.value = count > 0
+      ? "مسقف: " + displayNumber(metrics.covered) + " مترمربع | غیرمسقف: " + displayNumber(metrics.open) + " مترمربع"
+      : "";
+  }
+
+  if (typeof window.updateNezamRegulatoryCaseEstimate === "function") {
+    window.updateNezamRegulatoryCaseEstimate();
+  }
+  return true;
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
 
