@@ -371,7 +371,7 @@
 
   async function uploadRawFile(fileInfo, context) {
     var payload = {
-      action: context.replaceFileId ? 'replaceCaseDocument' : 'uploadCaseDocument',
+      action: context.versioned ? 'uploadVersionedCaseDocument' : (context.replaceFileId ? 'replaceCaseDocument' : 'uploadCaseDocument'),
       caseId: String(context.caseId),
       fullName: String(context.fullName || ''),
       nationalCode: String(context.nationalCode || ''),
@@ -455,6 +455,15 @@
     return response.document;
   }
 
+  async function activateVersion(fileId, context) {
+    if (!fileId) throw new Error('شناسه نسخه برای فعال‌سازی مشخص نیست.');
+    if (!context || !context.caseId) throw new Error('پرونده فعال مشخص نیست.');
+    var result = await request({action:'activateCaseDocumentVersion',caseId:String(context.caseId),fullName:String(context.fullName||''),nationalCode:String(context.nationalCode||''),fileId:String(fileId)},true);
+    if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+    if (typeof window.showToastMsg === 'function') window.showToastMsg('نسخه انتخاب‌شده دوباره فعال شد؛ نسخه‌های دیگر در سابقه حفظ شدند.');
+    return result;
+  }
+
   async function remove(fileId, context) {
     if (!fileId) throw new Error('شناسه فایل برای حذف مشخص نیست.');
     var result = await request({action:'deleteCaseDocument',caseId:String(context.caseId),fullName:String(context.fullName||''),nationalCode:String(context.nationalCode||''),fileId:String(fileId)},true);
@@ -477,7 +486,7 @@
   }
 
   window.NezamDriveDocuments={
-    list:list,readDatabase:readDatabase,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,
+    list:list,readDatabase:readDatabase,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,activateVersion:activateVersion,
     getCaseContext:getCaseContext,getFileContent:getFileContent,getAccessKey:function(){return getAccessKey(false);},ensureReady:ensureReady,
     clearAccessKey:clearSession,
     maxFileBytes:MAX_FILE_BYTES
