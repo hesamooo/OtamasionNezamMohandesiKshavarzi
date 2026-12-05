@@ -1274,7 +1274,7 @@ function recalcCaseSpecsFromHeadcount() {
   var sp = ACT_SPECS[key] || ACT_SPECS.sheep_high;
   // عنوان و واحد ظرفیت از نوع فعالیت گرفته می‌شوند؛ ضرایب زمین/آب/زیربنا فقط برآورد داخلی هستند.
   document.getElementById("c-project").value = sp.title;
-  document.getElementById("c-cap").value = toFa(count) + " " + sp.unit;
+  document.getElementById("c-cap").value = count > 0 ? (toFa(count) + " " + sp.unit) : "";
   if (typeof window.updateNezamRegulatoryCaseEstimate === "function") window.updateNezamRegulatoryCaseEstimate();
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
@@ -2242,7 +2242,7 @@ function renderActiveCaseDocsChecklist() {
         banner.className = "p-3 rounded-3 border border-2 border-danger bg-danger-subtle mb-3";
         banner.innerHTML =
           '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
-            '<b class="text-danger">⚠️ نقص مدارک پرونده «' + escapeHtmlCore(c.name) + '»: (' + escapeHtmlCore(toFa(doneCount)) + ' از ' + escapeHtmlCore(toFa(reqDocs.length)) + ' عنوان مدرک در Drive — ' + escapeHtmlCore(toFa(missing.length)) + ' عنوان ناقص)</b>' +
+            '<b class="text-danger">⚠️ نقص مدارک پرونده «' + escapeHtmlCore(c.name) + '»: (' + escapeHtmlCore(toFa(doneCount)) + ' از ' + escapeHtmlCore(toFa(requiredDocCount)) + ' عنوان الزامی در Drive — ' + escapeHtmlCore(toFa(missing.length)) + ' عنوان ناقص)</b>' +
             '<button type="button" class="btn btn-sm btn-danger fw-bold" onclick="issueDeficiencyLetterForActiveCase()">🖨️ چاپ نامه ابلاغ نواقص روی سربرگ ۶۳۶</button>' +
           '</div><div>' + badges + '</div>';
       }
