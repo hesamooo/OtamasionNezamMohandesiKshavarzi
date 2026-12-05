@@ -92,6 +92,17 @@
     var data = c && c.inquiries || {};
     return keys.filter(function (key) { return data[key] && data[key] !== 'NONE'; }).length;
   }
+  function permitGuideState(c) {
+    return c && c.regulatoryProfile && c.regulatoryProfile.permitGuide &&
+      typeof c.regulatoryProfile.permitGuide === 'object' ? c.regulatoryProfile.permitGuide : {};
+  }
+  function isExistingOperationCase(c) {
+    var guide = permitGuideState(c);
+    return guide.isExistingOperation === true || guide.permitStage === 'existing_operation';
+  }
+  function existingOperationLandUseReady(c) {
+    return permitGuideState(c).landUseChangeStatus === 'OK';
+  }
   function getArchiveStats(c) {
     var stats = state.archiveStats;
     return stats && c && String(stats.caseId) === String(c.id) ? stats : null;
@@ -105,6 +116,7 @@
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
     if (!documentsComplete(c)) return 'sub-docs';
+    if (isExistingOperationCase(c) && !existingOperationLandUseReady(c)) return 'sub-guide';
     if (inquiryProgress(c) < 7) return 'sub-matrix';
     return 'sub-history';
   }
@@ -351,7 +363,10 @@
         ? 'مدارک الزامی کامل · ' + fa(archive.done) + ' از ' + fa(archive.required)
         : fa(archive.done) + ' از ' + fa(archive.required) + ' مدرک · ' + fa(archive.missing || 0) + ' نقص';
     }
-    if (id === 'sub-matrix') return fa(inquiryProgress(c)) + ' از ۷ وضعیت ثبت شده';
+    if (id === 'sub-matrix') {
+      if (isExistingOperationCase(c) && !existingOperationLandUseReady(c)) return 'ابتدا نتیجه مثبت تغییر کاربری را در راهنمای مجوز ثبت کنید';
+      return fa(inquiryProgress(c)) + (isExistingOperationCase(c) ? ' از ۷ استعلام صدور تأسیس ثبت شده' : ' از ۷ وضعیت ثبت شده');
+    }
     if (id === 'sub-history') return fa((c.history || []).length) + ' سابقه ثبت‌شده';
     return '';
   }
@@ -384,7 +399,9 @@
           stepId === 'sub-info' ? infoComplete(c) :
           stepId === 'sub-guide' ? guideComplete(c) :
           stepId === 'sub-docs' ? documentsComplete(c) :
-          stepId === 'sub-matrix' ? inquiryProgress(c) === 7 :
+          stepId === 'sub-matrix' ? (isExistingOperationCase(c)
+            ? existingOperationLandUseReady(c) && inquiryProgress(c) === 7
+            : inquiryProgress(c) === 7) :
           stepId === 'sub-history' ? !!(c && c.history && c.history.length > 1) : false;
         stateText.textContent = complete ? '✓' : '';
       }
@@ -404,6 +421,26 @@
 
   function go(id) {
     if (!STEPS.some(function (step) { return step.id === id; })) return;
+    var currentCase = activeCase();
+    if (currentCase && isExistingOperationCase(currentCase)) {
+      if (id === 'sub-matrix' && !existingOperationLandUseReady(currentCase)) {
+        if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا نتیجه مثبت تغییر کاربری را در تب «راهنمای مجوز» ثبت کنید؛ سپس استعلام‌های هفت‌گانه فعال می‌شوند.', true);
+        go('sub-guide');
+        return;
+      }
+      if (id === 'sub-history') {
+        if (!existingOperationLandUseReady(currentCase)) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('تا پیش از ثبت نتیجه مثبت تغییر کاربری، ادامه مسیر بهره‌برداری امکان‌پذیر نیست.', true);
+          go('sub-guide');
+          return;
+        }
+        if (inquiryProgress(currentCase) < 7) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا وضعیت هر هفت استعلام مرحله تأسیس را در ماتریس ثبت کنید.', true);
+          go('sub-matrix');
+          return;
+        }
+      }
+    }
     if (id !== 'sub-list' && id !== 'sub-matrix' && !activeCase()) {
       if (typeof window.requireActiveCase === 'function') {
         window.requireActiveCase('ورود به ' + (STEPS.find(function (s) { return s.id === id; }) || {}).title, function () { go(id); });
