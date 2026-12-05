@@ -1911,25 +1911,30 @@ function getCaseChecklistDocumentDefinitions(c) {
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
   var groupKey = sp.docGroup || "LIVESTOCK";
   if (c.mainGroup === "CLINIC_PHARMACY" && c.actType === "pest_control_co" && groupKey === "CLINIC") groupKey = "PEST_CONTROL";
-  var docs = (DOC_CHECKLISTS[groupKey] || DOC_CHECKLISTS.LIVESTOCK || []).slice();
-  if (c.mainGroup === "CLINIC_PHARMACY") docs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(docs);
   var guide = c.regulatoryProfile && c.regulatoryProfile.permitGuide;
   var directOperation = !!(guide && (typeof guide.isExistingOperation === "boolean"
     ? guide.isExistingOperation
     : guide.permitStage === "existing_operation"));
-  if (directOperation && Array.isArray(guide.documents)) {
-    var seen = {};
-    docs.forEach(function(doc) { if (doc && doc.code) seen[String(doc.code)] = true; });
-    guide.documents.forEach(function(doc) {
-      if (!doc || !doc.code || seen[String(doc.code)]) return;
-      seen[String(doc.code)] = true;
-      docs.push({
+  if (directOperation && Array.isArray(guide.documents) && guide.documents.length) {
+    return guide.documents.filter(function(doc) { return doc && doc.code; }).map(function(doc) {
+      return {
         code: String(doc.code),
         title: String(doc.title || "مدرک مسیر بهره‌برداری موجود"),
         mandatory: doc.mandatory !== false,
         stage: String(doc.stage || "بهره‌برداری موجود"),
         legalRef: String(doc.legalRef || "چک‌لیست مسیر بهره‌برداری موجود مرکز ۶۳۶")
-      });
+      };
+    });
+  }
+  var docs = (DOC_CHECKLISTS[groupKey] || DOC_CHECKLISTS.LIVESTOCK || []).slice();
+  if (c.mainGroup === "CLINIC_PHARMACY") docs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(docs);
+  if (directOperation) {
+    docs = docs.filter(function(doc) {
+      if (!doc) return false;
+      var stage = String(doc.stage || "");
+      if (/تأسیس|موافقت اصولی/.test(stage) && !/بهره‌برداری/.test(stage)) return false;
+      if (/تمدید/.test(stage) && !/بهره‌برداری/.test(stage)) return false;
+      return true;
     });
   }
   return docs;
@@ -1967,12 +1972,17 @@ function renderActiveCaseDocsChecklist() {
   var stageControl = document.getElementById("rg-request-stage");
   var currentStage = String((stageControl && stageControl.value) ||
     ((c.regulatoryProfile || {})["rg-request-stage"] || ""));
+  var guideForRoute = c.regulatoryProfile && c.regulatoryProfile.permitGuide;
+  var directExistingOperation = !!(guideForRoute && (typeof guideForRoute.isExistingOperation === "boolean"
+    ? guideForRoute.isExistingOperation
+    : guideForRoute.permitStage === "existing_operation"));
   var reqDocs = allDocs.filter(function(doc) {
     if (!doc) return false;
     if (Array.isArray(doc.unitTypes) && doc.unitTypes.length &&
         (!plantUnitType || doc.unitTypes.indexOf(plantUnitType) < 0)) return false;
     if (Array.isArray(doc.entityTypes) && doc.entityTypes.length &&
         doc.entityTypes.indexOf(String(c.entityType || "INDIVIDUAL")) < 0) return false;
+    if (directExistingOperation) return true;
     if (!doc.stage || doc.stage === "همه مراحل" || doc.stage === "حسب مورد") return true;
     if (doc.stage === "شخص حقوقی") return c.entityType === "LEGAL" || c.entityType === "ORG";
     if (!currentStage) return true;
