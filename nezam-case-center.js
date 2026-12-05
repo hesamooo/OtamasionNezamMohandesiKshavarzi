@@ -191,7 +191,11 @@
       '<div class="cc3-cards" id="cc3-cards"></div>';
     if (filterRow) {
       filterRow.classList.add('cc3-filter-row');
-      byId('cc3-filter-host');
+      // These controls are now managed by the case-center event delegation; remove legacy inline handlers to avoid duplicate rendering.
+      filterRow.querySelectorAll('input,select').forEach(function (control) {
+        control.removeAttribute('oninput');
+        control.removeAttribute('onchange');
+      });
       view.querySelector('#cc3-filter-host').appendChild(filterRow);
     }
     if (tableWrap) card.insertBefore(view, tableWrap);
