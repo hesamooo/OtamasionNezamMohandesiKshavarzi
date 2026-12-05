@@ -2014,11 +2014,24 @@ function renderActiveCaseDocsChecklist() {
         }
         button.disabled = true;
         window.NezamDriveDocuments.activateVersion(fileId, driveContext).then(function(result) {
-          logCaseAction(current, "فعال‌سازی مجدد نسخه " + toFa(result.document && result.document.version || "") + " از مدرک «" + String(result.document && result.document.docTitle || "سند") + "»؛ نسخه‌های دیگر حفظ شدند.");
+          var restored = result && result.document ? result.document : {};
+          logCaseAction(current, "فعال‌سازی مجدد نسخه " + toFa(restored.version || "") + " از مدرک «" + String(restored.docTitle || "سند") + "»؛ نسخه‌های دیگر حفظ شدند.");
+          if (String(restored.docCode || "") === "PERMIT_GUIDE_FORM") {
+            if (!current.regulatoryProfile || typeof current.regulatoryProfile !== "object") current.regulatoryProfile = {};
+            if (!current.regulatoryProfile.permitGuide || typeof current.regulatoryProfile.permitGuide !== "object") current.regulatoryProfile.permitGuide = {};
+            var guide = current.regulatoryProfile.permitGuide;
+            guide.formFileId = String(restored.fileId || restored.id || fileId);
+            guide.formFileName = String(restored.fileName || restored.name || "");
+            guide.formDriveUrl = /^https:\/\/drive\.google\.com\//.test(String(restored.webViewLink || "")) ? String(restored.webViewLink) : "";
+            guide.formVersion = Number(restored.version || 1);
+            guide.formFileStatus = "ACTIVE";
+            guide.status = "generated-and-archived";
+          }
           saveAllDB();
           if (typeof window.syncAllDataToDrive === "function") return window.syncAllDataToDrive(false);
         }).then(function() {
           renderActiveCaseDocsChecklist();
+          if (typeof window.renderNezamRegulatoryCasePanel === "function") window.renderNezamRegulatoryCasePanel(current);
         }).catch(function(error) {
           showToastMsg(error.message || "فعال‌سازی نسخه قبلی ناموفق بود.", true);
         }).finally(function() { button.disabled = false; });
