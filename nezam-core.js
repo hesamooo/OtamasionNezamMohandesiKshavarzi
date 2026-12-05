@@ -2525,7 +2525,7 @@ window.downloadStandaloneWindowsHTML = async function() {
 
     // ماژول‌ها در همان جای اصلی خود به اسکریپت داخلی تبدیل می‌شوند تا ترتیب وابستگی‌ها حفظ شود.
     var externalScripts = Array.prototype.slice.call(docClone.querySelectorAll("script[src]"));
-    var bundledNames = ["nezam-core.js", "nezam-customizer.js", "nezam-ai-assistant.js", "nezam-mechanization-pricing.js"];
+    var bundledNames = ["nezam-core.js", "nezam-customizer.js", "nezam-ai-assistant.js", "nezam-drive-documents.js", "nezam-regulatory-case.js", "nezam-beneficiary-information.js"];
     var bundledCount = 0;
 
     for (var i = 0; i < externalScripts.length; i++) {
