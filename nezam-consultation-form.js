@@ -112,6 +112,12 @@
         '<div class="nc-divider"></div>' +
         '<div class="nc-section-title"><span>۳</span><div><strong>مراحل و نکات مشاوره ارائه‌شده</strong><small>مواردی را که واقعاً برای متقاضی توضیح داده‌اید انتخاب کنید.</small></div></div>' +
         '<div class="nc-topic-grid">' + TOPICS.map(topicMarkup).join('') + '</div>' +
+        '<div class="nc-clauses-panel">' +
+          '<div class="nc-clause-toolbar"><div><strong>ثبت بندبه‌بند توضیحات ارائه‌شده</strong><small>هر موضوع، ماده یا شرطی که برای متقاضی توضیح می‌دهید، یک ردیف مستقل داشته باشد.</small></div>' +
+          '<button type="button" class="nc-btn nc-btn-light" id="nc-add-clause">＋ افزودن بند مشاوره</button></div>' +
+          '<div id="nc-clauses-container"></div>' +
+          '<div class="nc-clause-note">برای هر بند، نام منبع و ماده/صفحه، متن توضیحی که واقعاً ارائه کرده‌اید و فایل راهنما یا مدرک تحویلی را جداگانه ثبت کنید.</div>' +
+        '</div>' +
         '<div class="nc-fields-grid nc-fields-bottom">' +
           '<label class="nc-span-2">شرح تکمیلی مشاوره و پاسخ به پرسش‌های متقاضی<textarea id="nc-notes" rows="3" placeholder="موضوعات خاص، توضیحات تکمیلی یا ابهامات متقاضی..."></textarea></label>' +
           '<label>مدارک/راهنمای تحویل‌شده به متقاضی<textarea id="nc-documents" rows="2" placeholder="فهرست مدارک یا راهنمای تحویل‌شده"></textarea></label>' +
@@ -157,6 +163,20 @@
 
     navButton.addEventListener('click', openPane);
     document.getElementById('nc-new').addEventListener('click', function () { resetForm(activeCase()); });
+    document.getElementById('nc-add-clause').addEventListener('click', function () { addClauseRow(); });
+    document.getElementById('nc-clauses-container').addEventListener('click', function (event) {
+      var actionButton = event.target.closest('button[data-nc-clause-action]');
+      if (!actionButton) return;
+      var row = actionButton.closest('[data-nc-clause-row]');
+      if (!row) return;
+      var action = actionButton.getAttribute('data-nc-clause-action');
+      if (action === 'remove') {
+        row.remove();
+        if (!document.querySelector('#nc-clauses-container [data-nc-clause-row]')) addClauseRow();
+      } else if (action === 'search') {
+        searchClauseSource(row);
+      }
+    });
     document.getElementById('nc-open-knowledge').addEventListener('click', function () {
       if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.open === 'function') {
         window.Nezaam636Knowledge.open();
@@ -217,6 +237,7 @@
     document.getElementById('nc-office-signer').value = managerName() + ' - ' +
       String(window.brandCfg && window.brandCfg.managerTitle || 'مسئول دفتر');
     pane.querySelectorAll('[data-nc-stage], [data-nc-topic]').forEach(function (input) { input.checked = false; });
+    resetClauseRows();
     setupSignaturePad('nc-sign-applicant', '');
     setupSignaturePad('nc-sign-office', '');
   }
@@ -284,6 +305,155 @@
     canvas.dataset.hasInk = 'false';
   }
 
+  function resetClauseRows() {
+    var host = document.getElementById('nc-clauses-container');
+    if (!host) return;
+    host.innerHTML = '';
+    addClauseRow();
+  }
+  function addClauseRow(defaults) {
+    defaults = defaults || {};
+    var host = document.getElementById('nc-clauses-container');
+    if (!host) return null;
+    var rowNo = host.querySelectorAll('[data-nc-clause-row]').length + 1;
+    var row = document.createElement('section');
+    row.className = 'nc-clause-row';
+    row.setAttribute('data-nc-clause-row', '1');
+    row.innerHTML =
+      '<div class="nc-clause-row-head"><strong>بند مشاوره ' + esc(toFa(rowNo)) + '</strong>' +
+      '<button type="button" data-nc-clause-action="remove" class="nc-clause-remove">حذف این بند</button></div>' +
+      '<div class="nc-clause-grid">' +
+        '<label>عنوان بند / موضوع توضیح داده‌شده<input type="text" data-nc-clause-field="title" placeholder="مثلاً شرایط مالکیت زمین، مدارک هویتی..."></label>' +
+        '<label>نام سند / دستورالعمل<input type="text" data-nc-clause-field="source" placeholder="نام بخشنامه یا دستورالعمل"></label>' +
+        '<label>ماده، بند یا شماره صفحه<input type="text" data-nc-clause-field="citation" placeholder="مثلاً ماده ۱۲، بند ۳، صفحه ۱۸"></label>' +
+        '<div class="nc-clause-search-wrap"><button type="button" data-nc-clause-action="search" class="nc-btn nc-btn-light">جستجوی این موضوع در مخزن قوانین</button><small>متن بازیابی‌شده فقط برای راهنمایی است؛ آن را با PDF اصلی تطبیق دهید.</small></div>' +
+        '<div class="nc-clause-source-preview" data-nc-clause-preview hidden></div>' +
+        '<label class="nc-clause-explanation">متن دقیق توضیح ارائه‌شده به متقاضی<textarea data-nc-clause-field="explanation" rows="3" placeholder="این بند را دقیقاً چگونه برای متقاضی توضیح دادید؟ شرایط، مدارک، مهلت و اقدام لازم را بنویسید."></textarea></label>' +
+        '<label class="nc-clause-files">فایل یا مدرک مربوط به همین بند<input type="file" data-nc-clause-field="files" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"><small>فایل‌های این ردیف جداگانه در پوشه Google Drive پرونده ذخیره می‌شوند.</small></label>' +
+      '</div>' +
+      '<label class="nc-clause-explained"><input type="checkbox" data-nc-clause-field="explained"><span>این بند به متقاضی توضیح داده شد و فرصت پرسش و پاسخ داشت.</span></label>';
+    host.appendChild(row);
+    row.querySelector('[data-nc-clause-field="title"]').value = String(defaults.title || '');
+    row.querySelector('[data-nc-clause-field="source"]').value = String(defaults.source || '');
+    row.querySelector('[data-nc-clause-field="citation"]').value = String(defaults.citation || '');
+    row.querySelector('[data-nc-clause-field="explanation"]').value = String(defaults.explanation || '');
+    row.querySelector('[data-nc-clause-field="explained"]').checked = defaults.explained === true;
+    return row;
+  }
+
+  async function searchClauseSource(row) {
+    var title = String(row.querySelector('[data-nc-clause-field="title"]').value || '').trim();
+    var explanation = String(row.querySelector('[data-nc-clause-field="explanation"]').value || '').trim();
+    if (!title && !explanation) {
+      notify('ابتدا عنوان بند یا موضوع موردنظر را وارد کنید.', true);
+      return;
+    }
+    var preview = row.querySelector('[data-nc-clause-preview]');
+    var button = row.querySelector('button[data-nc-clause-action="search"]');
+    if (!window.Nezaam636Knowledge || typeof window.Nezaam636Knowledge.buildContext !== 'function') {
+      notify('مخزن دانش قوانین بارگذاری نشده است.', true);
+      return;
+    }
+    try {
+      button.disabled = true;
+      button.textContent = 'در حال جستجو...';
+      var retrieval = await window.Nezaam636Knowledge.buildContext([title, title + ' ' + explanation], 4200);
+      if (!retrieval || !retrieval.context || !retrieval.sources || !retrieval.sources.length) {
+        preview.hidden = false;
+        preview.textContent = 'در اسناد قابل جستجوی مخزن، متن مرتبطی پیدا نشد. عنوان سند یا عبارت دیگری را امتحان کنید.';
+        return;
+      }
+      var sourceNames = retrieval.sources.map(function (source) {
+        return source.source + (source.effectiveDate ? ' (' + source.effectiveDate + ')' : '');
+      });
+      var sourceInput = row.querySelector('[data-nc-clause-field="source"]');
+      if (!sourceInput.value.trim()) sourceInput.value = sourceNames.join('؛ ');
+      preview.hidden = false;
+      preview.textContent = retrieval.context.slice(0, 4100);
+    } catch (error) {
+      preview.hidden = false;
+      preview.textContent = 'جستجوی مخزن ناموفق بود: ' + String(error && error.message ? error.message : error);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'جستجوی این موضوع در مخزن قوانین';
+    }
+  }
+
+  function collectConsultationClauses() {
+    var host = document.getElementById('nc-clauses-container');
+    var rows = host ? Array.prototype.slice.call(host.querySelectorAll('[data-nc-clause-row]')) : [];
+    var result = [];
+    rows.forEach(function (row, index) {
+      var title = String(row.querySelector('[data-nc-clause-field="title"]').value || '').trim();
+      var explanation = String(row.querySelector('[data-nc-clause-field="explanation"]').value || '').trim();
+      var source = String(row.querySelector('[data-nc-clause-field="source"]').value || '').trim();
+      var citation = String(row.querySelector('[data-nc-clause-field="citation"]').value || '').trim();
+      var explained = row.querySelector('[data-nc-clause-field="explained"]').checked;
+      var filesInput = row.querySelector('[data-nc-clause-field="files"]');
+      var files = filesInput && filesInput.files ? Array.prototype.slice.call(filesInput.files) : [];
+      if (!title && !explanation && !source && !citation && !files.length && !explained) return;
+      if (!title) throw new Error('عنوان بند ' + toFa(index + 1) + ' وارد نشده است.');
+      if (!explanation) throw new Error('متن توضیح ارائه‌شده برای بند «' + title + '» خالی است.');
+      if (!explained) throw new Error('وضعیت «توضیح داده شد» برای بند «' + title + '» تأیید نشده است؛ آن را علامت بزنید یا بند را حذف کنید.');
+      result.push({
+        order: index + 1,
+        title: title,
+        source: source,
+        citation: citation,
+        explanation: explanation,
+        explained: true,
+        attachments: [],
+        _files: files
+      });
+    });
+    if (!result.length) throw new Error('حداقل یک بند مشاوره را با متن توضیح و وضعیت «توضیح داده شد» ثبت کنید.');
+    return result;
+  }
+
+  async function uploadClauseFilesToDrive(caseObj, clauses, formNo) {
+    var hasFiles = clauses.some(function (clause) { return clause._files && clause._files.length; });
+    if (!hasFiles) {
+      clauses.forEach(function (clause) { delete clause._files; });
+      return clauses;
+    }
+    if (!window.NezamDriveDocuments || typeof window.NezamDriveDocuments.uploadFiles !== 'function') {
+      throw new Error('ماژول بارگذاری Google Drive در دسترس نیست؛ فایل‌های بندبه‌بند بارگذاری نشدند.');
+    }
+    for (var i = 0; i < clauses.length; i++) {
+      var clause = clauses[i];
+      if (!clause._files || !clause._files.length) {
+        delete clause._files;
+        continue;
+      }
+      var safeNo = toEn(formNo).replace(/[^A-Za-z0-9_-]/g, '');
+      var result = await window.NezamDriveDocuments.uploadFiles(clause._files, {
+        caseId: String(caseObj.id || ''),
+        fullName: String(caseObj.name || ''),
+        nationalCode: String(caseObj.nid || caseObj.code || ''),
+        docCode: 'CONSULTATION-' + safeNo + '-C' + (i + 1),
+        docTitle: 'پیوست مشاوره ' + formNo + ' - بند ' + (i + 1)
+      });
+      if (result.failures && result.failures.length) {
+        throw new Error('بارگذاری فایل بند «' + clause.title + '» کامل نشد: ' +
+          result.failures.map(function (failure) { return failure.fileName + ' — ' + failure.message; }).join('؛ ') +
+          '. فایل‌های موفق در Drive باقی مانده‌اند؛ با تلاش مجدد، سامانه از تکرار فایل یکسان جلوگیری می‌کند.');
+      }
+      clause.attachments = (result.successes || []).map(function (document) {
+        return {
+          id: String(document.id || document.fileId || ''),
+          fileName: String(document.name || document.fileName || ''),
+          mimeType: String(document.mimeType || ''),
+          size: Number(document.size || 0),
+          webViewLink: String(document.webViewLink || ''),
+          downloadUrl: String(document.downloadUrl || ''),
+          docCode: String(document.docCode || '')
+        };
+      });
+      delete clause._files;
+    }
+    return clauses;
+  }
+
   function getProcedureSelection() {
     var selection = { principle: {}, establishment: {}, operation: {} };
     pane.querySelectorAll('[data-nc-stage][data-nc-action]').forEach(function (input) {
@@ -311,81 +481,88 @@
     });
     return 'مش-' + toFa(String(max + 1).padStart(4, '0')) + '/' + toFa(year);
   }
-  function saveForm() {
+  async function saveForm() {
     var c = activeCase();
     if (!c || String(c.id) !== currentCaseId) {
       notify('پرونده فعال تغییر کرده است. فرم را دوباره از پرونده موردنظر باز کنید.', true);
       return;
     }
-    var procedures = getProcedureSelection();
-    if (!hasProcedure(procedures)) {
-      notify('حداقل یک موضوع از سه مرحله مجوز و عملیات مربوط را علامت بزنید.', true);
-      return;
+    var saveButtons = [document.getElementById('nc-save'), document.getElementById('nc-save-bottom')].filter(Boolean);
+    saveButtons.forEach(function (button) { button.disabled = true; button.textContent = 'در حال ثبت...'; });
+    try {
+      var procedures = getProcedureSelection();
+      if (!hasProcedure(procedures)) throw new Error('حداقل یک موضوع از سه مرحله مجوز و عملیات مربوط را علامت بزنید.');
+
+      var clauses = collectConsultationClauses();
+      var applicantCanvas = document.getElementById('nc-sign-applicant');
+      var officeCanvas = document.getElementById('nc-sign-office');
+      if (!applicantCanvas || applicantCanvas.dataset.hasInk !== 'true') throw new Error('امضای متقاضی یا نماینده قانونی ثبت نشده است.');
+      if (!officeCanvas || officeCanvas.dataset.hasInk !== 'true') throw new Error('امضای مسئول دفتر ثبت نشده است.');
+
+      var signer = document.getElementById('nc-applicant-signer').value.trim();
+      if (!signer) {
+        document.getElementById('nc-applicant-signer').focus();
+        throw new Error('نام امضاکننده متقاضی را وارد کنید.');
+      }
+
+      var formNo = recordNumber(c);
+      var uploadedClauses = await uploadClauseFilesToDrive(c, clauses, formNo);
+      var now = new Date().toISOString();
+      var record = {
+        id: 'CONS-' + Date.now(),
+        recordNo: formNo,
+        date: document.getElementById('nc-date').value.trim() || today(),
+        time: document.getElementById('nc-time').value.trim(),
+        applicantSnapshot: {
+          caseId: String(c.id || ''),
+          caseCode: String(c.code || ''),
+          name: String(c.name || ''),
+          nid: String(c.nid || ''),
+          project: String(c.project || ''),
+          landParcel: String(c.landParcel || ''),
+          mobile: String(c.mobile || ''),
+          mainGroup: String(c.mainGroup || '')
+        },
+        representative: document.getElementById('nc-representative').value.trim(),
+        mobile: document.getElementById('nc-mobile').value.trim(),
+        advisor: document.getElementById('nc-advisor').value.trim(),
+        legalReference: document.getElementById('nc-legal-ref').value.trim(),
+        procedures: procedures,
+        topics: selectedTopics(),
+        clauses: uploadedClauses,
+        notes: document.getElementById('nc-notes').value.trim(),
+        documents: document.getElementById('nc-documents').value.trim(),
+        nextStep: document.getElementById('nc-next-step').value.trim(),
+        followupDate: document.getElementById('nc-followup').value.trim(),
+        applicantSigner: signer,
+        officeSigner: document.getElementById('nc-office-signer').value.trim() || managerName(),
+        applicantSignature: applicantCanvas.toDataURL('image/png'),
+        officeSignature: officeCanvas.toDataURL('image/png'),
+        officeName: officeName(),
+        status: 'ثبت نهایی و امضاشده',
+        createdAt: now,
+        updatedAt: now
+      };
+      getRecords(c).push(record);
+      if (typeof window.logCaseAction === 'function') {
+        window.logCaseAction(c, 'ثبت فرم مشاوره بندبه‌بند و توجیه مراحل مجوز، شماره ' + record.recordNo);
+      }
+      var saved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
+      if (!saved) {
+        getRecords(c).pop();
+        throw new Error('ذخیره اطلاعات پرونده در حافظه سامانه موفق نبود؛ فضای ذخیره‌سازی را بررسی کنید.');
+      }
+      notify('فرم مشاوره بندبه‌بند با هر دو امضا ثبت شد. فایل‌های هر بند در Google Drive پرونده بایگانی شدند.');
+      renderRecords(c);
+      resetForm(c);
+    } catch (error) {
+      notify(String(error && error.message ? error.message : error), true);
+    } finally {
+      saveButtons.forEach(function (button) {
+        button.disabled = false;
+        button.textContent = 'ثبت نهایی با دو امضا';
+      });
     }
-    var applicantCanvas = document.getElementById('nc-sign-applicant');
-    var officeCanvas = document.getElementById('nc-sign-office');
-    if (!applicantCanvas || applicantCanvas.dataset.hasInk !== 'true') {
-      notify('امضای متقاضی یا نماینده قانونی ثبت نشده است.', true);
-      return;
-    }
-    if (!officeCanvas || officeCanvas.dataset.hasInk !== 'true') {
-      notify('امضای مسئول دفتر ثبت نشده است.', true);
-      return;
-    }
-    var signer = document.getElementById('nc-applicant-signer').value.trim();
-    if (!signer) {
-      notify('نام امضاکننده متقاضی را وارد کنید.', true);
-      document.getElementById('nc-applicant-signer').focus();
-      return;
-    }
-    var now = new Date().toISOString();
-    var record = {
-      id: 'CONS-' + Date.now(),
-      recordNo: recordNumber(c),
-      date: document.getElementById('nc-date').value.trim() || today(),
-      time: document.getElementById('nc-time').value.trim(),
-      applicantSnapshot: {
-        caseId: String(c.id || ''),
-        caseCode: String(c.code || ''),
-        name: String(c.name || ''),
-        nid: String(c.nid || ''),
-        project: String(c.project || ''),
-        landParcel: String(c.landParcel || ''),
-        mobile: String(c.mobile || ''),
-        mainGroup: String(c.mainGroup || '')
-      },
-      representative: document.getElementById('nc-representative').value.trim(),
-      mobile: document.getElementById('nc-mobile').value.trim(),
-      advisor: document.getElementById('nc-advisor').value.trim(),
-      legalReference: document.getElementById('nc-legal-ref').value.trim(),
-      procedures: procedures,
-      topics: selectedTopics(),
-      notes: document.getElementById('nc-notes').value.trim(),
-      documents: document.getElementById('nc-documents').value.trim(),
-      nextStep: document.getElementById('nc-next-step').value.trim(),
-      followupDate: document.getElementById('nc-followup').value.trim(),
-      applicantSigner: signer,
-      officeSigner: document.getElementById('nc-office-signer').value.trim() || managerName(),
-      applicantSignature: applicantCanvas.toDataURL('image/png'),
-      officeSignature: officeCanvas.toDataURL('image/png'),
-      officeName: officeName(),
-      status: 'ثبت نهایی و امضاشده',
-      createdAt: now,
-      updatedAt: now
-    };
-    getRecords(c).push(record);
-    if (typeof window.logCaseAction === 'function') {
-      window.logCaseAction(c, 'ثبت فرم مشاوره و توجیه مراحل مجوز، شماره ' + record.recordNo);
-    }
-    var saved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
-    if (!saved) {
-      getRecords(c).pop();
-      notify('ذخیره اطلاعات پرونده در حافظه سامانه موفق نبود؛ فضای ذخیره‌سازی را بررسی کنید.', true);
-      return;
-    }
-    notify('فرم مشاوره با هر دو امضا در پرونده متقاضی ثبت شد. همگام‌سازی ابری طبق سازوکار سامانه انجام می‌شود.');
-    renderRecords(c);
-    resetForm(c);
   }
 
   function summarizeProcedures(procedures) {
@@ -408,7 +585,7 @@
     }
     tbody.innerHTML = rows.map(function (record) {
       return '<tr><td class="nc-record-number">' + esc(record.recordNo || '') + '</td>' +
-        '<td>' + esc(record.date || '') + '</td><td>' + esc(summarizeProcedures(record.procedures)) + '</td>' +
+        '<td>' + esc(record.date || '') + '</td><td>' + esc(summarizeProcedures(record.procedures)) + '<div class="nc-record-subtitle">' + esc(toFa((record.clauses || []).length)) + ' بند مشاوره</div></td>' +
         '<td>' + esc(record.advisor || '') + '</td><td><button type="button" class="nc-btn nc-btn-print" data-nc-print="' +
         esc(record.id) + '">چاپ مجدد</button></td></tr>';
     }).join('');
@@ -432,6 +609,17 @@
     var topicText = TOPICS.filter(function (topic) {
       return Array.isArray(record.topics) && record.topics.indexOf(topic.id) !== -1;
     }).map(function (topic) { return topic.label; });
+    var clauseRowsHtml = (Array.isArray(record.clauses) ? record.clauses : []).map(function (clause, index) {
+      var files = Array.isArray(clause.attachments) ? clause.attachments : [];
+      var links = files.map(function (file) {
+        var url = String(file.webViewLink || file.downloadUrl || '');
+        if (!/^https:\/\/drive\.google\.com\//i.test(url)) return esc(file.fileName || 'پیوست');
+        return '<a href="' + esc(url) + '">' + esc(file.fileName || 'پیوست') + '</a>';
+      }).join('، ') || '—';
+      return '<tr><td>' + esc(toFa(index + 1)) + '</td><td>' + esc(clause.title || '') + '</td>' +
+        '<td>' + esc(clause.source || '—') + '</td><td>' + esc(clause.citation || '—') + '</td>' +
+        '<td>' + esc(clause.explanation || '').replace(/\n/g, '<br>') + '</td><td>' + links + '</td></tr>';
+    }).join('');
     var procedureRows = STAGES.map(function (stage) {
       return '<tr><th>' + esc(stage.label) + '</th>' + ACTIONS.map(function (action) {
         var checked = !!(record.procedures && record.procedures[stage.id] && record.procedures[stage.id][action.id]);
@@ -456,6 +644,8 @@
       '<h2>مراحل و عملیات مجوز توضیح‌داده‌شده</h2>' +
       '<table class="nc-print-procedures"><thead><tr><th>نوع مجوز</th>' + ACTIONS.map(function (a) { return '<th>' + esc(a.label) + '</th>'; }).join('') +
       '</tr></thead><tbody>' + procedureRows + '</tbody></table>' +
+      '<h2>ثبت بندبه‌بند توضیحات ارائه‌شده</h2><table class="nc-print-clauses"><thead><tr><th>ردیف</th><th>عنوان بند</th><th>سند مرجع</th><th>ماده/صفحه</th><th>شرح توضیح ارائه‌شده</th><th>پیوست</th></tr></thead><tbody>' +
+      (clauseRowsHtml || '<tr><td colspan="6">بندی ثبت نشده است.</td></tr>') + '</tbody></table>' +
       '<h2>سرفصل‌های مشاوره ارائه‌شده</h2><div class="nc-print-topics">' +
       (topicText.length ? topicText.map(function (t) { return '<span>✓ ' + esc(t) + '</span>'; }).join('') : '<span>—</span>') + '</div>' +
       '<h2>شرح و مستندات جلسه</h2><div class="nc-print-text"><b>شرح تکمیلی:</b><p>' + esc(record.notes || '—').replace(/\n/g, '<br>') + '</p>' +
