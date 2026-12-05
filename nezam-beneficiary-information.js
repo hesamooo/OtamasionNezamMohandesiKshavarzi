@@ -148,7 +148,11 @@
     if (byId('nbi-status')) byId('nbi-status').textContent='';
   }
   function recordNumber(c) {
-    return 'اط-' + String(ensureRecords(c).length + 1).padStart(4,'0') + '-' + String(today()).replace(/[^\d]/g,'').slice(0,8);
+    var dateDigits = String(today())
+      .replace(/[۰-۹]/g, function(d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+      .replace(/[٠-٩]/g, function(d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+      .replace(/\D/g,'').slice(0,8);
+    return 'اط-' + String(ensureRecords(c).length + 1).padStart(4,'0') + '-' + (dateDigits || String(Date.now()).slice(-8));
   }
   function collectForm(c) {
     var items = collectItems();
