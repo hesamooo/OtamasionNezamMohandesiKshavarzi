@@ -48,19 +48,19 @@
   var LEGAL_COEFFICIENTS = {
     sheep_high: {
       water: 10, roof: 2.3, open: 2.65,
-      source: 'نظام دامپروری کشور، جلد اول، بخش آب موردنیاز دام و ضوابط گوسفند داشتی'
+      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و راهنمای پرورش گوسفند و بز، جدول زیربنا (صفحه PDF ۱۱۱)'
     },
     lamb: {
       water: 10, roof: 1.31, open: 1.60,
-      source: 'نظام دامپروری کشور، جلد اول، بخش آب موردنیاز دام و نقشه تیپ پرواربندی بره'
+      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای پرواربندی بره (صفحه PDF ۸۷)'
     },
     goat: {
       water: 9.5, roof: 1.55, open: 2.31,
-      source: 'نظام دامپروری کشور، جلد اول، بخش آب موردنیاز دام و نقشه تیپ بز داشتی'
+      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای بز داشتی (صفحه PDF ۴۶)'
     },
     cow: {
       water: 125, roof: 18.98, open: 24.65,
-      source: 'نظام دامپروری کشور، جلد اول، جداول آب و زیربنای واحد گاو شیری صنعتی اصیل'
+      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای گاو شیری صنعتی اصیل (صفحه PDF ۳۱–۳۲)'
     },
     poultry_broiler: {
       water: 0.6,
@@ -345,8 +345,11 @@
     var note = byId('nrc-metric-basis');
     if (note) {
       var text = 'طرح انتخاب‌شده: ' + activity.title + ' | ظرفیت/مبنای محاسبه: ' + fmt(capacity, 2) + ' ' + unit + '. ';
-      text += result.law ? ('آب و سطوح مسقف/غیرمسقف از مرجع مشخص‌شده محاسبه شده‌اند: ' + result.law.source + '. ') :
-        'این چهار مقدار از ضرایب داخلی سامانه برآورد شده‌اند و به‌تنهایی حدنصاب قانونی یا تأییدیه نهایی طراحی نیستند. ';
+      text += 'مساحت زمین/عرصه: برآورد داخلی ACT_SPECS. ';
+      text += 'آب: ' + (result.law && result.law.water != null ? 'سرانه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
+      text += 'مسقف: ' + (result.law && result.law.roof != null ? 'ضابطه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
+      text += 'غیرمسقف: ' + (result.law && result.law.open != null ? 'ضابطه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
+      text += 'ارقام داخلی به‌تنهایی حدنصاب قانونی یا تأییدیه نهایی طراحی نیستند. ';
       if (activity.key.indexOf('greenhouse') === 0 || activity.key.indexOf('mushroom') === 0) {
         text += 'برای گلخانه و قارچ، مقدار قطعی آب باید بر اساس طراحی و برآورد مهندس مشاور و شرایط اقلیمی و تجهیزات تعیین و تأیید شود.';
       }
@@ -812,6 +815,13 @@
     }).join('');
     var forageText = metrics.forage.text || 'برای این طرح، زمین زراعی علوفه در این فرم محاسبه نشده است.';
     var forageAreaText = metrics.forage.area != null ? fmt(metrics.forage.area, 0) + ' مترمربع' : 'طبق روش تأمین علوفه و ضابطه مربوط تعیین شود';
+    var lawSource = metrics.law ? metrics.law.source : '';
+    var metricBasis = [
+      'مساحت زمین/عرصه: برآورد داخلی ACT_SPECS با کف محاسبات داخلی؛ حدنصاب مستقل باید از مرجع صادرکننده استعلام شود.',
+      'آب: ' + (metrics.law && metrics.law.water != null ? 'سرانه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ تأییدیه مرجع آب/مشاور ملاک نهایی است.'),
+      'مسقف: ' + (metrics.law && metrics.law.roof != null ? 'ضابطه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ با نقشه فنی تطبیق شود.'),
+      'غیرمسقف: ' + (metrics.law && metrics.law.open != null ? 'ضابطه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ با نقشه فنی تطبیق شود.')
+    ].join(' | ');
     var applicantMessage = makeApplicantMessage(c, request, metrics, docs, guide);
     var refValidity = 'اعتبار جاری دستورالعمل‌ها، اصلاحات بعدی، عنوان دقیق ردیف مجوز و رویه مرجع صادرکننده باید هنگام ثبت درخواست کنترل شود. برخی اسناد بارگذاری‌شده قدیمی‌اند.';
     var question = (byId('nrc-case-question') || {}).value || '';
@@ -838,7 +848,7 @@
       tableRow('تاریخ تهیه فرم', generatedAt) + '</table>' +
       '<h2>۲. مشخصات فنی و برآورد منابع موردنیاز</h2><table class="metric"><thead><tr><th>مساحت زمین/عرصه طرح</th><th>نیاز آب</th><th>مساحت مسقف</th><th>مساحت غیرمسقف</th></tr></thead><tbody><tr>' +
       '<td>' + fmt(values.land, 2) + ' مترمربع</td><td>' + fmt(values.water, 2) + ' لیتر/شبانه‌روز</td><td>' + fmt(values.covered, 2) + ' مترمربع</td><td>' + fmt(values.open, 2) + ' مترمربع</td></tr></tbody></table>' +
-      '<div class="notice"><b>مبنای ارقام:</b> ' + esc(metrics.law ? metrics.law.source : 'ضرایب محاسباتی داخلی سامانه؛ برآورد اولیه و غیرجایگزین طراحی/تأییدیه رسمی') + '<br>' +
+      '<div class="notice"><b>مبنای جداگانه هر شاخص:</b> ' + esc(metricBasis) + '<br>' +
       '<b>زمین زراعی علوفه:</b> ' + esc(forageAreaText) + '. ' + esc(forageText) + '<br>' +
       'ارقام این جدول باید با نقشه، شرایط محل، ترکیب واقعی ظرفیت و ضوابط جاری مرجع صادرکننده تطبیق داده شوند. برای گلخانه و قارچ، میزان آب نهایی باید مطابق برآورد مهندس مشاور و تأییدیه مرجع آب تعیین شود.</div>' +
       '<h2>۳. مدارکی که متقاضی باید آماده کند</h2>' +
@@ -919,7 +929,7 @@
     }
     setStatus('ارقام مساحت زمین، آب، مسقف و غیرمسقف در مشخصات پرونده درج شد.' +
       (localSaved ? ' ذخیره محلی انجام شد.' : ' ذخیره محلی نیازمند بررسی است.') +
-      (cloudSaved ? ' نسخه اصلی Drive نیز همگام‌سازی شد.' : ' همگام‌سازی Drive تأیید نشد.'), !cloudSaved);
+      (cloudSaved ? ' نسخه اصلی Drive نیز همگام‌سازی شد.' : ' همگام‌سازی Drive تأیید نشد.'), false);
   }
 
   function setFormReady(file) {
