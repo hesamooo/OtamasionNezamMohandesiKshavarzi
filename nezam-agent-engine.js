@@ -45,6 +45,7 @@
     case_form: ['pane-cases', 'sub-info'],
     case_matrix: ['pane-cases', 'sub-matrix'],
     case_documents: ['pane-cases', 'sub-docs'],
+    consultation: ['pane-consultation', ''],
     croquis: ['pane-croquis', ''],
     letters: ['pane-letters', ''],
     print: ['pane-print', ''],
@@ -564,7 +565,7 @@
           properties: {
             section: {
               type: 'STRING',
-              enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'croquis', 'letters', 'print', 'office', 'ai', 'guide']
+              enum: ['dashboard', 'cases', 'case_list', 'case_form', 'case_matrix', 'case_documents', 'consultation', 'croquis', 'letters', 'print', 'office', 'ai', 'guide']
             }
           },
           required: ['section']
@@ -804,8 +805,12 @@
       var section = String(args.section || '');
       var target = SECTIONS[section];
       if (!target) throw new Error('بخش درخواستی معتبر نیست.');
-      if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات سامانه در دسترس نیست.');
-      window.switchMainPane(target[0]);
+      if (section === 'consultation' && typeof window.openNezamConsultationForm === 'function') {
+        window.openNezamConsultationForm();
+      } else {
+        if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات سامانه در دسترس نیست.');
+        window.switchMainPane(target[0]);
+      }
       if (target[1] && typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab(target[1]);
       return { success: true, section: section };
     }
@@ -1313,10 +1318,10 @@
     if (status) status.textContent = state.busy ? 'در حال خواندن گردش‌کار و اجرای ابزارهای مجاز…' : 'موتور گردش‌کار · نسخه ' + VERSION;
   }
   function isLawQuestion(q) {
-    return /(قانون|ماده|تبصره|آیین.?نامه|بخشنامه|دستورالعمل|ضابطه|مقررات|مجوز|پروانه|شرایط|مدارک لازم|حداقل مساحت|حداقل فاصله|حریم|الزام|طبق سند|بر اساس اسناد|مخزن دانش)/i.test(q);
+    return /(قانون|ماده|تبصره|آیین.?نامه|بخشنامه|دستورالعمل|ضابطه|مقررات|مجوز|پروانه|شرایط|مدارک لازم|حداقل مساحت|حداقل فاصله|حریم|الزام|طبق سند|بر اساس اسناد|مخزن دانش|مشاوره|توجیه|تمدید|ابطال|انتقال|اصلاح)/i.test(q);
   }
   function isOperational(q) {
-    return /(انجام|اجرا|تکمیل|پر کن|پرکردن|ثبت|برو|باز کن|بازکردن|انتخاب|ممیزی|بررسی|تحلیل|ادامه|پیگیری|نامه|استعلام|مدرک|مختصات|کروکی|فیلد|دکمه|پرونده)/i.test(q);
+    return /(انجام|اجرا|تکمیل|پر کن|پرکردن|ثبت|برو|باز کن|بازکردن|انتخاب|ممیزی|بررسی|تحلیل|ادامه|پیگیری|نامه|استعلام|مدرک|مختصات|کروکی|فیلد|دکمه|پرونده|مشاوره|توجیه|تمدید|ابطال|انتقال|اصلاح)/i.test(q);
   }
   function queryForKnowledge(question, context) {
     var parts = [question];
@@ -1408,8 +1413,32 @@
       : 'پاسخ نهایی از مدل دریافت نشد؛ درخواست را کوتاه‌تر و مشخص‌تر ارسال کن.';
     return { text: finalText, usedModel: usedModel, sources: sources };
   }
-  function localReply(question) {
+  async function localReply(question) {
     var q = normalize(question);
+    if (isLawQuestion(question) || isOperational(question)) {
+      var localRetrieval = { context: '', sources: [], hits: [] };
+      try {
+        if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.buildContext === 'function') {
+          localRetrieval = await window.Nezaam636Knowledge.buildContext(question, 8500);
+        }
+      } catch (retrievalError) {
+        console.warn('Offline legal retrieval failed:', retrievalError);
+      }
+      if (localRetrieval && localRetrieval.context) {
+        return {
+          text: 'قطعه‌های مرتبط بازیابی‌شده از اسناد دفتر (پاسخ آفلاین و بدون تفسیر قطعی):\n\n' +
+            localRetrieval.context +
+            '\n\nتوجه: تاریخ سند و اصلاحیه‌های بعدی را کنترل کنید؛ صرف حضور سند در مخزن به معنی اعتبار جاری آن نیست.',
+          context: { knowledge_sources: localRetrieval.sources || [] }
+        };
+      }
+      if (isLawQuestion(question)) {
+        return {
+          text: 'در اسناد قابل جستجوی مخزن دانش برای این پرسش، منبع پشتیبان پیدا نکردم؛ بنابراین ماده، شرط، عدد یا مهلت قانونی نمی‌سازم. سند مربوط را در مخزن وارد یا استخراج متن آن را تکمیل کنید.',
+          context: { knowledge_sources: [] }
+        };
+      }
+    }
     if (/(ممیزی|بررسی کامل|ارزیابی کامل|نواقص پرونده|پرونده فعال را بررسی)/.test(q)) return localAudit();
     if (/(آمار|وضعیت دفتر|گزارش دفتر)/.test(q)) {
       var v = getOverview();
