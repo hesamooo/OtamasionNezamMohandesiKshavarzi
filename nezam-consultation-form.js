@@ -209,6 +209,8 @@
     renderPane(c);
   }
 
+  window.openNezamConsultationForm = openPane;
+
   function renderPane(c) {
     if (!c) return;
     currentCaseId = String(c.id || '');
