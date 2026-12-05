@@ -2271,20 +2271,28 @@ function renderActiveCaseDocsChecklist() {
             var dateValue = Number(file.uploadedAt || file.updatedAt || 0);
             var dateLabel = dateValue ? new Date(dateValue).toLocaleString("fa-IR") : "—";
             var version = Math.max(1, Number(file.version || 1));
+            var status = String(file.documentStatus || (file.legacy ? "LEGACY" : "ACTIVE"));
+            var inactive = status === "SUPERSEDED";
+            var statusHtml = inactive
+              ? '<span class="badge bg-secondary">غیرفعال · نسخه جایگزین‌شده</span>'
+              : (status === "LEGACY" ? '<span class="badge bg-light text-dark border">فایل قدیمی</span>' : '<span class="badge bg-success">نسخه فعال</span>');
             var viewUrl = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
             var downloadUrl = /^https:\/\/drive\.google\.com\//.test(String(file.downloadUrl || "")) ? String(file.downloadUrl) : "";
             var links = (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
               (downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(downloadUrl) + '">⬇️ دانلود</a>' : '');
-            var replace = (!file.legacy && docCode !== "LEGACY")
-              ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp"></label>'
+            var replace = (!inactive && !file.legacy && docCode !== "LEGACY")
+              ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.html,.htm"></label>'
               : '';
-            return '<tr class="case-drive-file-row">' +
-              '<td><div class="fw-bold">' + fileName + '</div><small class="text-muted">' + docTitle + '</small></td>' +
+            var restore = inactive
+              ? '<button type="button" class="btn btn-sm btn-outline-success py-0 px-2" data-library-action="restore-version" data-file-id="' + safeId + '">فعال‌سازی مجدد</button>'
+              : '';
+            return '<tr class="case-drive-file-row ' + (inactive ? 'table-light text-muted' : '') + '">' +
+              '<td><div class="fw-bold">' + fileName + '</div><small class="text-muted">' + docTitle + '</small><div class="mt-1">' + statusHtml + '</div></td>' +
               '<td><span class="badge bg-light text-dark border">' + typeLabel + '</span></td>' +
               '<td class="text-nowrap">' + escapeHtmlCore(sizeLabel) + '</td>' +
               '<td class="text-nowrap small">' + escapeHtmlCore(dateLabel) + '</td>' +
               '<td class="text-center">' + escapeHtmlCore(toFa(version)) + '</td>' +
-              '<td><div class="d-flex flex-wrap gap-1">' + links + replace +
+              '<td><div class="d-flex flex-wrap gap-1">' + links + replace + restore +
                 '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-library-action="delete" data-file-id="' + safeId + '">🗑️ حذف</button>' +
               '</div></td></tr>';
           }).join("");
