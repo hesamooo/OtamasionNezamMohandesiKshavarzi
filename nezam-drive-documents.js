@@ -402,8 +402,13 @@
       try {
         var base64 = await fileToBase64(file);
         var result = await uploadRawFile({file:file,fileName:file.name,fileType:file.type,fileData:base64}, Object.assign({},context,{replaceFileId:replaceId}));
-        if (result.document) successes.push(result.document);
-        else throw new Error('سرور فایل ذخیره‌شده را برنگرداند.');
+        if (result.document) {
+          var storedDocument = Object.assign({}, result.document, {
+            duplicate: Boolean(result.duplicate),
+            supersededDocuments: Array.isArray(result.supersededDocuments) ? result.supersededDocuments : []
+          });
+          successes.push(storedDocument);
+        } else throw new Error('سرور فایل ذخیره‌شده را برنگرداند.');
       } catch (error) {
         var failure = {fileName:file.name,message:error && error.message ? error.message : String(error)};
         failures.push(failure);
