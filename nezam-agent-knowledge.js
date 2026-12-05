@@ -982,9 +982,32 @@
         if (stats) stats.textContent = 'واردسازی: ' + (i + 1) + ' از ' + data.documents.length +
           ' · ' + count + ' سند در مرورگر · ' + cloudSaved + ' متن در Drive';
       }
+      var backupSaved = false;
+      if (typeof window.saveNezaam636KnowledgeFileToDrive === 'function') {
+        try {
+          var backupBase64 = await fileToBase64(file);
+          await window.saveNezaam636KnowledgeFileToDrive({
+            fileName: 'Nezam636_Legal_Knowledge_Import.json',
+            fileType: 'application/json',
+            fileData: backupBase64,
+            description: JSON.stringify({
+              kind: 'NEZAM636_KNOWLEDGE_BACKUP',
+              schema: 'nezam636-knowledge-v1',
+              documentCount: count,
+              origin: 'پشتیبان واردسازی قوانین و دستورالعمل‌های دفتر ۶۳۶ خفر',
+              savedAt: new Date().toISOString()
+            })
+          });
+          backupSaved = true;
+        } catch (backupError) {
+          cloudFailed++;
+          console.warn('Legal corpus backup could not be mirrored to Drive:', backupError);
+        }
+      }
       await renderList();
       toast(count + ' سند وارد مخزن شد؛ ' + cloudSaved + ' متن در Google Drive بایگانی شد' +
-        (cloudFailed ? ' و ' + cloudFailed + ' مورد نیازمند تلاش مجدد است.' : '.'));
+        (backupSaved ? ' و فایل پشتیبان کامل نیز در Drive ذخیره شد' : '') +
+        (cloudFailed ? '؛ ' + cloudFailed + ' مورد نیازمند تلاش مجدد است.' : '.'));
     } catch (err) {
       toast('بازیابی پشتیبان ناموفق بود: ' + (err.message || err), true);
     } finally {
