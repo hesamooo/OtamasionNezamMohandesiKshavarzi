@@ -15,7 +15,7 @@ const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // 10 MiB per file; batches are upl
 const ALLOWED_DOCUMENT_EXTENSIONS = [
   "pdf", "jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp",
   "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf",
-  "odt", "ods", "odp"
+  "odt", "ods", "odp", "html", "htm"
 ];
 
 function getOrCreateRootFolder() {
@@ -410,7 +410,7 @@ function validateFileBytes_(extension, bytes) {
   if (extension === "bmp") return b.length >= 2 && starts([0x42, 0x4d]);
   if (["doc", "xls", "ppt"].indexOf(extension) !== -1) return b.length >= 8 && starts([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
   if (["docx", "xlsx", "pptx", "odt", "ods", "odp"].indexOf(extension) !== -1) return b.length >= 4 && starts([0x50, 0x4b, 0x03, 0x04]);
-  if (["txt", "csv", "rtf"].indexOf(extension) !== -1) {
+  if (["txt", "csv", "rtf", "html", "htm"].indexOf(extension) !== -1) {
     const sample = b.slice(0, Math.min(4096, b.length));
     return sample.every(function(value) { return value === 9 || value === 10 || value === 13 || value >= 32 || value >= 128; });
   }
