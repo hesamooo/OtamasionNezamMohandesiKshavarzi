@@ -1,0 +1,364 @@
+/* ==========================================================================
+   NEZAM636 BENEFICIARY INFORMATION DELIVERY REGISTER
+   ثبت هر توضیح، آموزش، راهنما، مدرک یا اطلاعات تحویل‌شده به بهره‌بردار
+   ========================================================================== */
+(function () {
+  'use strict';
+  if (window.__nezam636BeneficiaryInformationLoaded) return;
+  window.__nezam636BeneficiaryInformationLoaded = true;
+
+  var ROOT = 'nezam636-beneficiary-info';
+  var blockSeq = 0;
+  function byId(id) { return document.getElementById(id); }
+  function activeCase() { return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null; }
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];
+    });
+  }
+  function fa(value) { return typeof window.toFa === 'function' ? window.toFa(value) : String(value == null ? '' : value); }
+  function today() { return typeof window.todayShamsi === 'function' ? window.todayShamsi() : new Date().toLocaleDateString('fa-IR'); }
+  function notify(message, error) {
+    if (typeof window.showToastMsg === 'function') window.showToastMsg(message, !!error);
+    else alert(message);
+  }
+  function ensureRecords(c) {
+    if (!Array.isArray(c.beneficiaryInformationRecords)) c.beneficiaryInformationRecords = [];
+    return c.beneficiaryInformationRecords;
+  }
+  function addStyles() {
+    if (byId('nezam636-beneficiary-info-style')) return;
+    var style = document.createElement('style');
+    style.id = 'nezam636-beneficiary-info-style';
+    style.textContent = [
+      '#' + ROOT + '{border:1px solid #dfe9e1;border-radius:15px;background:#fff;margin-bottom:16px;overflow:hidden}',
+      '#' + ROOT + ' .nbi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:16px;border-bottom:1px solid #e8eee9;background:#f8fbf8}',
+      '#' + ROOT + ' .nbi-head strong{display:block;color:#1f5134;font-size:15px}',
+      '#' + ROOT + ' .nbi-head small{display:block;color:#6b7c70;font-size:11px;line-height:1.9;margin-top:3px}',
+      '#' + ROOT + ' .nbi-form{padding:15px}',
+      '#' + ROOT + ' .nbi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}',
+      '#' + ROOT + ' .nbi-field{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#4f6255;min-width:0}',
+      '#' + ROOT + ' .nbi-field input,#' + ROOT + ' .nbi-field select,#' + ROOT + ' .nbi-field textarea{width:100%;min-width:0;border:1px solid #d7e1d9;border-radius:8px;padding:9px 10px;background:#fff;color:#203629;font:12px Tahoma,Arial,sans-serif}',
+      '#' + ROOT + ' .nbi-field textarea{line-height:1.9;resize:vertical}',
+      '#' + ROOT + ' .nbi-span-2{grid-column:span 2}',
+      '#' + ROOT + ' .nbi-span-4{grid-column:span 4}',
+      '#' + ROOT + ' .nbi-divider{height:1px;background:#e8eee9;margin:15px 0}',
+      '#' + ROOT + ' .nbi-subhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}',
+      '#' + ROOT + ' .nbi-subhead strong{font-size:12px;color:#294c35}',
+      '#' + ROOT + ' .nbi-subhead small{font-size:10px;color:#79877d}',
+      '#' + ROOT + ' .nbi-item{border:1px solid #e0e9e2;border-radius:10px;padding:11px;margin-bottom:9px;background:#fcfdfc}',
+      '#' + ROOT + ' .nbi-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}',
+      '#' + ROOT + ' .nbi-item-head b{font-size:11px;color:#2d6844}',
+      '#' + ROOT + ' .nbi-remove{border:1px solid #efd6d6;background:#fff8f8;color:#a33b3b;border-radius:7px;padding:4px 8px;font:10px Tahoma;cursor:pointer}',
+      '#' + ROOT + ' .nbi-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}',
+      '#' + ROOT + ' .nbi-btn{border:1px solid #cddbd0;border-radius:8px;padding:8px 13px;background:#fff;color:#29553a;font:700 11px Tahoma;cursor:pointer}',
+      '#' + ROOT + ' .nbi-btn-primary{background:#246b43;color:#fff;border-color:#246b43}',
+      '#' + ROOT + ' .nbi-btn:disabled{opacity:.55;cursor:wait}',
+      '#' + ROOT + ' .nbi-disclaimer{margin-top:11px;padding:9px 11px;border:1px solid #e4e9d8;background:#fbfcf4;border-radius:8px;color:#66714a;font-size:10px;line-height:1.9}',
+      '#' + ROOT + ' .nbi-records{padding:14px 15px;border-top:1px solid #e8eee9;background:#fbfcfb}',
+      '#' + ROOT + ' .nbi-records h5{font-size:12px;color:#244a32;margin:0 0 9px}',
+      '#' + ROOT + ' .nbi-record-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #e9eee9}',
+      '#' + ROOT + ' .nbi-record-row:last-child{border-bottom:0}',
+      '#' + ROOT + ' .nbi-record-row b{display:block;font-size:11px;color:#284b35}',
+      '#' + ROOT + ' .nbi-record-row small{display:block;font-size:10px;color:#77847a;margin-top:3px}',
+      '#' + ROOT + ' .nbi-record-actions{display:flex;gap:6px;flex-wrap:wrap}',
+      '#' + ROOT + ' .nbi-record-actions button{border:1px solid #d8e2da;background:#fff;color:#345a40;border-radius:7px;padding:5px 9px;font:10px Tahoma;cursor:pointer}',
+      '@media(max-width:850px){#' + ROOT + ' .nbi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '@media(max-width:560px){#' + ROOT + ' .nbi-grid{grid-template-columns:1fr}#' + ROOT + ' .nbi-span-2,#' + ROOT + ' .nbi-span-4{grid-column:span 1}}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+  function formMarkup() {
+    return '<section id="' + ROOT + '">' +
+      '<div class="nbi-head"><div><strong>📝 ثبت اطلاعات، راهنمایی و مدارک تحویل‌شده به بهره‌بردار</strong>' +
+      '<small>هر توضیح، آموزش، دستورالعمل، پاسخ، فهرست مدارک، اخطار، نقشه یا فایل ارسالی را در یک سابقه مستقل ثبت کن؛ این فرم محدود به یک نوع مشاوره نیست.</small></div>' +
+      '<span class="badge bg-success">متصل به پرونده فعال</span></div>' +
+      '<div class="nbi-form"><div id="nbi-case-summary" class="small text-muted mb-3"></div>' +
+      '<div class="nbi-grid">' +
+        '<label class="nbi-field nbi-span-2">عنوان برگه / موضوع تحویل‌شده<input id="nbi-title" type="text" placeholder="مثلاً راهنمای تکمیل مدارک پروانه تأسیس گلخانه"></label>' +
+        '<label class="nbi-field">دسته اطلاعات<select id="nbi-category"><option>آموزش و راهنمایی</option><option>قانون و دستورالعمل</option><option>مراحل و گردش‌کار مجوز</option><option>فهرست مدارک موردنیاز</option><option>نقص مدارک و اخطار</option><option>پاسخ به پرسش بهره‌بردار</option><option>گزارش بازدید / نقشه</option><option>نامه یا مکاتبه اداری</option><option>سایر</option></select></label>' +
+        '<label class="nbi-field">تاریخ ارائه<input id="nbi-date" type="text" placeholder="تاریخ شمسی"></label>' +
+        '<label class="nbi-field">روش ارائه<select id="nbi-method"><option>تحویل حضوری</option><option>توضیح شفاهی در دفتر</option><option>تماس تلفنی</option><option>پیام‌رسان / پیامک</option><option>ارسال فایل / سند</option><option>جلسه آموزشی / بازدید</option><option>سایر</option></select></label>' +
+        '<label class="nbi-field">نام دریافت‌کننده / حاضر در جلسه<input id="nbi-recipient" type="text" placeholder="در صورت تفاوت با متقاضی پرونده"></label>' +
+        '<label class="nbi-field">سمت / نسبت با بهره‌بردار<input id="nbi-recipient-role" type="text" placeholder="بهره‌بردار، مدیرعامل، نماینده و..."></label>' +
+        '<label class="nbi-field">شماره تماس دریافت‌کننده<input id="nbi-recipient-phone" type="text" placeholder="اختیاری"></label>' +
+        '<label class="nbi-field nbi-span-4">خلاصه موضوع و هدف ارائه اطلاعات<textarea id="nbi-summary" rows="2" placeholder="چه موضوعی را به بهره‌بردار اعلام کردید؟"></textarea></label>' +
+      '</div><div class="nbi-divider"></div>' +
+      '<div class="nbi-subhead"><div><strong>جزئیات بندبه‌بند اطلاعات تحویل‌شده</strong><small>هر تعداد بند که لازم است اضافه کن؛ برای هر بند می‌توان منبع و متن را جداگانه نوشت.</small></div><button type="button" class="nbi-btn" id="nbi-add-item">＋ افزودن بند اطلاعات</button></div>' +
+      '<div id="nbi-items"></div>' +
+      '<div class="nbi-grid">' +
+        '<label class="nbi-field nbi-span-2">فایل‌ها و مستندات تحویل‌شده<input id="nbi-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp"><small>فایل‌ها در پوشه Google Drive همین پرونده بایگانی می‌شوند؛ حداکثر ۱۰ مگابایت برای هر فایل.</small></label>' +
+        '<label class="nbi-field nbi-span-2">اقدام بعدی / مهلت / مسئول پیگیری<textarea id="nbi-followup" rows="2" placeholder="اگر اقدام بعدی لازم است، دقیق بنویس"></textarea></label>' +
+        '<label class="nbi-field nbi-span-4">توضیح تکمیلی<textarea id="nbi-notes" rows="2" placeholder="هر نکته دیگری که می‌خواهی در سابقه پرونده بماند"></textarea></label>' +
+      '</div><div class="nbi-disclaimer">ثبت این برگه به معنی صدور مجوز یا تأیید قانونی اطلاعات نیست؛ فقط سابقه آنچه به بهره‌بردار ارائه یا تحویل شده را مستند می‌کند. در صورت استفاده از قانون، عنوان سند، تاریخ و ماده/صفحه را در بند مربوط وارد کن.</div>' +
+      '<div class="nbi-actions"><button type="button" class="nbi-btn nbi-btn-primary" id="nbi-save">💾 ثبت در پرونده</button><button type="button" class="nbi-btn" id="nbi-preview">🖨️ پیش‌نمایش و چاپ برگه</button><button type="button" class="nbi-btn" id="nbi-clear">فرم جدید / پاک‌سازی فرم</button></div>' +
+      '<div id="nbi-status" class="small text-muted mt-2"></div></div>' +
+      '<div class="nbi-records"><h5>سوابق اطلاعات و راهنمایی‌های ارائه‌شده به این بهره‌بردار</h5><div id="nbi-record-list"></div></div></section>';
+  }
+  function addItem(defaults) {
+    defaults = defaults || {};
+    var host = byId('nbi-items');
+    if (!host) return;
+    var row = document.createElement('div');
+    row.className = 'nbi-item';
+    row.setAttribute('data-nbi-item', 'NBI-' + (++blockSeq));
+    row.innerHTML =
+      '<div class="nbi-item-head"><b>بند اطلاعاتی</b><button type="button" class="nbi-remove" data-nbi-remove>حذف بند</button></div>' +
+      '<div class="nbi-grid">' +
+        '<label class="nbi-field nbi-span-2">عنوان بند / موضوع<input type="text" data-nbi-title placeholder="عنوان کوتاه و روشن"></label>' +
+        '<label class="nbi-field nbi-span-2">منبع / سند / ماده / صفحه<input type="text" data-nbi-source placeholder="اختیاری؛ مانند نام دستورالعمل، ماده و صفحه"></label>' +
+        '<label class="nbi-field nbi-span-4">متن دقیق اطلاعات یا توضیحات ارائه‌شده<textarea data-nbi-body rows="3" placeholder="متن آموزش، توضیح، دستورالعمل یا پاسخ را بنویس"></textarea></label>' +
+      '</div>';
+    row.querySelector('[data-nbi-title]').value = String(defaults.title || '');
+    row.querySelector('[data-nbi-source]').value = String(defaults.source || '');
+    row.querySelector('[data-nbi-body]').value = String(defaults.body || '');
+    host.appendChild(row);
+  }
+  function collectItems() {
+    var host = byId('nbi-items');
+    var rows = host ? host.querySelectorAll('[data-nbi-item]') : [];
+    var result = [];
+    for (var i = 0; i < rows.length; i++) {
+      var title = String(rows[i].querySelector('[data-nbi-title]').value || '').trim();
+      var source = String(rows[i].querySelector('[data-nbi-source]').value || '').trim();
+      var body = String(rows[i].querySelector('[data-nbi-body]').value || '').trim();
+      if (!title && !source && !body) continue;
+      if (!title || !body) throw new Error('برای هر بند، عنوان و متن اطلاعات ارائه‌شده را کامل کن.');
+      result.push({ order:i+1,title:title,source:source,body:body });
+    }
+    var summary = byId('nbi-summary');
+    if (!result.length && (!summary || !summary.value.trim())) {
+      throw new Error('حداقل یک بند اطلاعاتی یا خلاصه موضوع را وارد کن.');
+    }
+    return result;
+  }
+  function clearForm() {
+    ['nbi-title','nbi-summary','nbi-recipient-role','nbi-recipient-phone','nbi-followup','nbi-notes'].forEach(function(id) {
+      var el=byId(id); if(el) el.value='';
+    });
+    var c=activeCase();
+    if (byId('nbi-recipient')) byId('nbi-recipient').value=c ? String(c.name || '') : '';
+    if (byId('nbi-date')) byId('nbi-date').value=today();
+    if (byId('nbi-category')) byId('nbi-category').selectedIndex=0;
+    if (byId('nbi-method')) byId('nbi-method').selectedIndex=0;
+    if (byId('nbi-files')) byId('nbi-files').value='';
+    if (byId('nbi-items')) byId('nbi-items').innerHTML='';
+    blockSeq=0;
+    addItem();
+    if (byId('nbi-status')) byId('nbi-status').textContent='';
+  }
+  function recordNumber(c) {
+    return 'اط-' + String(ensureRecords(c).length + 1).padStart(4,'0') + '-' + String(today()).replace(/[^\d]/g,'').slice(0,8);
+  }
+  function collectForm(c) {
+    var items = collectItems();
+    var files = byId('nbi-files') && byId('nbi-files').files ? Array.prototype.slice.call(byId('nbi-files').files) : [];
+    return {
+      id: 'BINFO-' + Date.now(),
+      recordNo: recordNumber(c),
+      title: String(byId('nbi-title').value || '').trim() || 'اطلاعات ارائه‌شده به بهره‌بردار',
+      category: byId('nbi-category').value,
+      date: String(byId('nbi-date').value || '').trim() || today(),
+      method: byId('nbi-method').value,
+      recipient: String(byId('nbi-recipient').value || '').trim() || String(c.name || ''),
+      recipientRole: String(byId('nbi-recipient-role').value || '').trim(),
+      recipientPhone: String(byId('nbi-recipient-phone').value || '').trim(),
+      summary: String(byId('nbi-summary').value || '').trim(),
+      items: items,
+      followup: String(byId('nbi-followup').value || '').trim(),
+      notes: String(byId('nbi-notes').value || '').trim(),
+      attachments: [],
+      attachmentWarnings: [],
+      applicantSnapshot: {
+        caseId:String(c.id || ''),
+        code:String(c.code || ''),
+        name:String(c.name || ''),
+        project:String(c.project || ''),
+        cap:String(c.cap || ''),
+        landParcel:String(c.landParcel || '')
+      },
+      createdAt:new Date().toISOString(),
+      _files:files
+    };
+  }
+  async function saveRecord() {
+    var c=activeCase();
+    if(!c) { notify('ابتدا پرونده بهره‌بردار را انتخاب کن.',true); return; }
+    var button=byId('nbi-save');
+    var status=byId('nbi-status');
+    if(button){button.disabled=true;button.textContent='در حال ثبت...';}
+    try {
+      var record=collectForm(c);
+      if(record._files.length) {
+        if(!window.NezamDriveDocuments || typeof window.NezamDriveDocuments.uploadFiles!=='function') {
+          throw new Error('ماژول بایگانی Google Drive در دسترس نیست؛ فایل‌ها بارگذاری نشدند.');
+        }
+        var result=await window.NezamDriveDocuments.uploadFiles(record._files,{
+          caseId:String(c.id || ''),
+          fullName:String(c.name || ''),
+          nationalCode:String(c.nid || c.code || ''),
+          docCode:('BENEFICIARY-INFO-' + record.recordNo).slice(0,110),
+          docTitle:('اطلاعات ارائه‌شده به بهره‌بردار - ' + record.recordNo).slice(0,160)
+        });
+        record.attachments=(result.successes || []).map(function(doc){
+          return {
+            id:String(doc.id || doc.fileId || ''),
+            fileName:String(doc.name || doc.fileName || ''),
+            mimeType:String(doc.mimeType || ''),
+            size:Number(doc.size || 0),
+            webViewLink:String(doc.webViewLink || ''),
+            downloadUrl:String(doc.downloadUrl || ''),
+            docCode:String(doc.docCode || '')
+          };
+        });
+        record.attachmentWarnings=(result.failures || []).map(function(item){return String(item.fileName || '') + ': ' + String(item.message || 'خطا');});
+      }
+      delete record._files;
+      var records=ensureRecords(c);
+      records.push(record);
+      if(typeof window.logCaseAction==='function') window.logCaseAction(c,'ثبت برگه اطلاعات تحویل‌شده به بهره‌بردار، شماره ' + record.recordNo);
+      var saved=typeof window.saveAllDB==='function' ? window.saveAllDB() : false;
+      if(!saved) {
+        records.pop();
+        throw new Error('ذخیره پرونده در حافظه سامانه موفق نبود؛ برگه به پرونده افزوده نشد.');
+      }
+      renderRecords();
+      clearForm();
+      if(record.attachmentWarnings.length) {
+        notify('برگه ثبت شد؛ اما بارگذاری ' + record.attachmentWarnings.length + ' فایل ناموفق بود. جزئیات را در سابقه برگه ببین.',true);
+      } else {
+        notify('برگه اطلاعات ارائه‌شده با موفقیت در پرونده ثبت شد.');
+      }
+    } catch(error) {
+      if(status) status.textContent=String(error && error.message ? error.message : error);
+      notify(String(error && error.message ? error.message : error),true);
+    } finally {
+      if(button){button.disabled=false;button.textContent='💾 ثبت در پرونده';}
+    }
+  }
+  function printHtml(record) {
+    var brand=window.brandCfg || {};
+    var title=record.title || 'اطلاعات ارائه‌شده به بهره‌بردار';
+    var header=(brand.orgSubtitle || 'سازمان نظام مهندسی کشاورزی و منابع طبیعی') +
+      '<br>' + (brand.officeName || 'دفتر خدمات کشاورزی و منابع طبیعی');
+    var items=(record.items || []).map(function(item,index){
+      return '<section class="item"><h3>' + esc(fa(index+1)) + '. ' + esc(item.title) + '</h3>' +
+        (item.source ? '<div class="source">مستند / مرجع: ' + esc(item.source) + '</div>' : '') +
+        '<p>' + esc(item.body).replace(/\n/g,'<br>') + '</p></section>';
+    }).join('');
+    var attachments=(record.attachments || []).map(function(file){
+      var url=String(file.webViewLink || file.downloadUrl || '');
+      return '<li>' + esc(file.fileName || 'پیوست') +
+        (url && /^https:\/\/drive\.google\.com\//i.test(url) ? ' — <a href="' + esc(url) + '">مشاهده در بایگانی</a>' : '') + '</li>';
+    }).join('');
+    var warnings=(record.attachmentWarnings || []).length
+      ? '<p class="warning">فایل‌های بارگذاری‌نشده: ' + esc(record.attachmentWarnings.join('؛ ')) + '</p>' : '';
+    return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      'body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#172a1d;margin:0;padding:16mm;line-height:2;font-size:11pt}' +
+      'header{text-align:center;border-bottom:2px solid #285b3c;padding-bottom:12px;margin-bottom:16px;font-weight:bold}' +
+      'h1{text-align:center;font-size:16pt;margin:12px 0 18px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:10px;border:1px solid #cdd8cf;border-radius:8px}' +
+      '.item{margin:14px 0;padding:10px 12px;border:1px solid #d7e1d9;border-radius:7px;break-inside:avoid}.item h3{margin:0 0 5px;font-size:12pt;color:#22583a}.item p{margin:4px 0;white-space:normal;text-align:justify}.source{font-size:9pt;color:#647368}' +
+      '.warning{background:#fff8e9;padding:8px;border:1px solid #ead8a8}.signature{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:center}.signature div{padding-top:32px;border-top:1px solid #888}' +
+      'footer{margin-top:24px;font-size:9pt;color:#647368;border-top:1px solid #ccd5ce;padding-top:8px}@page{size:A4;margin:0}' +
+      '</style></head><body><header>' + header + '</header><h1>' + esc(title) + '</h1>' +
+      '<div class="meta"><div>شماره برگه: ' + esc(record.recordNo || '') + '</div><div>تاریخ ارائه: ' + esc(record.date || '') + '</div>' +
+      '<div>متقاضی / بهره‌بردار: ' + esc(record.applicantSnapshot && record.applicantSnapshot.name || '') + '</div><div>کلاسه پرونده: ' + esc(record.applicantSnapshot && record.applicantSnapshot.code || '') + '</div>' +
+      '<div>دریافت‌کننده: ' + esc(record.recipient || '') + '</div><div>سمت: ' + esc(record.recipientRole || '—') + '</div>' +
+      '<div>دسته: ' + esc(record.category || '') + '</div><div>روش ارائه: ' + esc(record.method || '') + '</div></div>' +
+      (record.summary ? '<h3>خلاصه موضوع</h3><p>' + esc(record.summary).replace(/\n/g,'<br>') + '</p>' : '') +
+      items + (record.followup ? '<h3>اقدام بعدی / پیگیری</h3><p>' + esc(record.followup).replace(/\n/g,'<br>') + '</p>' : '') +
+      (record.notes ? '<h3>توضیحات تکمیلی</h3><p>' + esc(record.notes).replace(/\n/g,'<br>') + '</p>' : '') +
+      (attachments ? '<h3>فایل‌های پیوست</h3><ul>' + attachments + '</ul>' : '') + warnings +
+      '<div class="signature"><div>امضای تنظیم‌کننده / مسئول دفتر</div><div>امضا / تأیید دریافت‌کننده (در صورت نیاز)</div></div>' +
+      '<footer>این برگه صرفاً سابقه اطلاعات و مدارک ارائه‌شده را ثبت می‌کند و جایگزین مجوز، استعلام یا تأیید مرجع صادرکننده نیست.</footer>' +
+      '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>';
+  }
+  function printRecord(record) {
+    var win=window.open('','_blank');
+    if(!win){notify('مرورگر پنجره چاپ را مسدود کرده است؛ اجازه بازشدن پنجره را فعال کن.',true);return;}
+    win.document.open();
+    win.document.write(printHtml(record));
+    win.document.close();
+  }
+  function renderRecords() {
+    var c=activeCase();
+    var host=byId('nbi-record-list');
+    var summary=byId('nbi-case-summary');
+    if(!host) return;
+    if(!c) {
+      if(summary) summary.textContent='ابتدا یک پرونده فعال انتخاب شود.';
+      host.innerHTML='<div class="text-muted small">پرونده‌ای انتخاب نشده است.</div>';
+      return;
+    }
+    if(summary) summary.textContent='پرونده فعال: ' + String(c.code || '') + ' — ' + String(c.name || '');
+    var records=ensureRecords(c).slice().reverse();
+    if(!records.length) {
+      host.innerHTML='<div class="text-muted small">برای این پرونده هنوز برگه اطلاعات ارائه‌شده ثبت نشده است.</div>';
+      return;
+    }
+    host.innerHTML=records.map(function(record){
+      return '<div class="nbi-record-row"><div><b>' + esc(record.recordNo || '') + ' — ' + esc(record.title || '') + '</b>' +
+        '<small>' + esc(record.date || '') + ' · ' + esc(record.category || '') + ' · ' + esc((record.items || []).length) + ' بند · ' + esc((record.attachments || []).length) + ' پیوست</small></div>' +
+        '<div class="nbi-record-actions"><button type="button" data-nbi-print="' + esc(record.id) + '">مشاهده / چاپ</button></div></div>';
+    }).join('');
+  }
+  function findRecord(id) {
+    var c=activeCase();
+    if(!c) return null;
+    var records=ensureRecords(c);
+    for(var i=0;i<records.length;i++) if(String(records[i].id)===String(id)) return records[i];
+    return null;
+  }
+  function mount() {
+    var pane=byId('pane-print');
+    if(!pane || byId(ROOT)) return;
+    var anchor=pane.querySelector('.a4-stage-bg');
+    if(!anchor) return;
+    anchor.insertAdjacentHTML('beforebegin',formMarkup());
+    byId('nbi-add-item').addEventListener('click',function(){addItem();});
+    byId('nbi-items').addEventListener('click',function(event){
+      var btn=event.target.closest('[data-nbi-remove]');
+      if(!btn) return;
+      var row=btn.closest('[data-nbi-item]');
+      if(row) row.remove();
+      if(!byId('nbi-items').querySelector('[data-nbi-item]')) addItem();
+    });
+    byId('nbi-save').addEventListener('click',saveRecord);
+    byId('nbi-preview').addEventListener('click',function(){
+      var c=activeCase();
+      if(!c){notify('ابتدا پرونده بهره‌بردار را انتخاب کن.',true);return;}
+      try{
+        var record=collectForm(c);
+        record.recordNo='پیش‌نمایش';
+        record.applicantSnapshot={code:c.code,name:c.name};
+        printRecord(record);
+      }catch(error){notify(error.message || String(error),true);}
+    });
+    byId('nbi-clear').addEventListener('click',clearForm);
+    byId('nbi-record-list').addEventListener('click',function(event){
+      var btn=event.target.closest('[data-nbi-print]');
+      if(!btn) return;
+      var record=findRecord(btn.getAttribute('data-nbi-print'));
+      if(record) printRecord(record);
+    });
+    clearForm();
+    renderRecords();
+  }
+  function init() {
+    addStyles();
+    mount();
+    if(typeof window.refreshAllViews==='function' && !window.refreshAllViews.__nbiWrapped) {
+      var original=window.refreshAllViews;
+      var wrapped=function(){
+        var result=original.apply(this,arguments);
+        renderRecords();
+        return result;
+      };
+      wrapped.__nbiWrapped=true;
+      window.refreshAllViews=wrapped;
+    }
+    window.Nezaam636BeneficiaryInformation={render:renderRecords,print:printRecord};
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
