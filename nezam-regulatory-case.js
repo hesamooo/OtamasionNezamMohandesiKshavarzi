@@ -399,8 +399,9 @@
     }
     if (group === 'CLINIC_PHARMACY') {
       var unitField = byId('rg-ph-unit-type');
-      if (unitField && (!profile['rg-ph-unit-type'] || !unitField.value)) {
-        unitField.value = PLANT_ACTIVITY_TO_UNIT[c.actType] || '';
+      if (unitField) {
+        var currentActivityKey = (byId('c-act-type') || {}).value || c.actType;
+        unitField.value = PLANT_ACTIVITY_TO_UNIT[currentActivityKey] || profile['rg-ph-unit-type'] || '';
       }
     }
     updateVisibility(group);
