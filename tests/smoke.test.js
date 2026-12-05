@@ -1364,16 +1364,16 @@ test('beneficiary delivery records use the shared official office letterhead for
   const end = source.indexOf('function printRecord(record)', start);
   assert.ok(start >= 0 && end > start, 'beneficiary print renderer must exist');
   const printSource = source.slice(start, end);
-  assert.match(printSource, /window\\.buildSingleA4HTML/);
-  assert.match(printSource, /window\\.buildPaperExportCss/);
-  assert.match(printSource, /querySelector\\('\.lh-top'\\)/);
-  assert.match(printSource, /querySelector\\('\.lh-foot'\\)/);
+  assert.match(printSource, /window\.buildSingleA4HTML/);
+  assert.match(printSource, /window\.buildPaperExportCss/);
+  assert.match(printSource, /querySelector\('\.lh-top'\)/);
+  assert.match(printSource, /querySelector\('\.lh-foot'\)/);
   assert.match(printSource, /nbi-print-header/);
   assert.match(printSource, /nbi-print-footer/);
-  assert.match(printSource, /@page\\{size:A4;margin:42mm 10mm 29mm/);
-  assert.match(printSource, /تحویل\\-دهنده \\/ مسئول دفتر/);
-  assert.match(printSource, /دریافت\\-کننده \\/ بهره\\-بردار/);
-  assert.match(html, /nezam-beneficiary-information\\.js\\?v=20261206-office-letterhead-r4/);
+  assert.match(printSource, /@page\{size:A4;margin:42mm 10mm 29mm/);
+  assert.ok(printSource.includes('تحویل‌دهنده / مسئول دفتر'));
+  assert.ok(printSource.includes('دریافت‌کننده / بهره‌بردار'));
+  assert.match(html, /nezam-beneficiary-information\.js\?v=20261206-office-letterhead-r4/);
 });
 
 test('applicant case center is a single rebuilt workspace that preserves the existing case data and business controls', () => {
