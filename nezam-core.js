@@ -1993,13 +1993,30 @@ function renderActiveCaseDocsChecklist() {
       var fileId = button.getAttribute("data-file-id");
       var current = getActiveCase();
       if (!current || !fileId || !window.NezamDriveDocuments) return;
-      if (action === "delete") {
-        if (!confirm("فایل انتخاب‌شده از Google Drive حذف شود؟")) return;
+      var driveContext = {
+        caseId: String(current.id), fullName: String(current.name || ""),
+        nationalCode: String(current.nid || current.code || "")
+      };
+      if (action === "restore-version") {
+        if (!confirm("این نسخه به‌عنوان نسخه فعال انتخاب شود؟ نسخه فعال فعلی غیرفعال می‌شود، اما هیچ‌کدام حذف نخواهند شد.")) return;
+        if (typeof window.NezamDriveDocuments.activateVersion !== "function") {
+          showToastMsg("قابلیت بازیابی نسخه در ماژول Drive موجود نیست.", true);
+          return;
+        }
         button.disabled = true;
-        window.NezamDriveDocuments.remove(fileId, {
-          caseId: String(current.id), fullName: String(current.name || ""),
-          nationalCode: String(current.nid || current.code || "")
+        window.NezamDriveDocuments.activateVersion(fileId, driveContext).then(function(result) {
+          logCaseAction(current, "فعال‌سازی مجدد نسخه " + toFa(result.document && result.document.version || "") + " از مدرک «" + String(result.document && result.document.docTitle || "سند") + "»؛ نسخه‌های دیگر حفظ شدند.");
+          saveAllDB();
+          if (typeof window.syncAllDataToDrive === "function") return window.syncAllDataToDrive(false);
+        }).then(function() {
+          renderActiveCaseDocsChecklist();
         }).catch(function(error) {
+          showToastMsg(error.message || "فعال‌سازی نسخه قبلی ناموفق بود.", true);
+        }).finally(function() { button.disabled = false; });
+      } else if (action === "delete") {
+        if (!confirm("فایل انتخاب‌شده از Google Drive به سطل زباله منتقل شود؟ این کار فقط برای حذف واقعی فایل است؛ برای نسخه‌بندی از ساخت نسخه جدید استفاده کنید.")) return;
+        button.disabled = true;
+        window.NezamDriveDocuments.remove(fileId, driveContext).catch(function(error) {
           showToastMsg(error.message || "حذف فایل ناموفق بود.", true);
         }).finally(function() {
           renderActiveCaseDocsChecklist();
@@ -2106,19 +2123,26 @@ function renderActiveCaseDocsChecklist() {
           var stamp = Number(file.uploadedAt || file.updatedAt || 0);
           var dateLabel = stamp ? new Date(stamp).toLocaleString("fa-IR") : "—";
           var version = Math.max(1,Number(file.version || 1));
+          var status = String(file.documentStatus || (file.legacy ? "LEGACY" : "ACTIVE"));
+          var inactive = status === "SUPERSEDED";
+          var statusHtml = inactive
+            ? '<span class="badge bg-secondary">غیرفعال · نسخه جایگزین‌شده</span>'
+            : (status === "LEGACY" ? '<span class="badge bg-light text-dark border">فایل قدیمی</span>' : '<span class="badge bg-success">نسخه فعال</span>');
           var viewUrl = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
           var downloadUrl = /^https:\/\/drive\.google\.com\//.test(String(file.downloadUrl || "")) ? String(file.downloadUrl) : "";
           var links = (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
             (downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(downloadUrl) + '">⬇️ دانلود</a>' : '');
-          var replace = (!file.legacy && docCode !== "LEGACY")
-            ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp"></label>' : '';
-          return '<tr class="case-drive-file-row">' +
-            '<td><div class="fw-bold">' + fileName + '</div><small class="text-muted">' + docTitle + '</small></td>' +
+          var replace = (!inactive && !file.legacy && docCode !== "LEGACY")
+            ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.html,.htm"></label>' : '';
+          var restore = inactive
+            ? '<button type="button" class="btn btn-sm btn-outline-success py-0 px-2" data-library-action="restore-version" data-file-id="' + safeId + '">فعال‌سازی مجدد</button>' : '';
+          return '<tr class="case-drive-file-row ' + (inactive ? 'table-light text-muted' : '') + '">' +
+            '<td><div class="fw-bold">' + fileName + '</div><small class="text-muted">' + docTitle + '</small><div class="mt-1">' + statusHtml + '</div></td>' +
             '<td><span class="badge bg-light text-dark border">' + typeLabel + '</span></td>' +
             '<td class="text-nowrap">' + escapeHtmlCore(sizeLabel) + '</td>' +
             '<td class="text-nowrap small">' + escapeHtmlCore(dateLabel) + '</td>' +
             '<td class="text-center">' + escapeHtmlCore(toFa(version)) + '</td>' +
-            '<td><div class="d-flex flex-wrap gap-1">' + links + replace +
+            '<td><div class="d-flex flex-wrap gap-1">' + links + replace + restore +
               '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" data-library-action="delete" data-file-id="' + safeId + '">🗑️ حذف</button>' +
             '</div></td></tr>';
         }).join("");
@@ -2175,7 +2199,10 @@ function renderActiveCaseDocsChecklist() {
         var d = reqDocs[i] || {};
         var safeCode = escapeHtmlCore(d.code);
         var safeTitle = escapeHtmlCore(d.title);
-        var filesForDoc = managedFiles.filter(function(file) { return String(file.docCode) === String(d.code); });
+        var filesForDoc = managedFiles.filter(function(file) {
+          return String(file.docCode) === String(d.code) &&
+            String(file.documentStatus || "ACTIVE") !== "SUPERSEDED";
+        });
         if (filesForDoc.length) {
           if (d.mandatory !== false) doneCount++;
         } else if (d.mandatory !== false) {
