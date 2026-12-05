@@ -25,10 +25,11 @@
     renderDirectory: window.renderApplicantsDirectoryTable,
     renderMatrix: window.renderUnifiedCasesMatrix,
     renderHistory: window.renderActiveCaseHistory,
+    renderDocs: window.renderActiveCaseDocsChecklist,
     addHistory: window.addManualHistoryNoteToCase,
     toggleInquiry: window.toggleCaseInquiryStatus
   };
-  var state = { current: 'sub-list', mounted: false, directoryBuilt: false, infoDecorated: false };
+  var state = { current: 'sub-list', mounted: false, directoryBuilt: false, infoDecorated: false, archiveStats: null };
   var refs = {};
 
   function byId(id) { return document.getElementById(id); }
@@ -91,11 +92,19 @@
     var data = c && c.inquiries || {};
     return keys.filter(function (key) { return data[key] && data[key] !== 'NONE'; }).length;
   }
+  function getArchiveStats(c) {
+    var stats = state.archiveStats;
+    return stats && c && String(stats.caseId) === String(c.id) ? stats : null;
+  }
+  function documentsComplete(c) {
+    var stats = getArchiveStats(c);
+    return !!(stats && !stats.cloudError && Number(stats.done || 0) >= Number(stats.required || 0));
+  }
   function suggestedStep(c) {
     if (!c) return 'sub-list';
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
-    if (inquiryProgress(c) === 0) return 'sub-docs';
+    if (!documentsComplete(c)) return 'sub-docs';
     if (inquiryProgress(c) < 7) return 'sub-matrix';
     return 'sub-history';
   }
@@ -334,7 +343,14 @@
     if (id === 'sub-list') return 'پرونده انتخاب شده';
     if (id === 'sub-info') return infoComplete(c) ? 'اطلاعات پایه تکمیل' : 'نیازمند تکمیل';
     if (id === 'sub-guide') return guideComplete(c) ? 'فرم بایگانی شده' : 'فرم ساخته نشده';
-    if (id === 'sub-docs') return 'بررسی بایگانی';
+    if (id === 'sub-docs') {
+      var archive = getArchiveStats(c);
+      if (!archive) return 'در انتظار دریافت وضعیت از Google Drive';
+      if (archive.cloudError) return 'خطا در دریافت بایگانی';
+      return documentsComplete(c)
+        ? 'مدارک الزامی کامل · ' + fa(archive.done) + ' از ' + fa(archive.required)
+        : fa(archive.done) + ' از ' + fa(archive.required) + ' مدرک · ' + fa(archive.missing || 0) + ' نقص';
+    }
     if (id === 'sub-matrix') return fa(inquiryProgress(c)) + ' از ۷ وضعیت ثبت شده';
     if (id === 'sub-history') return fa((c.history || []).length) + ' سابقه ثبت‌شده';
     return '';
@@ -367,6 +383,7 @@
         var complete = stepId === 'sub-list' ? !!c :
           stepId === 'sub-info' ? infoComplete(c) :
           stepId === 'sub-guide' ? guideComplete(c) :
+          stepId === 'sub-docs' ? documentsComplete(c) :
           stepId === 'sub-matrix' ? inquiryProgress(c) === 7 :
           stepId === 'sub-history' ? !!(c && c.history && c.history.length > 1) : false;
         stateText.textContent = complete ? '✓' : '';
@@ -558,6 +575,13 @@
         return result;
       };
     }
+    if (original.renderDocs) {
+      window.renderActiveCaseDocsChecklist = function () {
+        var result = original.renderDocs.apply(this, arguments);
+        window.setTimeout(render, 0);
+        return result;
+      };
+    }
     if (original.addHistory) {
       window.addManualHistoryNoteToCase = function () {
         var result = original.addHistory.apply(this, arguments);
@@ -573,6 +597,16 @@
       };
     }
   }
+
+  window.updateCaseWorkflowArchiveStats = function (stats) {
+    var c = activeCase();
+    if (!c || !stats || typeof stats !== 'object') return;
+    state.archiveStats = Object.assign({}, stats, {
+      caseId: String(c.id),
+      updatedAt: Date.now()
+    });
+    render();
+  };
 
   function init() {
     style();
