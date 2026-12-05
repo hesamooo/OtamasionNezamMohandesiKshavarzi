@@ -999,9 +999,6 @@
         '<p><b>اقدام متقاضی:</b> ' + esc(step.applicantAction || 'طبق راهنمای کارشناس و مدارک مرحله اقدام شود.') + '</p>' +
         (step.authority ? '<p><b>مرجع مراجعه:</b> ' + esc(step.authority) + '</p>' : '') +
         (required.length ? '<p><b>مدارک این مرحله:</b> ' + esc(required.join('، ')) + '</p>' : '') +
-        (step.officeCheck ? '<p><b>کنترل دفتر:</b> ' + esc(step.officeCheck) + '</p>' : '') +
-        (step.expectedOutput ? '<p><b>خروجی مورد انتظار:</b> ' + esc(step.expectedOutput) + '</p>' : '') +
-        (step.blockers ? '<p><b>موارد توقف/رفع نقص:</b> ' + esc(step.blockers) + '</p>' : '') +
         (step.sourceRefs && step.sourceRefs.length ? '<div class="refs">مستند: ' + esc(step.sourceRefs.join('، ')) + '</div>' : '') +
         '<div class="completion">□ انجام شد &nbsp;&nbsp; تاریخ پیگیری: ............................</div></article>';
     }).join('');
@@ -1026,11 +1023,14 @@
       '<title>فرم راهنمای متقاضی - ' + esc(c.name || '') + '</title><style>' +
       '@page{size:A4;margin:13mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#17251c;direction:rtl;font-size:10pt;line-height:1.9;margin:0;background:#fff}' +
       '.top{border:2px solid #1e5636;border-radius:7px;padding:11px 14px;text-align:center;margin-bottom:10px}.top .org{font-size:10pt;font-weight:bold;color:#315d40}.top h1{font-size:15pt;margin:5px 0;color:#174b2d}.top .sub{font-size:9pt;color:#53675a}' +
-      '.notice{background:#f4f8f4;border-right:4px solid #39784e;padding:9px 11px;margin:9px 0;border-radius:4px;font-size:9pt}' +
+      '.notice{background:#f4f8f4;border-right:4px solid #39784e;padding:9px 11px;margin:9px 0;border-radius:4px;font-size:9.5pt;text-align:justify;line-height:2;overflow-wrap:anywhere}' +
+      '.applicant-summary{white-space:normal!important;text-align:justify;line-height:2.15;font-size:10pt;padding:12px 14px;direction:rtl;unicode-bidi:plaintext;overflow-wrap:anywhere;page-break-inside:auto}' +
+      '.applicant-summary p{margin:0 0 7px}.applicant-summary p:last-child{margin-bottom:0}' +
+      'h2{break-after:avoid-page;page-break-after:avoid}.step{break-inside:avoid-page;page-break-inside:avoid}.step p{line-height:1.85;text-align:justify;overflow-wrap:anywhere}' +
       'h2{font-size:12pt;color:#205837;border-bottom:1px solid #b9c9bd;padding-bottom:4px;margin:15px 0 7px}table{width:100%;border-collapse:collapse;font-size:8.5pt;margin:6px 0 10px}th,td{border:1px solid #aebbb1;padding:5px 6px;vertical-align:top}th{background:#eef4ef;text-align:right;width:25%}td{background:#fff}' +
       '.metric td{text-align:center;font-weight:bold;font-size:10pt}.metric th{width:auto;text-align:center}.step{border:1px solid #aebbb1;border-radius:6px;padding:9px 11px;margin:8px 0;page-break-inside:avoid}.step-title{display:flex;align-items:center;gap:8px;margin-bottom:5px;color:#174b2d}.step-title span{width:23px;height:23px;border:1px solid #3c7950;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:bold}.step p{margin:4px 0;font-size:9pt}.refs{font-size:8pt;color:#466a4e;margin-top:5px}.completion{border-top:1px dashed #b6c0b8;padding-top:5px;margin-top:7px;font-size:8pt;color:#526358}' +
       'ul{padding-right:20px;margin:5px 0}li{margin:4px 0}.signature{border:1.5px solid #263d2c;border-right:4px solid #2e8054;padding:11px;margin-top:15px;page-break-inside:avoid}.siggrid{display:grid;grid-template-columns:1fr 30mm;gap:10px}.sigbox{height:25mm;border:1px dashed #6e7c71;padding:5px}.finger{min-height:30mm;border:1px dashed #6e7c71;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:bold;font-size:8pt}.footer{margin-top:10px;text-align:center;color:#718075;font-size:8pt;border-top:1px solid #cbd5cc;padding-top:6px}.small{font-size:8pt;color:#5e6d62}.keep{page-break-inside:avoid}' +
-      '@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.no-print{display:none!important}a{color:inherit;text-decoration:none}}' +
+      '@media print{@page{size:A4;margin:13mm}body{print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:9.5pt}.no-print{display:none!important}a{color:inherit;text-decoration:none}.top,h2,.notice{break-inside:avoid}.applicant-summary{orphans:3;widows:3}.step{break-inside:avoid-page}.signature{break-inside:avoid-page}table{break-inside:auto}tr{break-inside:avoid-page;page-break-inside:avoid}}' +
       '</style></head><body>' +
       '<div class="top"><div class="org">سازمان نظام مهندسی کشاورزی و منابع طبیعی استان فارس</div><div class="org">دفتر خدمات کشاورزی و منابع طبیعی شهرستان خفر</div>' +
       '<h1>فرم راهنمای مراحل، مشخصات فنی و مدارک لازم متقاضی</h1><div class="sub">این فرم برای اطلاع‌رسانی، تشکیل پرونده و پیگیری مراحل درخواست تهیه شده است.</div></div>' +
@@ -1051,10 +1051,9 @@
       '<h2>۳. مدارکی که متقاضی باید آماده کند</h2>' +
       (docs.length ? '<table><thead><tr><th style="width:7%">ردیف</th><th style="width:6%">تحویل</th><th>عنوان مدرک</th><th>مرحله</th><th>وضعیت</th><th>مبنای درج در چک‌لیست</th></tr></thead><tbody>' + documentRows + '</tbody></table>' :
         '<div class="notice">برای این نوع فعالیت در چک‌لیست فعلی سامانه مدرک اختصاصی ثبت نشده است؛ فهرست نهایی باید از مرجع صادرکننده استعلام شود.</div>') +
-      '<h2>۴. مراحل اقدام و راهنمای متقاضی</h2><div class="notice">' + esc(guide.overview || 'مراحل زیر بر اساس ضوابط و اسناد بازیابی‌شده و اطلاعات پرونده تنظیم شده‌اند.') + '</div>' + stepRows +
+      '<h2>۴. مراحل اقدام متقاضی</h2><div class="notice">' + esc(guide.overview || 'مراحل زیر به ترتیب برای پیگیری درخواست ارائه شده‌اند.') + '</div>' + stepRows +
       (noteRows ? '<h2>۵. نکات مهم و موارد نیازمند استعلام</h2><ul>' + noteRows + '</ul>' : '') +
-      '<h2>۶. متن خلاصه راهنمای متقاضی</h2><div class="notice" style="white-space:pre-wrap">' + esc(applicantMessage) + '</div>' +
-      '<h2>۷. منابع و مستندات بررسی‌شده</h2>' +
+      '<h2>۶. منابع و مستندات بررسی‌شده</h2>' +
       (sourceRows ? '<ul>' + sourceRows + '</ul>' : '<div class="small">در این نوبت، قطعه متنی مستقیمی از مخزن دانش بازیابی نشد؛ مبانی درج‌شده کنار مدارک و محاسبات باید در نسخه اصلی دستورالعمل کنترل شوند.</div>') +
       '<div class="notice"><b>تذکر اداری:</b> ' + esc(refValidity) + '<br>این فرم راهنمای اطلاع‌رسانی و ثبت دریافت توضیحات است و جایگزین پروانه، موافقت اصولی، تأییدیه دستگاه‌های استعلام‌شونده یا رأی مرجع صادرکننده نیست.</div>' +
       '<section class="signature"><div style="font-weight:bold;text-align:center;color:#174b2d;margin-bottom:7px">تأیید دریافت توضیحات و تعهد به پیگیری مراحل</div>' +
