@@ -1377,6 +1377,10 @@ test('applicant case center is a single rebuilt workspace that preserves the exi
   assert.match(center, /function buildDirectory/);
   assert.match(center, /function installWrappers/);
   assert.match(center, /function suggestedStep/);
+  assert.match(center, /function documentsComplete/);
+  assert.match(center, /window.updateCaseWorkflowArchiveStats/);
+  assert.match(center, /archive\.cloudError/);
+  assert.match(center, /original\.renderDocs/);
   assert.equal((center.match(/function bindShell\(\)/g) || []).length, 1, 'event delegation must be installed through one handler');
   const buildShell = center.slice(center.indexOf('function buildShell'), center.indexOf('function buildDirectory'));
   assert.doesNotMatch(buildShell, /bindShell\(\)/, 'buildShell must not bind handlers before wrappers are installed');
@@ -1385,6 +1389,8 @@ test('applicant case center is a single rebuilt workspace that preserves the exi
   assert.match(center, /data-case-action="continue"/);
   assert.match(center, /data-cc-new=/);
   assert.doesNotMatch(center, /localStorage\.(setItem|removeItem)|sessionStorage\./);
+  const core = read('nezam-core.js');
+  assert.match(core, /cloudError: Boolean\(cloudError\)/);
 });
 
 test('applicant form revisions supersede old versions without deleting them', () => {
