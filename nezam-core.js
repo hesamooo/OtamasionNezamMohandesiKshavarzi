@@ -804,13 +804,7 @@ function readCanonicalOrMigrateLegacy(primaryKey, legacyKey) {
   return null;
 }
 
-/* بارگذاری و مهاجرت هوشمند داده‌های قبلی از LocalStorage */
-try {
-  if (localStorage.getItem("nezam636_act_specs_v3")) {
-    var savedSpecs = JSON.parse(localStorage.getItem("nezam636_act_specs_v3"));
-    for (var sk in savedSpecs) ACT_SPECS[sk] = savedSpecs[sk];
-  }
-  function mergeSavedDocChecklists(savedDocs) {
+function mergeSavedDocChecklists(savedDocs) {
   if (!savedDocs || typeof savedDocs !== "object" || Array.isArray(savedDocs)) return;
   // نسخه قبلی بدون حذف در مرورگر نگهداری می‌شود تا مدیر بتواند هر زمان آن را بررسی کند.
   try {
@@ -837,6 +831,12 @@ try {
   });
 }
 
+/* بارگذاری و مهاجرت هوشمند داده‌های قبلی از LocalStorage */
+try {
+  if (localStorage.getItem("nezam636_act_specs_v3")) {
+    var savedSpecs = JSON.parse(localStorage.getItem("nezam636_act_specs_v3"));
+    for (var sk in savedSpecs) ACT_SPECS[sk] = savedSpecs[sk];
+  }
 var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
   if (initialCasesRaw !== null) {
     var loadedCases = JSON.parse(initialCasesRaw);
