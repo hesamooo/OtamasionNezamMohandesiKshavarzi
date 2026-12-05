@@ -124,7 +124,8 @@
   }
   function getCapacity(c) {
     c = c || getCase() || {};
-    return num((byId('c-count') || {}).value || c.count || 0);
+    var field = byId('c-count');
+    return field ? num(field.value) : num(c.count || 0);
   }
   function ensureProfile(c) {
     if (!c) return {};
@@ -316,10 +317,10 @@
     var spec = activity.spec || {};
     var capacity = getCapacity(c);
     var base = {
-      land: Math.max(Number(spec.minL || 0), capacity * Number(spec.land || 0)),
-      water: capacity * Number(spec.water || 0),
-      covered: capacity * Number(spec.roof || 0),
-      open: capacity * Number(spec.open || 0)
+      land: capacity > 0 ? Math.max(Number(spec.minL || 0), capacity * Number(spec.land || 0)) : 0,
+      water: capacity > 0 ? capacity * Number(spec.water || 0) : 0,
+      covered: capacity > 0 ? capacity * Number(spec.roof || 0) : 0,
+      open: capacity > 0 ? capacity * Number(spec.open || 0) : 0
     };
     var law = LEGAL_COEFFICIENTS[activity.key];
     if (law) {
@@ -1506,6 +1507,25 @@
   window.renderNezamRegulatoryCasePanel = function (c) { render(c); };
   window.collectNezamRegulatoryProfileFromForm = collect;
   window.updateNezamRegulatoryCaseEstimate = function () { renderTechnical(getCase()); };
+  window.calculateNezamRegulatoryBaseMetrics = function (c) {
+    var result = calculate(c || getCase(), false);
+    var spec = result.activity.spec || {};
+    var law = result.law || {};
+    return {
+      activityKey: result.activity.key,
+      title: result.activity.title,
+      unit: result.activity.unit || spec.unit || 'واحد',
+      capacity: result.capacity,
+      values: Object.assign({}, result.values),
+      basis: {
+        land: 'ضریب مساحت و حداقل عرصه از جدول داخلی ACT_SPECS؛ حدنصاب قانونی محسوب نمی‌شود',
+        water: law.water != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه',
+        covered: law.roof != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه',
+        open: law.open != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه'
+      },
+      minimumLand: Number(spec.minL || 0)
+    };
+  };
 
   function init() {
     styles();
