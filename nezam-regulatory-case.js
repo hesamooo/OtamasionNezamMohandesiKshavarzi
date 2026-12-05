@@ -418,14 +418,25 @@
     var specs = window.ACT_SPECS || {};
     var spec = specs[act ? act.value : ''];
     var count = countInput ? Number(String(countInput.value || '').replace(/[^\d.]/g,'')) : 0;
+    var applyButton = byId('nrc-apply-estimate');
     if (!spec || !(count > 0)) {
       target.textContent = 'برای نمایش برآورد داخلی، نوع فعالیت و ظرفیت را انتخاب کنید.';
+      target.removeAttribute('data-estimate');
+      if (applyButton) applyButton.hidden = true;
       return;
     }
     var water = Math.round(count * Number(spec.water || 0));
     var land = Math.max(Number(spec.minL || 0), Math.round(count * Number(spec.land || 0)));
     var roof = Math.round(count * Number(spec.roof || 0));
     var open = Math.round(count * Number(spec.open || 0));
+    var hasEstimate = water > 0 || land > 0 || roof > 0 || open > 0;
+    if (!hasEstimate) {
+      target.textContent = 'برای این نوع فعالیت در بانک ضرایب داخلی سامانه برآورد عددی تعریف نشده است؛ مقدار قانونی یا فنی از اینجا استنتاج نمی‌شود.';
+      target.removeAttribute('data-estimate');
+      if (applyButton) applyButton.hidden = true;
+      return;
+    }
+    if (applyButton) applyButton.hidden = false;
     target.textContent = 'زمین: ' + toFa(land) + ' مترمربع · آب: ' + toFa(water) +
       ' لیتر/شبانه‌روز · مسقف: ' + toFa(roof) + ' مترمربع · محوطه: ' + toFa(open) + ' مترمربع';
     target.setAttribute('data-estimate', JSON.stringify({land:land,water:water,roof:roof,open:open}));
