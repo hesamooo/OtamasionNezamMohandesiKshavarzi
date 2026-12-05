@@ -1376,6 +1376,98 @@ test('beneficiary delivery records use the shared official office letterhead for
   assert.match(html, /nezam-beneficiary-information\.js\?v=20261206-office-letterhead-r6/);
 });
 
+test('case capacity automatically recalculates area, water and covered/open areas from the selected activity', () => {
+  const core = read('nezam-core.js');
+  const regulatory = read('nezam-regulatory-case.js');
+  const html = read('index.html');
+
+  const specStart = core.indexOf('var DEFAULT_ACT_SPECS = {');
+  const specEnd = core.indexOf('\n};', specStart);
+  assert.ok(specStart >= 0 && specEnd > specStart, 'default activity specifications must exist');
+  const specs = new Function('return (' + core.slice(core.indexOf('{', specStart), specEnd + 2) + ');')();
+  const lawMatch = regulatory.match(/var LEGAL_COEFFICIENTS = (\{[\s\S]*?\n  \});/);
+  assert.ok(lawMatch, 'documented activity coefficients must exist');
+  const legal = new Function('return (' + lawMatch[1] + ');')();
+
+  const calcStart = regulatory.indexOf('function calculate(c, useOverrides) {');
+  const calcEnd = regulatory.indexOf('function metricField(', calcStart);
+  assert.ok(calcStart >= 0 && calcEnd > calcStart, 'shared technical calculator must exist');
+  assert.match(regulatory, /window\.calculateNezamRegulatoryBaseMetrics/);
+  const calculateSource = regulatory.slice(calcStart, calcEnd).trim();
+  const calculate = (activityKey, capacity) => {
+    const getActivity = (c) => {
+      const spec = specs[c.actType] || {};
+      return { key: c.actType, spec, title: spec.title, unit: spec.unit };
+    };
+    return new Function(
+      'getActivity', 'getCapacity', 'guideState', 'currentSignature', 'byId', 'forageInfo', 'LEGAL_COEFFICIENTS',
+      'return (' + calculateSource + ');'
+    )(
+      getActivity,
+      (c) => Number(c.count || 0),
+      (c) => c.regulatoryProfile.permitGuide || (c.regulatoryProfile.permitGuide = {}),
+      (c) => c.actType + '|' + c.count,
+      () => null,
+      () => ({ area: null, text: '', warning: '' }),
+      legal
+    )({ actType: activityKey, count: capacity, mainGroup: specs[activityKey].mainGroup, regulatoryProfile: {} }, false).values;
+  };
+  const rounded = (values) => Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, Math.round(value * 100) / 100])
+  );
+
+  assert.deepEqual(rounded(calculate('sheep_high', 100)), { land: 1200, water: 1000, covered: 230, open: 265 });
+  assert.deepEqual(rounded(calculate('greenhouse_veg', 1000)), { land: 1250, water: 8000, covered: 1000, open: 250 });
+  assert.deepEqual(rounded(calculate('poultry_broiler', 1000)), { land: 5000, water: 600, covered: 80, open: 170 });
+  assert.deepEqual(rounded(calculate('mushroom_button', 10)), { land: 1500, water: 950, covered: 250, open: 400 });
+  assert.deepEqual(rounded(calculate('sheep_high', 0)), { land: 0, water: 0, covered: 0, open: 0 });
+
+  const recalcStart = core.indexOf('function recalcCaseSpecsFromHeadcount() {');
+  const recalcEnd = core.indexOf('window.autoFillFromHeadcount', recalcStart);
+  assert.ok(recalcStart >= 0 && recalcEnd > recalcStart, 'main case form recalculation must exist');
+  const elements = {
+    'c-act-type': { value: 'sheep_high' },
+    'c-count': { value: '100' },
+    'c-project': { value: '' },
+    'c-cap': { value: '' },
+    'c-land': { value: '' },
+    'c-water': { value: '' },
+    'c-subarea': { value: '' }
+  };
+  const doc = { getElementById: (id) => elements[id] || null };
+  const active = { actType: 'sheep_high', count: 100, regulatoryProfile: {} };
+  const fakeWindow = {
+    calculateNezamRegulatoryBaseMetrics: () => {
+      const values = calculate('sheep_high', Number(elements['c-count'].value));
+      return { title: specs.sheep_high.title, unit: specs.sheep_high.unit, values };
+    },
+    updateNezamRegulatoryCaseEstimate: () => {}
+  };
+  const recalc = new Function(
+    'document', 'ACT_SPECS', 'toEn', 'toFa', 'window', 'getActiveCase', 'console',
+    core.slice(recalcStart, recalcEnd) + '; return recalcCaseSpecsFromHeadcount;'
+  )(doc, specs, String, String, fakeWindow, () => active, { warn: () => {} });
+
+  recalc();
+  assert.equal(elements['c-cap'].value, '100 راس');
+  assert.equal(elements['c-land'].value, '1،200');
+  assert.equal(elements['c-water'].value, '1،000');
+  assert.equal(elements['c-subarea'].value, 'مسقف: 230 مترمربع | غیرمسقف: 265 مترمربع');
+
+  elements['c-count'].value = '';
+  recalc();
+  assert.equal(elements['c-cap'].value, '');
+  assert.equal(elements['c-land'].value, '');
+  assert.equal(elements['c-water'].value, '');
+  assert.equal(elements['c-subarea'].value, '');
+
+  for (const id of ['c-cap', 'c-land', 'c-water', 'c-subarea']) {
+    assert.match(html, new RegExp('id="' + id + '"[^>]*readonly'), id + ' is a calculated read-only field');
+  }
+  assert.match(html, /step="any"[^>]*oninput="recalcCaseSpecsFromHeadcount\(\)"/);
+  assert.match(html, /case-auto-calculation-note/);
+});
+
 test('applicant case center is a single rebuilt workspace that preserves the existing case data and business controls', () => {
   const html = read('index.html');
   const center = read('nezam-case-center.js');
