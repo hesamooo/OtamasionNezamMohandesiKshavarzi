@@ -103,6 +103,10 @@
     'نوع شخصیت ← عنوان و فیلدهای هویتی را تغییر می‌دهد.',
     'نوع فعالیت + مقدار ظرفیت ← مبنای محاسبات داخلی ظرفیت، مساحت، آب و تفکیک عرصه است.',
     'نوع فعالیت ← چک‌لیست مدارک موردنیاز پرونده را تعیین می‌کند.',
+    'مرحله مجوز + نوع واحد گیاه‌پزشکی + حقیقی/حقوقی بودن متقاضی ← چک‌لیست اختصاصی مدارک را فیلتر می‌کند.',
+    'پروفایل ضوابط تخصصی با شناسه‌های rg-* ← مرحله، مهلت‌های مندرج در سند، فرم‌های مرحله‌ای و سوابق رسیدگی را نگهداری می‌کند.',
+    'فیلدهای rg-* فقط پس از مشاهده در نقشه کنترل‌های صفحه فعال قابل پیشنهاد تغییر هستند؛ برای هر مقدار قانونی، ابتدا مخزن دانش را جستجو و منبع را ارجاع بده.',
+    'سوابق اطلاعات تحویل‌شده به بهره‌بردار ← نشان می‌دهد چه توضیحات، آموزش‌ها و فایل‌هایی قبلاً ارائه شده‌اند؛ از تکرار یا تناقض با آن‌ها پرهیز کن.'
     'مختصات UTM و موقعیت ← با ابزار کروکی و نقشه ارتباط دارند.',
     'وضعیت هفت استعلام ← در ماتریس استعلام‌ها، پیگیری‌ها و مرحله بعد پرونده اثر دارد.',
     'مدارک، استعلام‌ها، کروکی و نامه‌ها ← باید پیش از ارزیابی نهایی پرونده کنار هم کنترل شوند.'
@@ -338,12 +342,40 @@
       active_case_selected: Boolean(activeCase())
     };
   }
+  function caseChecklistFor(c, spec) {
+    var groups = window.DOC_CHECKLISTS || {};
+    var docGroup = String(spec && spec.docGroup || 'LIVESTOCK');
+    if (c && c.mainGroup === 'CLINIC_PHARMACY' && c.actType === 'pest_control_co' && docGroup === 'CLINIC') {
+      docGroup = 'PEST_CONTROL';
+    }
+    var docs = Array.isArray(groups[docGroup]) ? groups[docGroup].slice() : [];
+    if (c && c.mainGroup === 'CLINIC_PHARMACY') {
+      docs = (Array.isArray(groups.PLANT_COMMON) ? groups.PLANT_COMMON : []).concat(docs);
+    }
+    var profile = c && c.regulatoryProfile && typeof c.regulatoryProfile === 'object' ? c.regulatoryProfile : {};
+    var stage = String(profile['rg-request-stage'] || '');
+    var unitType = String(profile['rg-ph-unit-type'] || '');
+    return docs.filter(function(doc) {
+      if (!doc) return false;
+      if (Array.isArray(doc.unitTypes) && doc.unitTypes.length &&
+          (!unitType || doc.unitTypes.indexOf(unitType) < 0)) return false;
+      if (Array.isArray(doc.entityTypes) && doc.entityTypes.length &&
+          doc.entityTypes.indexOf(String(c.entityType || 'INDIVIDUAL')) < 0) return false;
+      if (!doc.stage || doc.stage === 'همه مراحل' || doc.stage === 'حسب مورد' || !stage) return true;
+      if (doc.stage === 'شخص حقوقی') return c.entityType === 'LEGAL' || c.entityType === 'ORG';
+      return String(doc.stage).split(/[\/،]/).some(function(label) {
+        label = trim(label);
+        return label && (stage.indexOf(label) !== -1 || label.indexOf(stage) !== -1);
+      });
+    });
+  }
+
   async function buildCaseContext(c, includeKnowledge) {
     if (!c) return { found: false, message: 'پرونده فعالی انتخاب نشده است.' };
     var specs = window.ACT_SPECS || {};
     var spec = specs[c.actType] || {};
-    var allDocGroups = window.DOC_CHECKLISTS || {};
-    var requiredDocs = allDocGroups[spec.docGroup || 'LIVESTOCK'] || [];
+    var regulatoryProfile = c.regulatoryProfile && typeof c.regulatoryProfile === 'object' ? c.regulatoryProfile : {};
+    var requiredDocs = caseChecklistFor(c, spec);
     var uploads = await getUploads(c.id);
     var docRows = requiredDocs.map(function (d) {
       var up = uploads[String(d.code || '')];
@@ -380,6 +412,39 @@
         name: String(c.name || ''),
         status: String(c.caseStatus || '')
       },
+      permit_workflow: {
+        current_stage: String(regulatoryProfile['rg-request-stage'] || ''),
+        process_status: String(regulatoryProfile['rg-process-status'] || ''),
+        tracking_code: String(regulatoryProfile['rg-tracking-code'] || ''),
+        deficiency_notice_date: String(regulatoryProfile['rg-deficiency-notice-date'] || ''),
+        committee_result: String(regulatoryProfile['rg-committee-result'] || ''),
+        license_number: String(regulatoryProfile['rg-license-number'] || c.licenseNumber || ''),
+        license_issue_date: String(regulatoryProfile['rg-license-issue-date'] || ''),
+        license_delivery_date: String(regulatoryProfile['rg-license-delivery-date'] || ''),
+        plant_unit_type: String(regulatoryProfile['rg-ph-unit-type'] || '')
+      },
+      regulatory_profile: state.allowCaseData ? Object.keys(regulatoryProfile).reduce(function(out, key) {
+        var value = regulatoryProfile[key];
+        if (key === 'internalEstimate' || key === 'updatedAt' || key === 'sourceNote') return out;
+        if (typeof value === 'string' && trim(value)) out[key] = value.slice(0, 1200);
+        return out;
+      }, {}) : {},
+      previous_beneficiary_guidance: state.allowCaseData
+        ? (Array.isArray(c.beneficiaryInformationRecords) ? c.beneficiaryInformationRecords.slice(-12).reverse().map(function(record) {
+            return {
+              record_no: String(record.recordNo || ''),
+              title: String(record.title || ''),
+              date: String(record.date || ''),
+              category: String(record.category || ''),
+              summary: String(record.summary || ''),
+              items: (Array.isArray(record.items) ? record.items : []).slice(0, 15).map(function(item) {
+                return { title: String(item.title || ''), source: String(item.source || ''), body: String(item.body || '').slice(0, 900) };
+              }),
+              followup: String(record.followup || ''),
+              attachment_count: Array.isArray(record.attachments) ? record.attachments.length : 0
+            };
+          }) : [])
+        : 'سوابق راهنمایی این پرونده تا دریافت اجازه دسترسی نمایش داده نمی‌شود.',
       activity: {
         key: String(c.actType || ''),
         title: String(spec.title || c.project || ''),
@@ -432,11 +497,13 @@
     };
     if (includeKnowledge && window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.buildContext === 'function') {
       try {
+        var stageQuery = String((c.regulatoryProfile || {})['rg-request-stage'] || '');
+        var unitQuery = String((c.regulatoryProfile || {})['rg-ph-unit-type'] || '');
         var retrieval = await window.Nezaam636Knowledge.buildContext([
-          result.activity.title + ' ضوابط و مدارک لازم صدور مجوز',
-          result.activity.title + ' ظرفیت مساحت زمین نیاز آبی و زیربنا',
-          result.activity.title + ' استعلام‌ها کروکی UTM مراحل اداری'
-        ], 9000);
+          result.activity.title + ' ' + stageQuery + ' ' + unitQuery + ' ضوابط و مدارک لازم مرحله مجوز',
+          result.activity.title + ' ' + stageQuery + ' فرایند صدور تمدید توسعه انتقال و ابطال پروانه',
+          result.activity.title + ' فرم‌ها و مسئولیت‌های متقاضی مسئول فنی کارشناس و کمیسیون'
+        ], 11000);
         result.knowledge_excerpts = retrieval.context || '';
         result.knowledge_sources = retrieval.sources || [];
       } catch (e) {
@@ -747,8 +814,8 @@
       var dc = findCase(args.case_id);
       if (!dc) throw new Error('پرونده مدنظر پیدا نشد.');
       var spec = (window.ACT_SPECS || {})[dc.actType] || {};
-      var groupDocs = (window.DOC_CHECKLISTS || {})[spec.docGroup || 'LIVESTOCK'] || [];
-      if (!groupDocs.some(function (x) { return String(x.code) === String(args.doc_code || ''); })) throw new Error('کد مدرک متعلق به چک‌لیست این فعالیت نیست.');
+      var groupDocs = caseChecklistFor(dc, spec);
+      if (!groupDocs.some(function (x) { return String(x.code) === String(args.doc_code || ''); })) throw new Error('کد مدرک متعلق به چک‌لیست مرحله، نوع واحد و شخصیت این پرونده نیست.');
       var uploadMap = await getUploads(dc.id);
       var uploaded = uploadMap[String(args.doc_code || '')];
       if (!uploaded) throw new Error('فایل این مدرک در پرونده بارگذاری نشده است.');
