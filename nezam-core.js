@@ -1914,7 +1914,9 @@ function getCaseChecklistDocumentDefinitions(c) {
   var docs = (DOC_CHECKLISTS[groupKey] || DOC_CHECKLISTS.LIVESTOCK || []).slice();
   if (c.mainGroup === "CLINIC_PHARMACY") docs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(docs);
   var guide = c.regulatoryProfile && c.regulatoryProfile.permitGuide;
-  var directOperation = !!(guide && (guide.isExistingOperation === true || guide.permitStage === "existing_operation"));
+  var directOperation = !!(guide && (typeof guide.isExistingOperation === "boolean"
+    ? guide.isExistingOperation
+    : guide.permitStage === "existing_operation"));
   if (directOperation && Array.isArray(guide.documents)) {
     var seen = {};
     docs.forEach(function(doc) { if (doc && doc.code) seen[String(doc.code)] = true; });
