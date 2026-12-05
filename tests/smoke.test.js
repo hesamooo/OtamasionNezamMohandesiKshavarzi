@@ -1425,6 +1425,10 @@ test('case capacity automatically recalculates area, water and covered/open area
   const recalcStart = core.indexOf('function recalcCaseSpecsFromHeadcount() {');
   const recalcEnd = core.indexOf('window.autoFillFromHeadcount', recalcStart);
   assert.ok(recalcStart >= 0 && recalcEnd > recalcStart, 'main case form recalculation must exist');
+  const recalcSource = core.slice(recalcStart, recalcEnd);
+  assert.match(recalcSource, /if \(!calculation \|\| !calculation\.values\)/);
+  assert.match(recalcSource, /ارقام زمین، آب و زیربنا عمداً محاسبه نشدند/);
+  assert.doesNotMatch(recalcSource, /var values = \{/);
   const elements = {
     'c-act-type': { value: 'sheep_high' },
     'c-count': { value: '100' },
