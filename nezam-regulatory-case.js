@@ -9,6 +9,22 @@
   window.__nezam636RegulatoryCaseLoaded = true;
 
   var PANEL_ID = 'nezam636-regulatory-case-panel';
+  var PLANT_ACTIVITY_TO_UNIT = {
+    pharmacy: 'داروخانه گیاه‌پزشکی',
+    clinic_plant: 'کلینیک گیاه‌پزشکی',
+    plant_diagnostic_lab: 'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
+    insectarium: 'انستکتاریوم',
+    bio_control_center: 'مرکز تولید عوامل کنترل بیولوژیک آفات',
+    pest_control_co: 'شرکت دفع آفات نباتی و ضدعفونی',
+    pesticide_distribution_company: 'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
+    pesticide_distribution_rep: 'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
+    pesticide_store: 'فروشگاه آفت‌کش‌های نباتی'
+  };
+  var PLANT_UNIT_TO_ACTIVITY = Object.keys(PLANT_ACTIVITY_TO_UNIT).reduce(function(out, key) {
+    out[PLANT_ACTIVITY_TO_UNIT[key]] = key;
+    return out;
+  }, {});
+
   var GROUPS = {
     GREENHOUSE_MUSHROOM: {
       title: 'گلخانه و قارچ خوراکی',
@@ -383,19 +399,8 @@
     }
     if (group === 'CLINIC_PHARMACY') {
       var unitField = byId('rg-ph-unit-type');
-      var activityUnits = {
-        pharmacy: 'داروخانه گیاه‌پزشکی',
-        clinic_plant: 'کلینیک گیاه‌پزشکی',
-        plant_diagnostic_lab: 'آزمایشگاه تشخیص آفات و بیماری‌های گیاهی',
-        insectarium: 'انستکتاریوم',
-        bio_control_center: 'مرکز تولید عوامل کنترل بیولوژیک آفات',
-        pest_control_co: 'شرکت دفع آفات نباتی و ضدعفونی',
-        pesticide_distribution_company: 'شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی',
-        pesticide_distribution_rep: 'نمایندگی شرکت توزیع و پخش سراسری آفت‌کش‌های نباتی در استان',
-        pesticide_store: 'فروشگاه آفت‌کش‌های نباتی'
-      };
       if (unitField && (!profile['rg-ph-unit-type'] || !unitField.value)) {
-        unitField.value = activityUnits[c.actType] || 'داروخانه گیاه‌پزشکی';
+        unitField.value = PLANT_ACTIVITY_TO_UNIT[c.actType] || '';
       }
     }
     updateVisibility(group);
@@ -481,6 +486,30 @@
   }
 
   function bindCaseChanges() {
+    var activitySelect = byId('c-act-type');
+    var unitSelect = byId('rg-ph-unit-type');
+    if (activitySelect && activitySelect.dataset.plantUnitBound !== '1') {
+      activitySelect.dataset.plantUnitBound = '1';
+      activitySelect.addEventListener('change', function() {
+        var currentGroup = getGroup();
+        if (currentGroup === 'CLINIC_PHARMACY' && unitSelect) {
+          unitSelect.value = PLANT_ACTIVITY_TO_UNIT[activitySelect.value] || '';
+        }
+        if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+      });
+    }
+    if (unitSelect && unitSelect.dataset.activityBound !== '1') {
+      unitSelect.dataset.activityBound = '1';
+      unitSelect.addEventListener('change', function() {
+        var mappedActivity = PLANT_UNIT_TO_ACTIVITY[unitSelect.value];
+        if (mappedActivity && activitySelect && activitySelect.value !== mappedActivity) {
+          activitySelect.value = mappedActivity;
+          activitySelect.dispatchEvent(new Event('change', { bubbles:true }));
+        } else if (typeof window.renderActiveCaseDocsChecklist === 'function') {
+          window.renderActiveCaseDocsChecklist();
+        }
+      });
+    }
     ['c-main-group','c-act-type','c-count'].forEach(function(id) {
       var el = byId(id);
       if (el && el.dataset.nrcBound !== '1') {
