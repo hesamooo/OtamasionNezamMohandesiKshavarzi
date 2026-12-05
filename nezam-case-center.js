@@ -410,7 +410,7 @@
         window.setTimeout(render, 0);
         return;
       }
-      var cardAction = event.target.closest('[data-case-action]');
+      var cardAction = event.target.closest('#cc3-cards [data-case-action]');
       if (cardAction) {
         var record = caseList().find(function (item) { return String(item.id) === String(cardAction.dataset.caseId); });
         if (!record || typeof window.selectActiveCase !== 'function') return;
