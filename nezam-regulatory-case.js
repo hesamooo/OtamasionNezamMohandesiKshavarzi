@@ -214,7 +214,14 @@
       field('rg-ls-technical-approval', 'وضعیت بررسی فنی / کمیسیون', 'select', '', ['بررسی نشده','در حال بررسی','رفع نقص','تأیید شده','رد شده / نیازمند تصمیم']),
       field('rg-ls-transfer-from', 'در صورت انتقال: نام دارنده قبلی', 'text', 'مطابق مجوز قبلی'),
       field('rg-ls-transfer-to', 'در صورت انتقال: نام دارنده جدید', 'text', 'مطابق درخواست انتقال'),
-      field('rg-ls-transfer-details', 'جزئیات انتقال و مدارک مرتبط', 'textarea', 'شماره مجوز قبلی، طرفین و مدارک انتقال', null, {rows:2})
+      field('rg-ls-transfer-details', 'جزئیات انتقال و مدارک مرتبط', 'textarea', 'شماره مجوز قبلی، طرفین و مدارک انتقال', null, {rows:2}),
+      field('rg-ls-existing-capacity', 'ظرفیت فعلی / مصوب واحد', 'text', 'مطابق پروانه یا بازدید'),
+      field('rg-ls-requested-capacity', 'ظرفیت درخواستی / ظرفیت پس از توسعه', 'text', 'عدد و واحد'),
+      field('rg-ls-capacity-increase', 'میزان افزایش ظرفیت در درخواست توسعه', 'text', 'تفاوت ظرفیت فعلی و درخواستی'),
+      field('rg-ls-appeal-submission-date', 'تاریخ ثبت اعتراض متقاضی به تصمیم کمیسیون', 'text', 'در صورت اعتراض'),
+      field('rg-ls-appeal-subject', 'موضوع اعتراض و تصمیم مورد اعتراض', 'textarea', 'شرح تصمیم، دلایل و مستندات اعتراض', null, {rows:2}),
+      field('rg-ls-appeal-review-status', 'وضعیت رسیدگی به اعتراض', 'select', '', ['اعتراض ثبت نشده','در انتظار بررسی کمیسیون استانی','در حال بررسی در ستاد مرکزی','پاسخ ابلاغ شده','اعتراض پذیرفته شد','اعتراض رد شد']),
+      field('rg-ls-appeal-result-reference', 'شماره / تاریخ پاسخ یا صورتجلسه رسیدگی به اعتراض', 'text', 'در صورت صدور پاسخ')
     ].join('');
 
     var plant = [
@@ -236,10 +243,8 @@
       field('rg-ph-residential-address', 'آدرس محل سکونت متقاضی', 'textarea', 'نشانی کامل محل سکونت', null, {rows:2}),
       field('rg-ph-business-address', 'نشانی محل کار / واحد', 'textarea', 'نشانی دقیق محل فعالیت', null, {rows:2}),
       field('rg-ph-applicant-father', 'نام پدر متقاضی', 'text', 'مطابق شناسنامه'),
-      field('rg-ph-applicant-birth', 'شماره شناسنامه / تاریخ تولد', 'text', 'مطابق مدرک هویتی'),
       field('rg-ph-education', 'مدرک تحصیلی متقاضی / مؤسس', 'text', 'مقطع تحصیلی'),
       field('rg-ph-major', 'رشته تحصیلی متقاضی / مؤسس', 'text', 'مطابق دانشنامه'),
-      field('rg-ph-technical-name', 'نام مدیر واحد', 'text', 'در صورت تفاوت با مؤسس'),
       field('rg-ph-unit-manager', 'نام مدیر واحد', 'text', 'مطابق فرم بازدید'),
       field('rg-ph-unit-license-date', 'تاریخ اخذ مجوز واحد', 'text', 'مطابق مجوز'),
       field('rg-ph-unit-address', 'نشانی واحد', 'textarea', 'نشانی محل واحد', null, {rows:2}),
@@ -258,7 +263,12 @@
       field('rg-ph-staff-under-diploma', 'تعداد کارکنان زیر دیپلم', 'number', 'تعداد'),
       field('rg-ph-lab-equipment', 'امکانات آزمایشگاهی / کارگاهی', 'textarea', 'فهرست تجهیزات و امکانات مرتبط', null, {rows:2}),
       field('rg-ph-it-equipment', 'پایگاه اطلاعاتی و تجهیزات رایانه‌ای', 'textarea', 'شرح امکانات و سامانه‌ها', null, {rows:2}),
-      field('rg-ph-inspection', 'نتیجه / نکات بازدید کارشناس', 'textarea', 'خلاصه مشاهده و موارد نیازمند اصلاح', null, {rows:3})
+      field('rg-ph-inspection', 'نتیجه / نکات بازدید کارشناس', 'textarea', 'خلاصه مشاهده و موارد نیازمند اصلاح', null, {rows:3}),
+      field('rg-ph-applicant-pledge-status', 'وضعیت تعهد محضری متقاضی / مؤسس (فرم ۵)', 'select', '', ['شامل این نوع واحد نیست / بررسی نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
+      field('rg-ph-technical-pledge-status', 'وضعیت تعهد محضری مسئول فنی (فرم ۶)', 'select', '', ['شامل این نوع واحد نیست / بررسی نشده','درخواست شده','ارائه شده','تأیید / دریافت شده','نیازمند اصلاح']),
+      field('rg-ph-technical-license-number', 'شماره پروانه اشتغال مسئول فنی (فرم ۲۲)', 'text', 'شماره روی پروانه اشتغال'),
+      field('rg-ph-technical-license-date', 'تاریخ صدور پروانه اشتغال مسئول فنی', 'text', 'تاریخ درج‌شده روی پروانه'),
+      field('rg-ph-visit-date', 'تاریخ بازدید کارشناسی', 'text', 'تاریخ بازدید و تکمیل فرم ۴')
     ].join('');
 
     return '<section id="' + PANEL_ID + '" class="card-clean nrc-card">' +
