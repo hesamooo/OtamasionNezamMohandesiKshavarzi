@@ -67,7 +67,7 @@
         '<div class="cw2-side-note"><b>راهنمای استفاده</b><p>مراحل را به ترتیب پیش ببرید. برای اصلاح اطلاعات قبلی می‌توانید مستقیماً به همان مرحله برگردید.</p></div></aside>' +
         '<main class="cw2-main"><div class="cw2-main-head"><div><span class="cw2-step-kicker" id="cw2-step-kicker">مرحله ۱ از ۶</span><h3 id="cw2-step-title">فهرست پرونده‌ها</h3><p id="cw2-step-desc">جستجو، انتخاب و تشکیل پرونده</p></div><div class="cw2-next-hint" id="cw2-step-hint"></div></div><div class="cw2-content" id="cw2-content"></div></main></div>';
     var oldDashboard = el('case-workflow-dashboard');
-    if (oldDashboard) oldDashboard.hidden = true;
+    if (oldDashboard) { oldDashboard.hidden = true; oldDashboard.style.display = 'none'; }
     pane.insertBefore(root, pane.firstChild);
     nav = el('cw2-nav'); content = el('cw2-content');
     title = el('cw2-step-title'); description = el('cw2-step-desc'); hint = el('cw2-step-hint'); summary = el('cw2-casebar');
@@ -94,6 +94,14 @@
       if (stepBtn) { go(stepBtn.dataset.step); return; }
       var newBtn = e.target.closest('[data-new-group]');
       if (newBtn && typeof window.startNewCaseWizard === 'function') window.startNewCaseWizard(newBtn.dataset.newGroup);
+      if (e.target.closest('#cw2-back')) {
+        var current = STEPS.findIndex(function (x) { return x.id === currentStep(); });
+        if (current > 0) go(STEPS[current - 1].id);
+      }
+      if (e.target.closest('#cw2-next')) {
+        var currentNext = STEPS.findIndex(function (x) { return x.id === currentStep(); });
+        if (currentNext >= 0 && currentNext < STEPS.length - 1) go(STEPS[currentNext + 1].id);
+      }
     });
     // Refresh the case header after card actions and existing legacy controls.
     var pane = el('pane-cases');
@@ -148,6 +156,8 @@
     });
     STEPS.forEach(function (s) { var p=el(s.id); if(p)p.classList.toggle('active',s.id===id); });
     var back = el('cw2-back'), next = el('cw2-next');
+    if (back) back.disabled = index === 0;
+    if (next) { next.disabled = index === STEPS.length - 1; next.textContent = index === STEPS.length - 2 ? 'پایان گردش کار' : 'مرحله بعد'; }
   }
   function styles() {
     if (el('cw2-style')) return;
@@ -167,6 +177,7 @@
       '.cw2-nav-item{width:100%;display:flex;align-items:center;gap:9px;text-align:right;padding:10px 9px;border:1px solid transparent;border-radius:9px;background:#fff;color:#45584a;cursor:pointer;font-family:Tahoma}.cw2-nav-item:hover{background:#f7faf7;border-color:#e4ece5}.cw2-nav-item.is-current{background:#edf5ee;border-color:#cfe0d1}.cw2-nav-num{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:8px;background:#f0f3f0;color:#647469;font-size:11px;font-weight:900}.cw2-nav-item.is-current .cw2-nav-num,.cw2-nav-item.is-done .cw2-nav-num{background:#2f7048;color:#fff}.cw2-nav-copy{min-width:0;flex:1}.cw2-nav-copy b{display:block;font-size:10px;color:#36513d}.cw2-nav-copy small{display:block;margin-top:4px;color:#879188;font-size:8px;line-height:1.6}.cw2-nav-state{font-size:10px;color:#3b8150}',
       '.cw2-side-note{margin-top:13px;padding:10px;background:#f7faf7;border-radius:8px}.cw2-side-note b{font-size:9px;color:#52705a}.cw2-side-note p{font-size:9px;color:#7a867d;line-height:1.8;margin:5px 0 0}',
       '.cw2-main{min-width:0;background:#f7f9f7;border:1px solid #e1e9e2;border-radius:12px;padding:15px}.cw2-main-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding:2px 2px 12px;border-bottom:1px solid #e2e9e3}.cw2-step-kicker{font-size:9px;color:#739078;font-weight:800}.cw2-main-head h3{margin:4px 0;color:#244c31;font-size:16px;font-weight:900}.cw2-main-head p{margin:0;color:#7c887f;font-size:10px}.cw2-next-hint{max-width:330px;padding:8px 10px;background:#edf4ee;border:1px solid #dce9dd;border-radius:8px;color:#527058;font-size:9px;line-height:1.8}',
+      '.cw2-controls{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #e2e9e3}.cw2-controls button{border:1px solid #d5e2d7;background:#fff;color:#42634a;border-radius:8px;padding:9px 14px;font:800 10px Tahoma;cursor:pointer}.cw2-controls button:last-child{background:#2f7048;color:#fff;border-color:#2f7048}.cw2-controls button:disabled{opacity:.35;cursor:not-allowed}',
       '.cw2-content{min-width:0}.cw2-content .case-subpane{display:none!important}.cw2-content .case-subpane.active{display:block!important}.cw2-content .card-clean{border:1px solid #e2e9e3;border-radius:10px;box-shadow:none;padding:16px;background:#fff;margin-bottom:12px}',
       '.cw2-content .case-pane-heading{margin-bottom:13px}.cw2-content .case-flow-footer{display:none!important}',
       '.cw2-content #sub-list>.card-clean:first-child{padding:16px}.cw2-content #adv-search-q,.cw2-content #adv-filter-group,.cw2-content #adv-filter-entity,.cw2-content #adv-filter-status,.cw2-content #adv-filter-date{min-height:38px;border:1px solid #dce5dd;border-radius:7px;font-size:11px}',
