@@ -357,6 +357,16 @@
       wrapped.__nbiWrapped=true;
       window.refreshAllViews=wrapped;
     }
+    if(typeof window.loadActiveCaseIntoForm==='function' && !window.loadActiveCaseIntoForm.__nbiWrapped) {
+      var originalLoad=window.loadActiveCaseIntoForm;
+      var wrappedLoad=function(){
+        var result=originalLoad.apply(this,arguments);
+        renderRecords();
+        return result;
+      };
+      wrappedLoad.__nbiWrapped=true;
+      window.loadActiveCaseIntoForm=wrappedLoad;
+    }
     window.Nezaam636BeneficiaryInformation={render:renderRecords,print:printRecord};
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
