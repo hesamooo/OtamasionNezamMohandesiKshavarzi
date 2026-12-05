@@ -1312,7 +1312,7 @@ function loadActiveCaseIntoForm() {
   var stEl = document.getElementById("c-case-status");
   if (stEl) stEl.value = c.caseStatus || "ACTIVE";
 
-  document.getElementById("c-count").value = toEn(c.count || 200);
+  document.getElementById("c-count").value = (c.count != null && Number(c.count) > 0) ? toEn(c.count) : "";
   document.getElementById("c-code").value = c.code || "الف-۱۰۱/۶۳۶";
   document.getElementById("c-name").value = c.name || "";
   document.getElementById("c-nid").value = toFa(c.nid || "");
@@ -1320,7 +1320,7 @@ function loadActiveCaseIntoForm() {
   if (document.getElementById("c-reg-no")) document.getElementById("c-reg-no").value = toFa(c.regNo || "");
   if (document.getElementById("c-rep-name")) document.getElementById("c-rep-name").value = c.repName || "";
   document.getElementById("c-issue-date").value = toFa(c.issueDate || todayShamsi());
-  document.getElementById("c-exp-date").value = toFa(c.expDate || "۱۴۰۵/۰۸/۱۳");
+  document.getElementById("c-exp-date").value = toFa(c.expDate || "");
   document.getElementById("c-project").value = c.project || "";
   document.getElementById("c-cap").value = toFa(c.cap || "");
   document.getElementById("c-land").value = toFa(c.land || "");
