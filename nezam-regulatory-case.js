@@ -1506,6 +1506,7 @@
         requestOptions(c);
         state.requestType = (byId('nrc-request-type') || {}).value || 'issue';
         updateExpansionVisibility(c);
+        renderExistingOperationControls(c);
         renderDocuments(c);
       });
     }
