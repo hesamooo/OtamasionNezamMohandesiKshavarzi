@@ -1781,10 +1781,13 @@ function uploadCaseDocFile(event, docCode, docTitle, replaceFileId) {
       nationalCode: String(active.nid || active.code || ""),
       docCode: String(docCode || "OTHER"),
       docTitle: String(docTitle || "سایر مدارک"),
-      replaceFileId: String(replaceFileId || "")
+      replaceFileId: String(replaceFileId || ""),
+      versioned: Boolean(replaceFileId)
     };
-    if (context.replaceFileId && files.length !== 1) {
-      alert("برای جایگزینی فقط یک فایل انتخاب کنید.");
+    // «جایگزینی» در بایگانی یعنی ساخت نسخه جدید و غیرفعال‌کردن نسخه قبلی؛ فایل قبلی حذف نمی‌شود.
+    if (context.versioned) context.replaceFileId = "";
+    if (context.versioned && files.length !== 1) {
+      alert("برای ساخت نسخه جدید فقط یک فایل انتخاب کنید.");
       if (input) input.value = "";
       return false;
     }
@@ -1792,9 +1795,15 @@ function uploadCaseDocFile(event, docCode, docTitle, replaceFileId) {
       var successCount = result.successes ? result.successes.length : 0;
       var failureCount = result.failures ? result.failures.length : 0;
       if (typeof showToastMsg === "function") {
+        var supersededCount = (result.successes || []).reduce(function(sum, item) {
+          return sum + (Array.isArray(item.supersededDocuments) ? item.supersededDocuments.length : 0);
+        }, 0);
+        var successText = context.versioned
+          ? "نسخه جدید در Google Drive ذخیره شد؛ " + toFa(supersededCount) + " نسخه قبلی غیرفعال و برای سابقه نگهداری شدند."
+          : successCount + " فایل با موفقیت در Google Drive ذخیره شد.";
         showToastMsg(failureCount
-          ? successCount + " فایل در Drive ذخیره شد؛ " + failureCount + " فایل ناموفق بود. جزئیات را در گزارش بارگذاری ببینید."
-          : successCount + " فایل با موفقیت در Google Drive ذخیره شد.", !!failureCount);
+          ? successText + " " + failureCount + " فایل ناموفق بود. جزئیات را در گزارش بارگذاری ببینید."
+          : successText, !!failureCount);
       }
       if (failureCount) console.warn("Drive document upload failures:", result.failures);
       if (typeof renderActiveCaseDocsChecklist === "function") renderActiveCaseDocsChecklist();
