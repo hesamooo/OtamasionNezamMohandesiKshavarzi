@@ -1767,23 +1767,23 @@
           <div class="row">
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-count">مقدار پایه ظرفیت (عدد):</label>
-              <input type="number" id="c-count" class="form-control form-control-sm" oninput="recalcCaseSpecsFromHeadcount()" />
+              <input type="number" id="c-count" class="form-control form-control-sm" min="0" step="any" inputmode="decimal" oninput="recalcCaseSpecsFromHeadcount()" />
             </div>
             <div class="col-md-4 mb-2">
               <label class="small fw-bold" for="c-project">عنوان رسمی طرح در مکاتبات:</label>
               <input type="text" id="c-project" class="form-control form-control-sm" />
             </div>
             <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-cap">ظرفیت با واحد:</label>
-              <input type="text" id="c-cap" class="form-control form-control-sm" />
+              <label class="small fw-bold" for="c-cap">ظرفیت با واحد (خودکار):</label>
+              <input type="text" id="c-cap" class="form-control form-control-sm" readonly aria-readonly="true" title="از مقدار پایه ظرفیت و نوع فعالیت محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
             </div>
             <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-land">مساحت زمین (مترمربع):</label>
-              <input type="text" id="c-land" class="form-control form-control-sm" />
+              <label class="small fw-bold" for="c-land">مساحت زمین (مترمربع ـ خودکار):</label>
+              <input type="text" id="c-land" class="form-control form-control-sm" readonly aria-readonly="true" title="بر اساس ظرفیت، نوع فعالیت و حداقل عرصه تعریف‌شده در جدول فعالیت‌ها محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
             </div>
             <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-water">نیاز آبی (لیتر/شبانه روز):</label>
-              <input type="text" id="c-water" class="form-control form-control-sm" />
+              <label class="small fw-bold" for="c-water">نیاز آبی (لیتر/شبانه‌روز ـ خودکار):</label>
+              <input type="text" id="c-water" class="form-control form-control-sm" readonly aria-readonly="true" title="بر اساس ضریب آب فعالیت انتخاب‌شده محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
             </div>
 
             <div class="col-md-3 mb-2">
@@ -1795,8 +1795,8 @@
               <input type="text" id="c-land-parcel" class="form-control form-control-sm" placeholder="مثال: ۱۸۴ فرعی از ۱۲ اصلی" />
             </div>
             <div class="col-md-3 mb-2">
-              <label class="small fw-bold" for="c-subarea">تفکیک زیربنای مسقف و محوطه:</label>
-              <input type="text" id="c-subarea" class="form-control form-control-sm" />
+              <label class="small fw-bold" for="c-subarea">زیربنای مسقف و محوطه (خودکار):</label>
+              <input type="text" id="c-subarea" class="form-control form-control-sm" readonly aria-readonly="true" title="مساحت مسقف و غیرمسقف با ضرایب فعالیت انتخاب‌شده محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
             </div>
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-issue-date">تاریخ تشکیل پرونده:</label>
@@ -1805,6 +1805,11 @@
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-exp-date">تاریخ اعتبار استعلام‌ها:</label>
               <input type="text" id="c-exp-date" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-12 mb-2">
+              <small id="case-auto-calculation-note" class="text-muted d-block rounded px-2 py-1" style="background:#f5f8f5;border-right:3px solid #82a58a;line-height:1.9;">
+                با تغییر مقدار پایه ظرفیت یا نوع فعالیت، ظرفیت با واحد، مساحت زمین، نیاز آب و تفکیک مسقف/غیرمسقف خودکار محاسبه می‌شوند. در موارد دارای ضریب مستند، همان ضریب اولویت دارد؛ سایر ارقام برآورد اولیه جدول فعالیت‌های سامانه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.
+              </small>
             </div>
 
             <!-- جدول بخش‌بندی‌شده ورود مختصات پایه (صفحه ۵ راهنمای PDF) -->
@@ -3339,8 +3344,8 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261206-case-archive-r6"></script>
-  <script src="./nezam-regulatory-case.js?v=20261206-print-layout-r11"></script>
+  <script src="./nezam-core.js?v=20261206-case-auto-calc-r7"></script>
+  <script src="./nezam-regulatory-case.js?v=20261206-auto-calc-r12"></script>
   <script src="./nezam-drive-documents.js?v=20261205-versioned-docs-r3"></script>\n
   <script src="./nezam-beneficiary-information.js?v=20261206-office-letterhead-r6"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
