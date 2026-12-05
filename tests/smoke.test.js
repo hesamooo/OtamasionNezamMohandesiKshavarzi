@@ -22,7 +22,7 @@ test('package and TypeScript configuration are valid JSON', () => {
 });
 
 test('main JavaScript modules have valid syntax', () => {
-  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
+  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
     assert.doesNotThrow(() => new Function(read(file)), file);
   }
 });
@@ -1357,20 +1357,30 @@ test('DXF controls are backed by a loaded module and automatic unit detection is
 });
 
 
-test('applicant case workspace follows a six-step guided process with a dedicated permit guide pane', () => {
+test('applicant case center is a single rebuilt workspace that preserves the existing case data and business controls', () => {
   const html = read('index.html');
-  const workflow = read('nezam-case-workflow.js');
+  const center = read('nezam-case-center.js');
   const steps = ['sub-list', 'sub-info', 'sub-guide', 'sub-docs', 'sub-matrix', 'sub-history'];
-  assert.match(html, /id="case-workflow-dashboard"/);
   assert.match(html, /id="case-regulatory-workspace"/);
+  assert.match(html, /nezam-case-center\\.js\\?v=/);
+  assert.doesNotMatch(html, /nezam-case-workflow\\.js\\?v=/);
+  assert.doesNotMatch(html, /nezam-case-redesign\\.js\\?v=/);
+  assert.doesNotMatch(html, /id="case-workflow-dashboard"/);
   for (const step of steps) {
-    assert.match(html, new RegExp('id="btn-' + step + '"'));
     assert.match(html, new RegExp('id="' + step + '"'));
-    assert.ok(workflow.includes("'" + step + "'"), 'workflow must include ' + step);
+    assert.ok(center.includes("id: '" + step + "'"), 'case center must include ' + step);
   }
-  assert.match(workflow, /data-case-flow-footer/);
-  assert.match(workflow, /renderDirectoryCards/);
-  assert.match(html, /nezam-case-workflow\.js\?v=/);
+  for (const id of ['c-name', 'c-nid', 'c-count', 'case-docs-tbody', 'unified-matrix-tbody', 'case-history-tbody']) {
+    assert.match(html, new RegExp('id="' + id + '"'), 'preserve existing field ' + id);
+  }
+  assert.match(center, /function buildShell/);
+  assert.match(center, /function buildDirectory/);
+  assert.match(center, /function installWrappers/);
+  assert.match(center, /function suggestedStep/);
+  assert.match(center, /data-case-action="open"/);
+  assert.match(center, /data-case-action="continue"/);
+  assert.match(center, /data-cc-new=/);
+  assert.doesNotMatch(center, /localStorage\\.(setItem|removeItem)|sessionStorage\\./);
 });
 
 test('applicant form revisions supersede old versions without deleting them', () => {
