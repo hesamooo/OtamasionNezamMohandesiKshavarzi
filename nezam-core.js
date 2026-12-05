@@ -277,6 +277,7 @@ var DEFAULT_DOC_CHECKLISTS = {
     { code: "FI_VISIT", title: "گزارش بازدید و بررسی تطبیق واحد با طرح", mandatory: true, stage: "تأسیس / بهره‌برداری", legalRef: "نظام دامپروری کشور، نسخه ارسالی سال ۱۳۸۶، فرایند بازدید" },
     { code: "FI_WATER", title: "مدارک منبع / تخصیص آب و پاسخ استعلام‌های لازم، حسب نوع طرح", mandatory: false, stage: "حسب مورد", legalRef: "بسته ضوابط تخصصی آبزی‌پروری ارسالی؛ بررسی متناسب با نوع طرح" }
   ],
+  PHARMACY: [],
   // مجموعه گیاه‌پزشکی: فرم‌های عمومی و سپس فرم متناسب با نوع واحد / شخصیت متقاضی.
   PLANT_COMMON: [
     { code: "PLANT_ID", title: "اصل و تصویر شناسنامه و کارت ملی متقاضی یا صاحبان امضای مجاز شخص حقوقی؛ مدارک ثبتی شرکت حسب مورد", mandatory: true, stage: "همه مراحل", legalRef: "نظام صدور مجوز و پروانه واحدهای گیاه‌پزشکی، ماده ۱۰، مدارک عمومی" },
@@ -1853,12 +1854,26 @@ function renderActiveCaseDocsChecklist() {
   if (folderLbl) folderLbl.textContent = "📁 بایگانی ابری متقاضی: " + safeFolder;
 
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
+  if (c.mainGroup === "CLINIC_PHARMACY" && c.actType === "pest_control_co" && sp.docGroup === "CLINIC") {
+    sp.docGroup = "PEST_CONTROL";
+  }
   var allDocs = DOC_CHECKLISTS[sp.docGroup || "LIVESTOCK"] || DOC_CHECKLISTS.LIVESTOCK;
+  if (c.mainGroup === "CLINIC_PHARMACY") {
+    allDocs = (DOC_CHECKLISTS.PLANT_COMMON || []).concat(allDocs || []);
+  }
+  var unitTypeControl = document.getElementById("rg-ph-unit-type");
+  var plantUnitType = String((unitTypeControl && unitTypeControl.value) ||
+    ((c.regulatoryProfile || {})["rg-ph-unit-type"] || ""));
   var stageControl = document.getElementById("rg-request-stage");
   var currentStage = String((stageControl && stageControl.value) ||
     ((c.regulatoryProfile || {})["rg-request-stage"] || ""));
   var reqDocs = allDocs.filter(function(doc) {
-    if (!doc || !doc.stage || doc.stage === "همه مراحل" || doc.stage === "حسب مورد") return true;
+    if (!doc) return false;
+    if (Array.isArray(doc.unitTypes) && doc.unitTypes.length &&
+        (!plantUnitType || doc.unitTypes.indexOf(plantUnitType) < 0)) return false;
+    if (Array.isArray(doc.entityTypes) && doc.entityTypes.length &&
+        doc.entityTypes.indexOf(String(c.entityType || "INDIVIDUAL")) < 0) return false;
+    if (!doc.stage || doc.stage === "همه مراحل" || doc.stage === "حسب مورد") return true;
     if (doc.stage === "شخص حقوقی") return c.entityType === "LEGAL" || c.entityType === "ORG";
     if (!currentStage) return true;
     var labels = String(doc.stage).split(/[\/،]/).map(function(x) { return x.trim(); }).filter(Boolean);
