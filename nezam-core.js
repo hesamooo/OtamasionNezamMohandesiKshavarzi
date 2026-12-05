@@ -1351,15 +1351,23 @@ function recalcCaseSpecsFromHeadcount() {
     catch (error) { console.warn("Technical specification calculation failed:", error); }
   }
 
-  // پشتیبان برای حالتی که ماژول راهنمای مجوز هنوز بارگذاری نشده باشد.
+  var projectField = document.getElementById("c-project");
+  var capField = document.getElementById("c-cap");
+  var landField = document.getElementById("c-land");
+  var waterField = document.getElementById("c-water");
+  var subareaField = document.getElementById("c-subarea");
+  var calculationNote = document.getElementById("case-auto-calculation-note");
+
+  // اگر موتور تخصصی آماده نباشد، از ضرایب ساده‌ترِ جایگزین استفاده نکن؛ از ثبت عدد گمراه‌کننده جلوگیری کن.
   if (!calculation || !calculation.values) {
-    var values = {
-      land: count > 0 ? Math.max(Number(spec.minL || 0), count * Number(spec.land || 0)) : 0,
-      water: count * Number(spec.water || 0),
-      covered: count * Number(spec.roof || 0),
-      open: count * Number(spec.open || 0)
-    };
-    calculation = { title: spec.title, unit: spec.unit || "واحد", capacity: count, values: values };
+    if (projectField) projectField.value = spec.title || "";
+    if (capField) capField.value = count > 0 ? (toFa(count) + " " + (spec.unit || "واحد")) : "";
+    if (landField) landField.value = "";
+    if (waterField) waterField.value = "";
+    if (subareaField) subareaField.value = "";
+    if (calculationNote) calculationNote.textContent =
+      "موتور محاسبات تخصصی بارگذاری نشده است؛ ارقام زمین، آب و زیربنا عمداً محاسبه نشدند. صفحه را تازه‌سازی و دوباره بررسی کنید.";
+    return false;
   }
 
   function displayNumber(value) {
@@ -1367,11 +1375,6 @@ function recalcCaseSpecsFromHeadcount() {
     return toFa(rounded.toLocaleString("en-US").replace(/,/g, "،"));
   }
 
-  var projectField = document.getElementById("c-project");
-  var capField = document.getElementById("c-cap");
-  var landField = document.getElementById("c-land");
-  var waterField = document.getElementById("c-water");
-  var subareaField = document.getElementById("c-subarea");
   var unit = calculation.unit || spec.unit || "واحد";
   var metrics = calculation.values || {};
 
@@ -1385,7 +1388,6 @@ function recalcCaseSpecsFromHeadcount() {
       : "";
   }
 
-  var calculationNote = document.getElementById("case-auto-calculation-note");
   if (calculationNote) {
     if (!(count > 0)) {
       calculationNote.textContent = "برای مشاهده مقادیر محاسباتی، ابتدا مقدار پایه ظرفیت را وارد کنید.";
