@@ -241,41 +241,110 @@
     }
   }
   function printHtml(record) {
-    var brand=window.brandCfg || {};
-    var title=record.title || 'اطلاعات ارائه‌شده به بهره‌بردار';
-    var header=esc(brand.orgSubtitle || 'سازمان نظام مهندسی کشاورزی و منابع طبیعی') +
-      '<br>' + esc(brand.officeName || 'دفتر خدمات کشاورزی و منابع طبیعی');
-    var items=(record.items || []).map(function(item,index){
-      return '<section class="item"><h3>' + esc(fa(index+1)) + '. ' + esc(item.title) + '</h3>' +
+    var title = record.title || 'اطلاعات ارائه‌شده به بهره‌بردار';
+    var active = activeCase() || {};
+    var applicant = record.applicantSnapshot || {};
+    var applicantName = applicant.name || active.name || '';
+    var caseCode = applicant.code || active.code || '';
+    var attachmentCount = (record.attachments || []).length;
+    var attachmentLabel = attachmentCount ? fa(attachmentCount) + ' فایل' : 'ندارد';
+
+    // Reuse the exact official letterhead renderer and export stylesheet used by the office's A4/A5 correspondence.
+    var letterheadBuilder = window.buildSingleA4HTML;
+    var cssBuilder = window.buildPaperExportCss;
+    if (typeof letterheadBuilder !== 'function' || typeof cssBuilder !== 'function') {
+      throw new Error('موتور سربرگ رسمی دفتر بارگذاری نشده است؛ صفحه را تازه‌سازی کنید و دوباره چاپ بگیرید.');
+    }
+
+    var templateHtml = letterheadBuilder('', '', record.recordNo || '', record.date || '',
+      attachmentLabel, '', false, true, 'A4', false, '', '', 'NONE');
+    var templateHost = document.createElement('div');
+    templateHost.innerHTML = templateHtml;
+    var templatePage = templateHost.querySelector('.a4-page');
+    var headerNode = templatePage && templatePage.querySelector('.lh-top');
+    var footerNode = templatePage && templatePage.querySelector('.lh-foot');
+    if (!headerNode || !footerNode) {
+      throw new Error('ساخت سربرگ رسمی دفتر ناموفق بود؛ قالب سربرگ را بررسی کنید.');
+    }
+
+    var footerNotice = footerNode.querySelector('.f-warn');
+    if (footerNotice) {
+      footerNotice.textContent = 'این برگه سابقه ارائه اطلاعات و مدارک به بهره‌بردار است و جایگزین مجوز یا تأیید مرجع صادرکننده نیست.';
+    }
+
+    var items = (record.items || []).map(function(item,index) {
+      return '<section class="item"><h3>' + esc(fa(index + 1)) + '. ' + esc(item.title) + '</h3>' +
         (item.source ? '<div class="source">مستند / مرجع: ' + esc(item.source) + '</div>' : '') +
         '<p>' + esc(item.body).replace(/\n/g,'<br>') + '</p></section>';
     }).join('');
-    var attachments=(record.attachments || []).map(function(file){
-      var url=String(file.webViewLink || file.downloadUrl || '');
+
+    var attachments = (record.attachments || []).map(function(file) {
+      var url = String(file.webViewLink || file.downloadUrl || '');
       return '<li>' + esc(file.fileName || 'پیوست') +
-        (url && /^https:\/\/drive\.google\.com\//i.test(url) ? ' — <a href="' + esc(url) + '">مشاهده در بایگانی</a>' : '') + '</li>';
+        (url.indexOf('https://drive.google.com/') === 0
+          ? ' — <a href="' + esc(url) + '">مشاهده در بایگانی</a>' : '') + '</li>';
     }).join('');
-    var warnings=(record.attachmentWarnings || []).length
+
+    var warnings = (record.attachmentWarnings || []).length
       ? '<p class="warning">فایل‌های بارگذاری‌نشده: ' + esc(record.attachmentWarnings.join('؛ ')) + '</p>' : '';
-    return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
-      'body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#172a1d;margin:0;padding:16mm;line-height:2;font-size:11pt}' +
-      'header{text-align:center;border-bottom:2px solid #285b3c;padding-bottom:12px;margin-bottom:16px;font-weight:bold}' +
-      'h1{text-align:center;font-size:16pt;margin:12px 0 18px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:10px;border:1px solid #cdd8cf;border-radius:8px}' +
-      '.item{margin:14px 0;padding:10px 12px;border:1px solid #d7e1d9;border-radius:7px;break-inside:avoid}.item h3{margin:0 0 5px;font-size:12pt;color:#22583a}.item p{margin:4px 0;white-space:normal;text-align:justify}.source{font-size:9pt;color:#647368}' +
-      '.warning{background:#fff8e9;padding:8px;border:1px solid #ead8a8}.signature{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:center}.signature div{padding-top:32px;border-top:1px solid #888}' +
-      'footer{margin-top:24px;font-size:9pt;color:#647368;border-top:1px solid #ccd5ce;padding-top:8px}@page{size:A4;margin:0}' +
-      '</style></head><body><header>' + header + '</header><h1>' + esc(title) + '</h1>' +
-      '<div class="meta"><div>شماره برگه: ' + esc(record.recordNo || '') + '</div><div>تاریخ ارائه: ' + esc(record.date || '') + '</div>' +
-      '<div>متقاضی / بهره‌بردار: ' + esc(record.applicantSnapshot && record.applicantSnapshot.name || '') + '</div><div>کلاسه پرونده: ' + esc(record.applicantSnapshot && record.applicantSnapshot.code || '') + '</div>' +
-      '<div>دریافت‌کننده: ' + esc(record.recipient || '') + '</div><div>سمت: ' + esc(record.recipientRole || '—') + '</div>' +
-      '<div>دسته: ' + esc(record.category || '') + '</div><div>روش ارائه: ' + esc(record.method || '') + '</div></div>' +
-      (record.summary ? '<h3>خلاصه موضوع</h3><p>' + esc(record.summary).replace(/\n/g,'<br>') + '</p>' : '') +
-      items + (record.followup ? '<h3>اقدام بعدی / پیگیری</h3><p>' + esc(record.followup).replace(/\n/g,'<br>') + '</p>' : '') +
-      (record.notes ? '<h3>توضیحات تکمیلی</h3><p>' + esc(record.notes).replace(/\n/g,'<br>') + '</p>' : '') +
-      (attachments ? '<h3>فایل‌های پیوست</h3><ul>' + attachments + '</ul>' : '') + warnings +
-      '<div class="signature"><div>امضای تنظیم‌کننده / مسئول دفتر</div><div>امضا / تأیید دریافت‌کننده (در صورت نیاز)</div></div>' +
-      '<footer>این برگه صرفاً سابقه اطلاعات و مدارک ارائه‌شده را ثبت می‌کند و جایگزین مجوز، استعلام یا تأیید مرجع صادرکننده نیست.</footer>' +
-      '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>';
+
+    var content = '<main class="nbi-print-content">' +
+      '<h1>' + esc(title) + '</h1>' +
+      '<div class="meta">' +
+        '<div>متقاضی / بهره‌بردار: <b>' + esc(applicantName) + '</b></div>' +
+        '<div>کلاسه پرونده: <b>' + esc(caseCode) + '</b></div>' +
+        '<div>دریافت‌کننده: <b>' + esc(record.recipient || '—') + '</b></div>' +
+        '<div>سمت / نسبت: <b>' + esc(record.recipientRole || '—') + '</b></div>' +
+        '<div>دسته اطلاعات: <b>' + esc(record.category || '—') + '</b></div>' +
+        '<div>روش ارائه: <b>' + esc(record.method || '—') + '</b></div>' +
+        (record.recipientPhone ? '<div>شماره تماس دریافت‌کننده: <b>' + esc(record.recipientPhone) + '</b></div>' : '') +
+      '</div>' +
+      (record.summary ? '<section class="text-section"><h2>خلاصه موضوع و هدف ارائه اطلاعات</h2><p>' + esc(record.summary).replace(/\n/g,'<br>') + '</p></section>' : '') +
+      (items ? '<h2 class="section-title">شرح اطلاعات، راهنمایی‌ها و مدارک ارائه‌شده</h2>' + items : '') +
+      (record.followup ? '<section class="text-section"><h2>اقدام بعدی / پیگیری</h2><p>' + esc(record.followup).replace(/\n/g,'<br>') + '</p></section>' : '') +
+      (record.notes ? '<section class="text-section"><h2>توضیحات تکمیلی</h2><p>' + esc(record.notes).replace(/\n/g,'<br>') + '</p></section>' : '') +
+      (attachments ? '<section class="text-section"><h2>فایل‌های پیوست</h2><ul>' + attachments + '</ul></section>' : '') +
+      warnings +
+      '<div class="signature">' +
+        '<div><b>تحویل‌دهنده / مسئول دفتر</b><span>نام و امضا</span></div>' +
+        '<div><b>دریافت‌کننده / بهره‌بردار</b><span>نام، امضا و اثر انگشت</span></div>' +
+      '</div>' +
+      '</main>';
+
+    var css = cssBuilder('A4', true);
+    var baseHref = String(document.baseURI || window.location.href).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    var officialHeader = headerNode.outerHTML;
+    var officialFooter = footerNode.outerHTML;
+
+    return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<base href="' + baseHref + '">' +
+      '<title>' + esc(title) + '</title><style>' + css +
+      '\n@page{size:A4;margin:42mm 10mm 29mm!important;}' +
+      '\nhtml,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important;direction:rtl;}' +
+      '\nbody{display:block!important;font-family:"B Nazanin",Vazirmatn,Tahoma,sans-serif!important;color:#172a1d;line-height:1.9;font-size:10pt;}' +
+      '\n.nbi-print-header{position:fixed;top:-42mm;left:-10mm;right:-10mm;width:210mm;z-index:100;}' +
+      '\n.nbi-print-footer{position:fixed;bottom:-29mm;left:-10mm;right:-10mm;width:210mm;z-index:100;}' +
+      '\n.nbi-print-header .lh-top,.nbi-print-footer .lh-foot{width:210mm;margin:0!important;box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}' +
+      '\n.nbi-print-content{width:100%;margin:0 auto;padding:0;}' +
+      '\n.nbi-print-content h1{text-align:center;font-size:16pt;margin:0 0 7mm;color:#1b4332;break-after:avoid;}' +
+      '\n.nbi-print-content h2{font-size:11.5pt;color:#245b3a;margin:5mm 0 2mm;break-after:avoid;}' +
+      '\n.nbi-print-content p{margin:2mm 0;text-align:justify;line-height:1.9;orphans:3;widows:3;}' +
+      '\n.nbi-print-content .meta{display:grid;grid-template-columns:1fr 1fr;gap:2mm 5mm;padding:4mm;margin-bottom:5mm;border:1px solid #cdd8cf;border-radius:2mm;break-inside:avoid;}' +
+      '\n.nbi-print-content .item{margin:3mm 0;padding:3mm 4mm;border:1px solid #d7e1d9;border-radius:2mm;break-inside:avoid;page-break-inside:avoid;}' +
+      '\n.nbi-print-content .item h3{margin:0 0 2mm;font-size:11pt;color:#22583a;break-after:avoid;}' +
+      '\n.nbi-print-content .source{font-size:8.5pt;color:#647368;margin-bottom:1mm;}' +
+      '\n.nbi-print-content .warning{background:#fff8e9;padding:3mm;border:1px solid #ead8a8;break-inside:avoid;}' +
+      '\n.nbi-print-content .signature{margin-top:12mm;display:grid;grid-template-columns:1fr 1fr;gap:18mm;text-align:center;break-inside:avoid;page-break-inside:avoid;}' +
+      '\n.nbi-print-content .signature div{min-height:23mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-weight:bold;}' +
+      '\n.nbi-print-content .signature span{display:block;width:75%;border-top:1px solid #888;padding-top:2mm;font-weight:normal;}' +
+      '\n@media screen{body{width:210mm!important;margin:42mm auto 29mm!important;padding:0!important;}.nbi-print-header{position:relative;top:0;left:auto;right:auto;width:210mm;margin:0 auto 6mm;}.nbi-print-footer{position:relative;bottom:auto;left:auto;right:auto;width:210mm;margin:8mm auto 0;}}' +
+      '\n@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{margin:0!important;padding:0!important;background:#fff!important;}.nbi-print-header,.nbi-print-footer{position:fixed!important;}.nbi-print-content .item,.nbi-print-content .meta,.nbi-print-content .signature{break-inside:avoid;page-break-inside:avoid;}}' +
+      '</style></head><body>' +
+      '<div class="nbi-print-header">' + officialHeader + '</div>' +
+      content +
+      '<div class="nbi-print-footer">' + officialFooter + '</div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},450);};<\/script></body></html>';
   }
   function printRecord(record) {
     var win=window.open('','_blank');
