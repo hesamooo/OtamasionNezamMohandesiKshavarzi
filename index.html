@@ -1275,7 +1275,6 @@
 
   <link rel="stylesheet" href="./ux-premium.css?v=20261129-premium-ux-r1" />
   <link rel="stylesheet" href="./nezam-ux-workspace.css?v=20261129-ux-r2" />
-  <link rel="stylesheet" href="./nezam-consultation-form.css?v=20261205-consultation-r2" />
   <script defer src="./nezam-ux-workspace.js?v=20261129-ux-r2"></script>
 </head>
 <body>
@@ -1340,7 +1339,6 @@
     <button type="button" id="nav-btn-letters" class="nav-link" onclick="switchMainPane('pane-letters')">✉️ دبیرخانه</button>
     <button type="button" id="nav-btn-print" class="nav-link" onclick="switchMainPane('pane-print')">🖨️ چاپ و فرم‌ها</button>
     <button type="button" id="nav-btn-office" class="nav-link" onclick="switchMainPane('pane-office')">💼 کارتابل</button>
-    <button type="button" id="nav-btn-mechanization" class="nav-link" onclick="switchMainPane('pane-mechanization')">🚜 نرخ مکانیزاسیون</button>
     <button type="button" id="nav-btn-ai" class="nav-link" onclick="switchMainPane('pane-ai')">🤖 دستیار هوشمند</button>
     <button type="button" id="nav-btn-guide" class="nav-link" onclick="switchMainPane('pane-guide')">📘 راهنما</button>
   </nav>
@@ -3283,9 +3281,6 @@
     </section>
 
     <!-- بخش مستقل نرخ‌گذاری خدمات مکانیزاسیون کشاورزی -->
-    <section id="pane-mechanization" class="sec-pane">
-      <div id="nezam-mech-pricing-root"></div>
-    </section>
   </main>
 
   <!-- =====================================================================
@@ -3342,8 +3337,10 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261205-consultation-r4"></script>
+  <script src="./nezam-core.js?v=20261205-regcase-r1"></script>
+  <script src="./nezam-regulatory-case.js?v=20261205-regcase-r1"></script>
   <script src="./nezam-drive-documents.js?v=20261108-drive-only-r3"></script>
+  <script src="./nezam-beneficiary-information.js?v=20261205-beneficiary-r1"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
   <script src="./nezam-customizer.js?v=20261128-applicant-signature-r1"></script>
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
@@ -4277,7 +4274,6 @@
     });
   })();
   </script>
-  <script src="./nezam-mechanization-pricing.js?v=20261129-pricing-r1"></script>
 
 <!-- =========================================================================
      ماژول اصلاح‌شده چیدمان: هدر تمام‌عرض + منوی راست جمع‌وجور + تب زیرمجموعه بالا
@@ -6467,6 +6463,5 @@
 </style>
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
-  <script src="./nezam-consultation-form.js?v=20261205-consultation-r4"></script>
 </body>
 </html>
