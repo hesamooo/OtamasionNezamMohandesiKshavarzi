@@ -938,7 +938,9 @@
 
   function printLastForm() {
     var c = getCase();
-    if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId) || currentSignature(c) !== lastFormSignature) {
+    var liveMetrics = c ? calculate(c, true) : null;
+    var liveSignature = liveMetrics ? (liveMetrics.signature + '|' + JSON.stringify(liveMetrics.values) + '|' + currentRequest(c).value) : '';
+    if (!lastFormHtml || !c || String(c.id) !== String(lastFormCaseId) || liveSignature !== lastFormSignature) {
       if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم نهایی همین پرونده را بسازید.', true);
       return;
     }
@@ -987,7 +989,7 @@
         if (!syncOk) console.warn('Signed form history saved locally; master database sync was not confirmed.');
       }
       if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
-      setStatus('نسخه امضاشده در پوشه Google Drive این پرونده ثبت شد.' + (window.__nezam636LastStorageWarningAt ? ' همگام‌سازی سوابق پرونده نیازمند کنترل است.' : ''), false);
+      setStatus('نسخه امضاشده در پوشه Google Drive این پرونده ثبت شد.' + (syncOk ? ' سوابق پرونده نیز همگام‌سازی شد.' : ' همگام‌سازی سوابق اصلی تأیید نشد؛ وضعیت Drive را بررسی کنید.'), false);
     } catch (error) {
       setStatus('ذخیره نسخه امضاشده ناموفق بود: ' + (error.message || String(error)), false);
     } finally {
@@ -1043,7 +1045,7 @@
       var html = buildFormHtml(c, request, metrics, docs, guide, retrieved.sources, generatedAt);
       lastFormHtml = html;
       lastFormCaseId = caseId;
-      lastFormSignature = metrics.signature;
+      lastFormSignature = metrics.signature + '|' + JSON.stringify(metrics.values) + '|' + request.value;
 
       setStatus('فرم آماده شد؛ در حال ذخیره نسخه قابل چاپ در بایگانی پرونده Google Drive…', true);
       var drive = window.NezamDriveDocuments;
@@ -1077,7 +1079,7 @@
       state.generatedAt = new Date().toISOString();
       state.formFileId = savedFile.fileId || savedFile.id || '';
       state.formFileName = savedFile.fileName || savedFile.name || fileName;
-      state.formDriveUrl = savedFile.webViewLink || savedFile.downloadUrl || '';
+      state.formDriveUrl = safeDriveUrl(savedFile.webViewLink || savedFile.downloadUrl);
       state.steps = guide.steps;
       state.sources = retrieved.sources;
       state.documents = docs.map(function (d) { return { code: d.code, title: d.title, stage: d.stage, mandatory: d.mandatory !== false, legalRef: d.legalRef || '' }; });
