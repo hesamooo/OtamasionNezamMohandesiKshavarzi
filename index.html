@@ -3062,6 +3062,18 @@
         </div>
       </div>
 
+      <div class="card-clean mb-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-right:5px solid #2d6a4f;background:#f7faf7;">
+        <div>
+          <strong class="text-success d-block">📚 مخزن دانش قوانین و دستورالعمل‌های دفتر</strong>
+          <div class="small text-muted">منبع مشترک دستیار هوشمند، راهنمای فیلدها، مشاور ضوابط و فرم مشاوره؛ با ارجاع به نام سند و بخش بازیابی‌شده.</div>
+          <div class="small text-muted mt-1">پس از ورود به مخزن، از «بازیابی پشتیبان» بسته قوانین دفتر را یک‌بار وارد کنید.</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-success fw-bold" onclick="if(window.Nezaam636Knowledge) window.Nezaam636Knowledge.open(); else alert('مخزن دانش هنوز بارگذاری نشده است. صفحه را با Ctrl+F5 تازه‌سازی کنید.');">بازکردن مخزن دانش</button>
+          <button type="button" class="btn btn-outline-success fw-bold" onclick="if(window.Nezaam636Knowledge) window.Nezaam636Knowledge.buildContext('گلخانه دامداری گیاهپزشکی مراحل صدور مجوز شرایط مدارک',9000).then(function(r){alert(r.context ? r.context.slice(0,7000) : 'هنوز سند قابل جستجویی وارد نشده است.');});">آزمایش جستجوی قوانین</button>
+        </div>
+      </div>
+
       <!-- نوار اتصال مستقیم به Google Gemini API با انتخابگر تمامی مدل‌ها -->
       <div class="card-clean mb-3 p-3" style="background: linear-gradient(to left, #e6efe9, #ffffff); border: 2px solid #52796f;">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
