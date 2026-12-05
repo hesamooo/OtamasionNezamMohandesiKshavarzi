@@ -1323,6 +1323,11 @@
   function isOperational(q) {
     return /(انجام|اجرا|تکمیل|پر کن|پرکردن|ثبت|برو|باز کن|بازکردن|انتخاب|ممیزی|بررسی|تحلیل|ادامه|پیگیری|نامه|استعلام|مدرک|مختصات|کروکی|فیلد|دکمه|پرونده|مشاوره|توجیه|تمدید|ابطال|انتقال|اصلاح)/i.test(q);
   }
+
+  function needsOfficeKnowledge(q) {
+    return isLawQuestion(q) ||
+      /(گلخانه|قارچ|دامدار|دامداری|طیور|آبزی|شیلات|گیاه.?پزشکی|داروخانه|مراحل|مدارک|استعلام|حریم|ضوابط|شرایط|موافقت|تأسیس|تاسیس|بهره.?برداری|تمدید|ابطال|انتقال|اصلاح|مجوز|پروانه|مشاوره|توجیه|فرایند|فرآیند)/i.test(q);
+  }
   function queryForKnowledge(question, context) {
     var parts = [question];
     if (context.active_case && context.active_case.found) {
@@ -1415,7 +1420,7 @@
   }
   async function localReply(question) {
     var q = normalize(question);
-    if (isLawQuestion(question) || isOperational(question)) {
+    if (needsOfficeKnowledge(question)) {
       var localRetrieval = { context: '', sources: [], hits: [] };
       try {
         if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.buildContext === 'function') {
