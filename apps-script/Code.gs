@@ -283,6 +283,9 @@ function fileToResponse_(file, meta) {
     docTitle: String(m.docTitle || "فایل قدیمی / پیوست"),
     uploadedAt: Number(m.uploadedAt || file.getDateCreated().getTime()),
     version: Number(m.version || 1),
+    documentStatus: String(m.status || (meta ? "ACTIVE" : "LEGACY")),
+    supersededBy: String(m.supersededBy || ""),
+    supersededAt: Number(m.supersededAt || 0),
     sha256: String(m.sha256 || ""),
     legacy: !meta
   };
@@ -440,7 +443,8 @@ function uploadCaseDocument_(payload) {
   for (let i = 0; i < oldFiles.length; i++) {
     const existing = oldFiles[i];
     const existingMeta = getDocMeta_(existing);
-    if (!existing.isTrashed() && existingMeta && String(existingMeta.docCode) === docCode && existingMeta.sha256 === hash) {
+    if (!existing.isTrashed() && existingMeta && String(existingMeta.docCode) === docCode &&
+        String(existingMeta.status || "ACTIVE") !== "SUPERSEDED" && existingMeta.sha256 === hash) {
       return { status: "success", duplicate: true, document: fileToResponse_(existing, existingMeta), message: "این فایل قبلاً برای همین مدرک بارگذاری شده است." };
     }
   }
@@ -457,6 +461,9 @@ function uploadCaseDocument_(payload) {
     originalName: fileName,
     uploadedAt: Date.now(),
     version: 1,
+    status: "ACTIVE",
+    supersededBy: "",
+    supersededAt: 0,
     sha256: hash,
     replacedFileId: ""
   };
@@ -468,6 +475,91 @@ function uploadCaseDocument_(payload) {
     throw err;
   }
   return { status: "success", duplicate: false, document: fileToResponse_(file, meta), message: "فایل با موفقیت در Google Drive ذخیره شد." };
+}
+
+/* نسخه‌بندی اسناد منتخب: نسخه جدید ذخیره می‌شود؛ نسخه پیشین فقط غیرفعال می‌شود و در Drive باقی می‌ماند. */
+function uploadVersionedCaseDocument_(payload) {
+  const folder = getCaseFolder_(payload, true);
+  const docCode = String(payload.docCode || "OTHER").slice(0, 120);
+  const filesBefore = getAllCaseFiles_(folder).filter(function(file) { return !file.isTrashed(); });
+  let maxVersion = 0;
+  filesBefore.forEach(function(file) {
+    const meta = getDocMeta_(file);
+    if (meta && String(meta.docCode) === docCode) maxVersion = Math.max(maxVersion, Number(meta.version || 1));
+  });
+
+  // ابتدا نسخه جدید ذخیره و تأیید می‌شود؛ قبل از این نقطه هیچ نسخه قبلی تغییر نمی‌کند.
+  const uploaded = uploadCaseDocument_(payload);
+  if (!uploaded || uploaded.status !== "success" || !uploaded.document || uploaded.duplicate) {
+    return uploaded;
+  }
+
+  const newFile = DriveApp.getFileById(uploaded.document.id);
+  const newMeta = getDocMeta_(newFile) || {};
+  newMeta.version = maxVersion + 1;
+  newMeta.status = "ACTIVE";
+  newMeta.supersededBy = "";
+  newMeta.supersededAt = 0;
+  newMeta.activatedAt = Date.now();
+  setDocMeta_(newFile, newMeta);
+
+  const superseded = [];
+  const allFiles = getAllCaseFiles_(folder);
+  allFiles.forEach(function(file) {
+    if (file.isTrashed() || file.getId() === newFile.getId()) return;
+    const meta = getDocMeta_(file);
+    if (!meta || String(meta.docCode) !== docCode) return;
+    meta.status = "SUPERSEDED";
+    meta.supersededBy = newFile.getId();
+    meta.supersededAt = Date.now();
+    setDocMeta_(file, meta);
+    superseded.push({ id: file.getId(), fileName: file.getName(), version: Number(meta.version || 1) });
+  });
+
+  return {
+    status: "success",
+    duplicate: false,
+    document: fileToResponse_(newFile, newMeta),
+    supersededDocuments: superseded,
+    message: superseded.length
+      ? "نسخه جدید فعال شد؛ " + superseded.length + " نسخه قبلی غیرفعال و برای سابقه نگهداری شدند."
+      : "نسخه اول این سند در بایگانی پرونده فعال شد."
+  };
+}
+
+/* فعال‌سازی مجدد نسخه قدیمی؛ نسخه فعال فعلی نیز به سابقه غیرفعال منتقل می‌شود. */
+function activateCaseDocumentVersion_(payload) {
+  const folder = getCaseFolder_(payload, false);
+  if (!folder) throw new Error("پوشه متقاضی پیدا نشد.");
+  const fileId = String(payload.fileId || "");
+  if (!fileId) throw new Error("شناسه نسخه برای فعال‌سازی ارسال نشده است.");
+  const selectedFile = DriveApp.getFileById(fileId);
+  if (selectedFile.isTrashed() || !isFileInsideFolder_(selectedFile, folder)) throw new Error("این فایل متعلق به پرونده انتخاب‌شده نیست یا در دسترس نیست.");
+  const selectedMeta = getDocMeta_(selectedFile);
+  if (!selectedMeta || !selectedMeta.docCode) throw new Error("نسخه انتخاب‌شده فاقد اطلاعات نسخه‌بندی است.");
+  const now = Date.now();
+  getAllCaseFiles_(folder).forEach(function(file) {
+    if (file.isTrashed()) return;
+    const meta = getDocMeta_(file);
+    if (!meta || String(meta.docCode) !== String(selectedMeta.docCode)) return;
+    if (file.getId() === fileId) {
+      meta.status = "ACTIVE";
+      meta.supersededBy = "";
+      meta.supersededAt = 0;
+      meta.activatedAt = now;
+    } else {
+      meta.status = "SUPERSEDED";
+      meta.supersededBy = fileId;
+      meta.supersededAt = now;
+    }
+    setDocMeta_(file, meta);
+  });
+  const refreshed = getDocMeta_(selectedFile) || selectedMeta;
+  return {
+    status: "success",
+    document: fileToResponse_(selectedFile, refreshed),
+    message: "نسخه انتخاب‌شده فعال شد؛ نسخه‌های دیگر این مدرک در سابقه غیرفعال باقی ماندند."
+  };
 }
 
 function replaceCaseDocument_(payload) {
@@ -810,9 +902,11 @@ function doPost(e) {
     // تمام عملیات تغییردهنده Drive فقط با نشست معتبر صادرشده پس از OTP پذیرفته می‌شوند.
     requireDocumentAccess_(payload);
 
-    if (["uploadCaseDocument", "replaceCaseDocument", "deleteCaseDocument"].indexOf(action) !== -1) {
+    if (["uploadCaseDocument", "uploadVersionedCaseDocument", "activateCaseDocumentVersion", "replaceCaseDocument", "deleteCaseDocument"].indexOf(action) !== -1) {
       let result;
       if (action === "uploadCaseDocument") result = uploadCaseDocument_(payload);
+      else if (action === "uploadVersionedCaseDocument") result = uploadVersionedCaseDocument_(payload);
+      else if (action === "activateCaseDocumentVersion") result = activateCaseDocumentVersion_(payload);
       else if (action === "replaceCaseDocument") result = replaceCaseDocument_(payload);
       else result = deleteCaseDocument_(payload);
       result.apiVersion = 2;
