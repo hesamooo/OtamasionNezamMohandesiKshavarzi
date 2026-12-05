@@ -1225,13 +1225,11 @@
   function render(c) {
     c = c || getCase();
     if (!c) return;
-    var host = byId('sub-info');
+    var host = byId('case-regulatory-workspace') || byId('sub-guide') || byId('sub-info');
     if (!host) return;
     var panel = byId(PANEL_ID);
     if (!panel) {
-      var anchor = byId('c-legal-extra-fields');
-      if (anchor && anchor.parentNode) anchor.insertAdjacentHTML('afterend', markup());
-      else host.insertAdjacentHTML('beforeend', markup());
+      host.insertAdjacentHTML('beforeend', markup());
       panel = byId(PANEL_ID);
       if (!panel) return;
     }
