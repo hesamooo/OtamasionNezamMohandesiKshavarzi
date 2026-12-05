@@ -37,6 +37,7 @@
     CLINIC_PHARMACY: [
       { value: 'new', label: 'تأسیس واحد جدید' },
       { value: 'operation', label: 'دریافت پروانه بهره‌برداری' },
+      { value: 'existing_operation', label: 'بهره‌برداری موجود (بدون موافقت اصولی و پروانه تأسیس)' },
       { value: 'renewal', label: 'تمدید مجوز یا پروانه' },
       { value: 'change', label: 'توسعه یا اصلاح فعالیت' },
       { value: 'cancel', label: 'ابطال یا لغو مجوز' }
@@ -140,7 +141,8 @@
   var PERMIT_STAGES = [
     { value: 'approval', label: 'موافقت اصولی' },
     { value: 'establishment', label: 'تأسیس' },
-    { value: 'operation', label: 'بهره‌برداری' }
+    { value: 'operation', label: 'بهره‌برداری' },
+    { value: 'existing_operation', label: 'بهره‌برداری موجود' }
   ];
   var PERMIT_ACTIONS = [
     { value: 'issue', label: 'صدور' }, { value: 'correction', label: 'اصلاح' },
@@ -154,12 +156,26 @@
       var action = String((byId('nrc-request-type') || {}).value || state.requestType || 'issue');
       var st = PERMIT_STAGES.find(function (x) { return x.value === stage; }) || PERMIT_STAGES[1];
       var ac = PERMIT_ACTIONS.find(function (x) { return x.value === action; }) || PERMIT_ACTIONS[0];
-      return { value: ac.value, stage: st.value, stageLabel: st.label, actionLabel: ac.label,
-        label: st.label + ' — ' + ac.label, requiresApproval: group === 'LIVESTOCK_POULTRY_FISHERIES' };
+      var existing = st.value === 'existing_operation';
+      return {
+        value: ac.value, stage: st.value, stageLabel: st.label, actionLabel: existing ? 'صدور مستقیم' : ac.label,
+        label: existing ? 'بهره‌برداری موجود — صدور مستقیم بدون موافقت اصولی و پروانه تأسیس' : st.label + ' — ' + ac.label,
+        requiresApproval: !existing && group === 'LIVESTOCK_POULTRY_FISHERIES',
+        isExistingOperation: existing
+      };
     }
     var list = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
     var wanted = String((byId('nrc-request-type') || {}).value || state.requestType || list[0].value);
-    return list.find(function (item) { return item.value === wanted; }) || list[0];
+    var selected = list.find(function (item) { return item.value === wanted; }) || list[0];
+    if (selected.value === 'existing_operation') {
+      return Object.assign({}, selected, {
+        stage: 'existing_operation', stageLabel: 'بهره‌برداری موجود',
+        actionLabel: 'صدور مستقیم',
+        label: 'بهره‌برداری موجود — صدور مستقیم بدون موافقت اصولی و پروانه تأسیس',
+        isExistingOperation: true, requiresApproval: false
+      });
+    }
+    return Object.assign({}, selected, { isExistingOperation: false });
   }
   function currentSignature(c) {
     var activity = getActivity(c);
@@ -179,12 +195,13 @@
         stageSelect.innerHTML = PERMIT_STAGES.map(function (x) { return '<option value="' + x.value + '">' + x.label + '</option>'; }).join('');
         stageSelect.value = PERMIT_STAGES.some(function (x) { return x.value === stage; }) ? stage : 'establishment';
       }
-      var allowed = PERMIT_ACTIONS.filter(function (x) {
+      var allowed = stage === 'existing_operation' ? [PERMIT_ACTIONS[0]] : PERMIT_ACTIONS.filter(function (x) {
         return stage !== 'approval' || group !== 'GREENHOUSE_MUSHROOM' || x.value === 'issue' || x.value === 'cancel';
       });
       select.innerHTML = allowed.map(function (x) { return '<option value="' + x.value + '">' + x.label + '</option>'; }).join('');
       select.value = allowed.some(function (x) { return x.value === action; }) ? action : 'issue';
       saved.requestGroup = group; saved.permitStage = stageSelect ? stageSelect.value : stage; saved.requestType = select.value;
+      saved.isExistingOperation = saved.permitStage === 'existing_operation';
       return;
     }
     var list = REQUESTS[group] || REQUESTS.GREENHOUSE_MUSHROOM;
@@ -192,6 +209,41 @@
     select.innerHTML = list.map(function (item) { return '<option value="' + esc(item.value) + '">' + esc(item.label) + '</option>'; }).join('');
     select.value = list.some(function (item) { return item.value === value; }) ? value : list[0].value;
     saved.requestGroup = group; saved.requestType = select.value;
+    saved.isExistingOperation = select.value === 'existing_operation';
+    saved.permitStage = saved.isExistingOperation ? 'existing_operation' : '';
+  }
+
+  function isExistingOperationRequest(c, request) {
+    request = request || currentRequest(c);
+    return !!(request && (request.isExistingOperation || request.stage === 'existing_operation' || request.value === 'existing_operation'));
+  }
+
+  function isLandUseChangeApproved(c) {
+    var state = guideState(c);
+    return state.landUseChangeStatus === 'OK';
+  }
+
+  function renderExistingOperationControls(c) {
+    var request = currentRequest(c);
+    var visible = isExistingOperationRequest(c, request);
+    var control = byId('nrc-land-use-change-control');
+    var referenceControl = byId('nrc-land-use-reference-control');
+    var hint = byId('nrc-existing-operation-hint');
+    var status = byId('nrc-land-use-change-status');
+    var reference = byId('nrc-land-use-change-reference');
+    var state = guideState(c);
+    if (control) control.hidden = !visible;
+    if (referenceControl) referenceControl.hidden = !visible;
+    if (hint) {
+      hint.hidden = !visible;
+      hint.textContent = visible
+        ? (isLandUseChangeApproved(c)
+          ? 'نتیجه تغییر کاربری ثبت شده است. اکنون تمام هفت استعلام مرحله تأسیس را در تب «استعلام‌ها» ثبت کنید؛ سپس ادامه مراحل بهره‌برداری انجام می‌شود.'
+          : 'پیش‌نیاز اجباری: ابتدا نتیجه تغییر کاربری از امور اراضی دریافت و در همین قسمت «تأیید و دریافت شد» ثبت شود. تا آن زمان پیگیری استعلام‌های هفت‌گانه و ادامه مراحل بهره‌برداری قفل است.')
+        : '';
+    }
+    if (status) status.value = state.landUseChangeStatus || 'NONE';
+    if (reference) reference.value = state.landUseChangeReference || '';
   }
 
   function styles() {
@@ -243,9 +295,12 @@
       '<div class="nrc-block"><div class="nrc-grid">' +
       '<label class="nrc-control" id="nrc-stage-control">مرحله مجوز<select id="nrc-permit-stage"></select></label>' +
       '<label class="nrc-control">نوع درخواست<select id="nrc-request-type"></select></label>' +
+      '<label class="nrc-control" id="nrc-land-use-change-control" hidden>نتیجه تغییر کاربری (پیش‌نیاز بهره‌برداری موجود)<select id="nrc-land-use-change-status"><option value="NONE">هنوز دریافت نشده</option><option value="WAIT">درخواست ارسال شده / منتظر نتیجه</option><option value="OK">نتیجه مثبت دریافت و تأیید شد</option><option value="REJ">رد شده یا دارای نقص</option></select></label>' +
+      '<label class="nrc-control" id="nrc-land-use-reference-control" hidden>شماره / تاریخ نامه نتیجه تغییر کاربری (در صورت وجود)<input id="nrc-land-use-change-reference" type="text" placeholder="شماره و تاریخ نامه یا شناسه پاسخ"></label>' +
       '<label class="nrc-control" id="nrc-expansion-control" hidden>آیا توسعه با افزایش سطح زمین همراه است؟<select id="nrc-expansion-area"><option value="">ابتدا مشخص کنید</option><option value="inside">خیر؛ فقط افزایش ظرفیت در محدوده قبلی</option><option value="expanded">بله؛ افزایش سطح زمین</option></select></label>' +
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
-      '</div><div class="nrc-status" id="nrc-project-status"></div></div>' +
+      '</div><div class="nrc-status" id="nrc-project-status"></div>' +
+      '<div class="nrc-note" id="nrc-existing-operation-hint" hidden></div></div>' +
       '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی محاسبه‌شده طرح</h4>' +
       '<div class="nrc-metrics" id="nrc-metrics"></div>' +
       '<div class="nrc-actions"><button type="button" class="nrc-btn" id="nrc-apply-metrics">درج ارقام در مشخصات اصلی پرونده</button></div>' +
@@ -407,6 +462,23 @@
     add('ID_THREE_VOLUME', 'مدارک هویتی سه‌جلدی شامل شناسنامه، کارت ملی و سایر مدارک هویتی متقاضی', 'مدارک عمومی', true);
     add('LAND_DETAILS', 'مشخصات زمین و مدارک مربوط به حق تصرف/مالکیت زمین', 'مدارک عمومی', true);
     add('WATER_SOURCE', 'مدارک و مشخصات منبع تأمین آب', 'مدارک عمومی', true);
+    if (req.isExistingOperation || stage === 'existing_operation') {
+      add('LAND_USE_CHANGE_RESULT', 'نتیجه مثبت و نامه تأیید تغییر کاربری از امور اراضی؛ دریافت آن پیش‌نیاز اول و اجباری این مسیر است', '۱. پیش‌نیاز تغییر کاربری', true);
+      add('WATER_AND_WATER_BOUNDARY', 'استعلام تأمین آب و حریم آب از آب منطقه‌ای شهرستان', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('POWER_BOUNDARY', 'استعلام حریم برق از مرجع برق ذی‌ربط', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('ROADS_BOUNDARY', 'استعلام حریم راهداری', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('GAS_BOUNDARY', 'استعلام حریم گاز از مرجع انتقال گاز', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('ENVIRONMENT', 'استعلام محیط زیست شهرستان', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('NATURAL_RESOURCES', 'استعلام منابع طبیعی شهرستان', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('VETERINARY', 'استعلام دامپزشکی', '۲. تمام استعلام‌های مرحله صدور تأسیس', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ وضعیت موجود و محدوده اجرای طرح', '۳. مدارک بهره‌برداری', true);
+      if (group !== 'CLINIC_PHARMACY') {
+        add('CONSULTANT_FIVE_STAGE', 'نظریه و گزارش‌های مشاور مطابق الزامات مرحله بهره‌برداری این نوع واحد', '۳. مدارک بهره‌برداری', true);
+      }
+      add('EXPERT_VISIT', 'بازدید کارشناس و گزارش بازدید واحد موجود', '۳. مدارک بهره‌برداری', true);
+      add('NOTARIZED_16', 'تعهدنامه محضری ۱۶ بندی تنظیم‌شده و امضاشده توسط متقاضی، در صورت شمول ضابطه واحد', '۳. مدارک بهره‌برداری', true);
+      return rows;
+    }
     if (stage === 'approval') {
       if (action === 'issue') {
         if (group === 'GREENHOUSE_MUSHROOM') {
@@ -494,8 +566,74 @@
     return rows;
   }
 
+  function existingOperationSteps(c, docs) {
+    var group = getGroup(c);
+    var baseDocs = (docs || []).map(function (doc) { return doc.title; });
+    var steps = [
+      {
+        title: 'کنترل واحد موجود و ثبت درخواست مستقیم بهره‌برداری',
+        applicantAction: 'مشخصات واحدی را که هم‌اکنون موجود است، نوع فعالیت، ظرفیت، محل، پلاک زمین و مدارک هویتی را ارائه کنید. این درخواست از مسیر «بهره‌برداری موجود» رسیدگی می‌شود و اخذ یا صدور موافقت اصولی و پروانه تأسیس پیش‌نیاز آن نیست.',
+        authority: 'دفتر خدمات کشاورزی شهرستان خفر و مرجع صادرکننده مجوز',
+        officeCheck: 'تطبیق مشخصات واحد موجود با ردیف فعالیت و ثبت صریح مسیر بهره‌برداری موجود',
+        expectedOutput: 'پرونده برای طی مسیر مستقیم بهره‌برداری آماده شود.',
+        blockers: 'ابهام در نوع فعالیت، ظرفیت، محل یا وضعیت واقعی واحد موجود',
+        requiredDocuments: ['مدارک هویتی متقاضی', 'مدارک زمین و پلاک ثبتی', 'مشخصات و مستندات واحد موجود']
+      },
+      {
+        title: '۱. دریافت و ثبت نتیجه تغییر کاربری؛ پیش‌نیاز اجباری',
+        applicantAction: 'ابتدا درخواست تغییر کاربری را از مرجع امور اراضی پیگیری کنید و نتیجه رسمی آن را به دفتر ارائه دهید. تا زمانی که نتیجه مثبت و تأییدشده تغییر کاربری دریافت نشده، مرحله بعدی این مسیر آغاز نمی‌شود.',
+        authority: 'مدیریت امور اراضی / مرجع قانونی تغییر کاربری',
+        officeCheck: 'ثبت وضعیت نتیجه تغییر کاربری در پرونده و کنترل نامه یا مستند پاسخ دریافتی',
+        expectedOutput: 'نتیجه مثبت تغییر کاربری در پرونده ثبت و تأیید شود.',
+        blockers: 'دریافت نشدن نتیجه، رد درخواست یا وجود نقص در تغییر کاربری؛ در این حالت استعلام‌های بعدی مسیر فعال نمی‌شوند.',
+        requiredDocuments: ['نامه یا نتیجه رسمی تغییر کاربری از امور اراضی']
+      },
+      {
+        title: '۲. اخذ و ثبت تمام استعلام‌های مرحله صدور پروانه تأسیس',
+        applicantAction: 'پس از ثبت نتیجه مثبت تغییر کاربری، تمام هفت استعلام مرحله تأسیس را از مراجع مربوط پیگیری کنید: امور آب، برق، راهداری، گاز، محیط زیست، منابع طبیعی و دامپزشکی. وضعیت ارسال و پاسخ هر مرجع باید در ماتریس استعلام‌های پرونده ثبت شود.',
+        authority: 'مراجع هفت‌گانه استعلام در ماتریس پرونده',
+        officeCheck: 'کنترل ثبت وضعیت هر هفت استعلام و پیوست پاسخ‌ها یا ثبت وضعیت در انتظار پاسخ/نقص برای هر مرجع',
+        expectedOutput: 'هر هفت استعلام مرحله تأسیس در پرونده ثبت و تعیین تکلیف پیگیری آن‌ها مشخص شود.',
+        blockers: 'ثبت نشدن حتی یکی از هفت استعلام؛ تا ثبت وضعیت همه موارد، پرونده به مرحله نهایی بهره‌برداری نمی‌رود.',
+        requiredDocuments: ['استعلام امور آب', 'استعلام برق', 'استعلام راهداری', 'استعلام گاز', 'استعلام محیط زیست', 'استعلام منابع طبیعی', 'استعلام دامپزشکی']
+      }
+    ];
+    if (group === 'CLINIC_PHARMACY') {
+      steps.push({
+        title: '۳. تکمیل الزامات اختصاصی بهره‌برداری واحد گیاه‌پزشکی',
+        applicantAction: 'مدارک و فرم اختصاصی همان نوع واحد (کلینیک، داروخانه یا سایر واحدهای مشمول)، مدارک مسئول فنی و شرایط محل را مطابق ضوابط مربوط ارائه کنید.',
+        authority: 'مرجع صادرکننده مجوز واحدهای گیاه‌پزشکی و مراجع تخصصی ذی‌ربط',
+        officeCheck: 'تطبیق نوع واحد با فرم صحیح، مدارک مسئول فنی، شرایط محل و چک‌لیست تخصصی',
+        expectedOutput: 'مدارک تخصصی بهره‌برداری کامل و آماده بازدید/بررسی باشد.',
+        blockers: 'استفاده از فرم واحد متفاوت یا نقص صلاحیت و مدارک تخصصی',
+        requiredDocuments: baseDocs
+      });
+    } else {
+      steps.push({
+        title: '۳. تکمیل مدارک و مستندات فنی بهره‌برداری',
+        applicantAction: 'نقشه سه‌رنگ وضعیت موجود و محدوده اجرای طرح، نظریه‌ها و گزارش مشاور مطابق الزامات واحد، گزارش بازدید کارشناس و تعهدنامه محضری ۱۶ بندی را ارائه کنید.',
+        authority: 'مشاور ذی‌صلاح، کارشناس بازدید و دفترخانه اسناد رسمی',
+        officeCheck: 'تطبیق واحد موجود با نقشه و کنترل گزارش‌های فنی، نظریه مشاور و تعهدنامه',
+        expectedOutput: 'مدارک و گزارش‌های مرحله بهره‌برداری کامل شود.',
+        blockers: 'عدم تطابق وضع موجود با نقشه یا نقص گزارش‌ها و تعهدنامه',
+        requiredDocuments: baseDocs
+      });
+    }
+    steps.push({
+      title: '۴. بازدید نهایی، رفع نقص و صدور پروانه بهره‌برداری',
+      applicantAction: 'برای بازدید نهایی کارشناسان و بررسی شرایط واقعی واحد همکاری کنید و هر نقصی را که به‌صورت رسمی اعلام می‌شود برطرف نمایید.',
+      authority: 'کارشناس بازدید و مرجع صادرکننده پروانه بهره‌برداری',
+      officeCheck: 'کنترل انطباق واحد موجود با ضوابط و مستندات، ثبت گزارش نهایی و نتیجه بررسی همه استعلام‌ها',
+      expectedOutput: 'صدور پروانه بهره‌برداری در صورت احراز تمام شرایط و تأیید مرجع صادرکننده',
+      blockers: 'نتیجه نامطلوب استعلام‌ها، مغایرت واحد موجود یا رفع نشدن نواقص',
+      requiredDocuments: baseDocs
+    });
+    return steps;
+  }
+
   function permitRuleSteps(c, req, docs) {
     var group = getGroup(c), stage = req.stage || 'establishment', action = req.value;
+    if (req.isExistingOperation || stage === 'existing_operation') return existingOperationSteps(c, docs);
     var titles = {
       approval: 'موافقت اصولی', establishment: 'پروانه تأسیس', operation: 'پروانه بهره‌برداری'
     };
@@ -570,6 +708,22 @@
     }
     var unitType = PLANT_UNIT_BY_ACTIVITY[activity.key] || '';
     var entityType = String(c.entityType || 'INDIVIDUAL');
+    var request = currentRequest(c);
+    if (request.isExistingOperation) {
+      var routeDocs = permitRuleDocuments(c);
+      if (getGroup(c) !== 'CLINIC_PHARMACY') return routeDocs;
+      var existingCodes = {};
+      routeDocs.forEach(function (doc) { existingCodes[String(doc.code || '')] = true; });
+      return routeDocs.concat(list.filter(function (doc) {
+        if (!doc) return false;
+        if (Array.isArray(doc.unitTypes) && doc.unitTypes.length && doc.unitTypes.indexOf(unitType) < 0) return false;
+        if (Array.isArray(doc.entityTypes) && doc.entityTypes.length && doc.entityTypes.indexOf(entityType) < 0) return false;
+        var code = String(doc.code || '');
+        if (code && existingCodes[code]) return false;
+        if (code) existingCodes[code] = true;
+        return true;
+      }));
+    }
     if (getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES') return permitRuleDocuments(c);
     return list.filter(function (doc) {
       if (!doc) return false;
@@ -640,7 +794,8 @@
     var q = [
       activity.title, groupName(c), request.label, request.stageLabel || '',
       'مراحل صدور مجوز', 'مدارک موردنیاز', 'فرم درخواست', 'بازدید کارشناسی',
-      'مساحت زمین', 'آب موردنیاز', 'مسقف', 'غیرمسقف', 'پروانه تأسیس', 'بهره‌برداری'
+      'مساحت زمین', 'آب موردنیاز', 'مسقف', 'غیرمسقف', 'پروانه تأسیس', 'بهره‌برداری',
+      request.isExistingOperation ? 'بهره‌برداری موجود نتیجه تغییر کاربری تمام استعلام‌های مرحله صدور تأسیس امور آب برق راهداری گاز محیط زیست منابع طبیعی دامپزشکی' : ''
     ].join(' ');
     try {
       var hits = await api.search(q, 20);
@@ -659,6 +814,7 @@
 
   function defaultSteps(c, request, documents) {
     var group = getGroup(c);
+    if (request.isExistingOperation) return existingOperationSteps(c, documents);
     if (group === 'GREENHOUSE_MUSHROOM' || group === 'LIVESTOCK_POULTRY_FISHERIES') return permitRuleSteps(c, request, documents);
     var activity = getActivity(c);
     var docsText = (documents || []).map(function (doc) { return doc.title; });
@@ -1238,7 +1394,7 @@
       setStatus('در حال جست‌وجوی ضوابط و دستورالعمل‌های متناسب با طرح…', true);
       var retrieved = await searchLegal(c, request);
       if (current !== generation || String((getCase() || {}).id || '') !== caseId) return;
-      var structuredOfficeRules = getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES';
+      var structuredOfficeRules = request.isExistingOperation || getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES';
       var guide = structuredOfficeRules ? null : await aiSteps(c, request, docs, retrieved, metrics);
       if (current !== generation || String((getCase() || {}).id || '') !== caseId) return;
       if (!guide) {
@@ -1284,6 +1440,8 @@
       state.requestGroup = getGroup(c);
       state.permitStage = request.stage || state.permitStage || '';
       state.requestType = request.value;
+      state.isExistingOperation = !!request.isExistingOperation;
+      if (request.isExistingOperation && !state.landUseChangeStatus) state.landUseChangeStatus = 'NONE';
       state.question = formQuestion;
       state.activityKey = metrics.activity.key;
       state.activityTitle = metrics.activity.title;
@@ -1368,9 +1526,41 @@
         var state = guideState(c);
         state.requestGroup = getGroup(c);
         state.requestType = request.value;
-        state.permitStage = (byId('nrc-permit-stage') || {}).value || state.permitStage || 'establishment';
+        state.permitStage = getGroup(c) === 'CLINIC_PHARMACY'
+          ? (request.value === 'existing_operation' ? 'existing_operation' : '')
+          : ((byId('nrc-permit-stage') || {}).value || state.permitStage || 'establishment');
+        state.isExistingOperation = request.value === 'existing_operation' ||
+          (getGroup(c) !== 'CLINIC_PHARMACY' && state.permitStage === 'existing_operation');
         updateExpansionVisibility(c);
+        renderExistingOperationControls(c);
         renderDocuments(c);
+      });
+    }
+    var landUseStatus = byId('nrc-land-use-change-status');
+    if (landUseStatus && landUseStatus.dataset.bound !== '1') {
+      landUseStatus.dataset.bound = '1';
+      landUseStatus.addEventListener('change', function () {
+        var c = getCase();
+        if (!c) return;
+        var state = guideState(c);
+        var previous = state.landUseChangeStatus || 'NONE';
+        state.landUseChangeStatus = landUseStatus.value || 'NONE';
+        if (previous !== state.landUseChangeStatus && typeof window.logCaseAction === 'function') {
+          window.logCaseAction(c, 'وضعیت نتیجه تغییر کاربری در مسیر بهره‌برداری موجود به «' + landUseStatus.options[landUseStatus.selectedIndex].text + '» تغییر کرد.');
+        }
+        if (typeof window.saveAllDB === 'function') window.saveAllDB();
+        renderExistingOperationControls(c);
+        if (typeof window.renderActiveCaseHistory === 'function') window.renderActiveCaseHistory();
+      });
+    }
+    var landUseReference = byId('nrc-land-use-change-reference');
+    if (landUseReference && landUseReference.dataset.bound !== '1') {
+      landUseReference.dataset.bound = '1';
+      landUseReference.addEventListener('change', function () {
+        var c = getCase();
+        if (!c) return;
+        guideState(c).landUseChangeReference = landUseReference.value.trim();
+        if (typeof window.saveAllDB === 'function') window.saveAllDB();
       });
     }
     var forage = byId('nrc-forage-mode');
@@ -1476,6 +1666,7 @@
     if (byId('nrc-expansion-area')) byId('nrc-expansion-area').value = state.expansionArea || '';
     updateExpansionVisibility(c);
     if (byId('nrc-forage-mode')) byId('nrc-forage-mode').value = state.forageMode || 'not_set';
+    renderExistingOperationControls(c);
     renderTechnical(c);
     renderDocuments(c);
     renderSources(state.sources || []);
@@ -1493,8 +1684,13 @@
     var state = Object.assign({}, old.permitGuide || {});
     if (byId('nrc-request-type')) state.requestType = byId('nrc-request-type').value || state.requestType || 'new';
     if (byId('nrc-permit-stage')) state.permitStage = byId('nrc-permit-stage').value || state.permitStage || 'establishment';
+    if (byId('nrc-land-use-change-status')) state.landUseChangeStatus = byId('nrc-land-use-change-status').value || 'NONE';
+    if (byId('nrc-land-use-change-reference')) state.landUseChangeReference = byId('nrc-land-use-change-reference').value.trim();
     if (byId('nrc-expansion-area')) state.expansionArea = byId('nrc-expansion-area').value || '';
     state.requestGroup = getGroup(c);
+    var selectedRequest = currentRequest(c);
+    state.isExistingOperation = !!selectedRequest.isExistingOperation;
+    if (selectedRequest.isExistingOperation) state.permitStage = 'existing_operation';
     if (byId('nrc-case-question')) state.question = byId('nrc-case-question').value || '';
     if (byId('nrc-forage-mode')) state.forageMode = byId('nrc-forage-mode').value || 'not_set';
     state.updatedAt = new Date().toISOString();
