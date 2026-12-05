@@ -490,13 +490,14 @@ function uploadVersionedCaseDocument_(payload) {
 
   // ابتدا نسخه جدید ذخیره و تأیید می‌شود؛ قبل از این نقطه هیچ نسخه قبلی تغییر نمی‌کند.
   const uploaded = uploadCaseDocument_(payload);
-  if (!uploaded || uploaded.status !== "success" || !uploaded.document || uploaded.duplicate) {
-    return uploaded;
-  }
+  if (!uploaded || uploaded.status !== "success" || !uploaded.document) return uploaded;
 
   const newFile = DriveApp.getFileById(uploaded.document.id);
   const newMeta = getDocMeta_(newFile) || {};
-  newMeta.version = maxVersion + 1;
+  // اگر تلاش قبلی پس از ایجاد فایل نیمه‌کاره مانده باشد، همان فایل دوباره پیدا می‌شود؛
+  // اجرای مجدد باید وضعیت نسخه‌های قبلی را نیز کامل کند، نه اینکه زودتر خارج شود.
+  const isDuplicate = uploaded.duplicate === true;
+  newMeta.version = isDuplicate ? Math.max(1, Number(newMeta.version || 1)) : maxVersion + 1;
   newMeta.status = "ACTIVE";
   newMeta.supersededBy = "";
   newMeta.supersededAt = 0;
@@ -518,7 +519,7 @@ function uploadVersionedCaseDocument_(payload) {
 
   return {
     status: "success",
-    duplicate: false,
+    duplicate: isDuplicate,
     document: fileToResponse_(newFile, newMeta),
     supersededDocuments: superseded,
     message: superseded.length
