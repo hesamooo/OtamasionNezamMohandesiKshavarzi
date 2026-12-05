@@ -764,7 +764,7 @@
       '<div class="alert alert-info small">این بخش مانند دفترچه منبع‌محور کار می‌کند: هر سند باید «قابل جستجو» باشد؛ PDF و تصویر پس از تأیید، با Gemini استخراج می‌شوند. پاسخ دستیار با قطعه‌های مرتبط از همین اسناد ساخته می‌شود و نام منبع را نشان می‌دهد. فایل اصلی در Google Drive و متن جستجو در پشتیبان اتوماسیون قرار می‌گیرد.</div>' +
       '<div class="kv-search"><label for="nezam636-kv-search-q">آزمایش جستجوی مخزن؛ همین سؤال را اینجا امتحان کن</label><div class="kv-search-row"><input id="nezam636-kv-search-q" placeholder="مثلاً حداقل مساحت زمین برای دامداری چقدر است؟"><button type="button" class="kv-primary" id="nezam636-kv-search-btn">جستجو در اسناد</button></div><div id="nezam636-kv-search-results" aria-live="polite"></div></div>' +
       '<div class="kv-form">' +
-      '<div><label for="nezam636-kv-category">دسته سند</label><select id="nezam636-kv-category"><option>قوانین و مقررات</option><option>بخشنامه و دستورالعمل</option><option>ضوابط صدور مجوز</option><option>کشاورزی و فنی</option><option>نقشه و امور اراضی</option><option>مکاتبات و الگوها</option><option>عمومی</option></select></div>' +
+      '<div><label for="nezam636-kv-category">دسته سند</label><select id="nezam636-kv-category"><option>قوانین و مقررات</option><option>گلخانه</option><option>دامداری و شیلات</option><option>گیاه‌پزشکی</option><option>بخشنامه و دستورالعمل</option><option>ضوابط صدور مجوز</option><option>کشاورزی و فنی</option><option>نقشه و امور اراضی</option><option>مکاتبات و الگوها</option><option>عمومی</option></select></div>' +
       '<div><label for="nezam636-kv-issuer">مرجع صادرکننده</label><input id="nezam636-kv-issuer" placeholder="مثلاً وزارت جهاد کشاورزی"></div>' +
       '<div><label for="nezam636-kv-date">تاریخ / شماره ابلاغ</label><input id="nezam636-kv-date" placeholder="تاریخ یا شماره بخشنامه"></div>' +
       '<div><label for="nezam636-kv-description">یادداشت</label><input id="nezam636-kv-description" placeholder="توضیح کوتاه"></div>' +
@@ -931,10 +931,14 @@
   async function importBackup(file) {
     if (!file) return;
     if (file.size > 180 * 1024 * 1024) { toast('حجم فایل پشتیبان بیش از ۱۸۰ مگابایت است.', true); return; }
+    var cloudSaved = 0, cloudFailed = 0, count = 0;
     try {
       var data = JSON.parse(await file.text());
-      if (!data || data.schema !== 'nezam636-knowledge-v1' || !Array.isArray(data.documents)) throw new Error('قالب پشتیبان مخزن معتبر نیست.');
-      var count = 0;
+      if (!data || data.schema !== 'nezam636-knowledge-v1' || !Array.isArray(data.documents)) {
+        throw new Error('قالب پشتیبان مخزن معتبر نیست.');
+      }
+      var stats = byId('nezam636-kv-stats');
+      toast('در حال واردسازی ' + data.documents.length + ' سند به مخزن دانش...');
       for (var i = 0; i < data.documents.length; i++) {
         var d = data.documents[i];
         if (!d || !d.id || !d.name) continue;
@@ -954,19 +958,39 @@
           text: String(d.text || '').slice(0, MAX_TEXT_CHARS),
           chunks: Array.isArray(d.chunks) ? d.chunks.slice(0, 1200) : [],
           keywords: Array.isArray(d.keywords) ? d.keywords.slice(0, 100) : [],
-          charCount: Number(d.charCount || 0), error: String(d.error || ''),
-          extractionNote: String(d.extractionNote || '')
+          charCount: Number(d.charCount || String(d.text || '').length),
+          error: String(d.error || ''), extractionNote: String(d.extractionNote || '')
         };
         await putDocument(restored);
         count++;
+
+        // متن استخراج‌شده نیز جداگانه در بایگانی Google Drive ذخیره می‌شود.
+        // فایل اصلی PDF داخل بسته متنی جاسازی نشده است؛ فقط متن جستجوپذیر آینه می‌شود.
+        if (restored.text && typeof window.saveNezaam636KnowledgeFileToDrive === 'function') {
+          try {
+            await uploadExtractedTextToDrive(restored);
+            await putDocument(restored);
+            cloudSaved++;
+          } catch (driveError) {
+            cloudFailed++;
+            restored.driveTextStatus = 'failed';
+            restored.cloudIndexStatus = 'pending';
+            restored.cloudIndexError = String(driveError && driveError.message ? driveError.message : driveError).slice(0, 400);
+            await putDocument(restored);
+          }
+        }
+        if (stats) stats.textContent = 'واردسازی: ' + (i + 1) + ' از ' + data.documents.length +
+          ' · ' + count + ' سند در مرورگر · ' + cloudSaved + ' متن در Drive';
       }
-      toast(count + ' سند از پشتیبان بازیابی شد.');
-      renderList();
+      await renderList();
+      toast(count + ' سند وارد مخزن شد؛ ' + cloudSaved + ' متن در Google Drive بایگانی شد' +
+        (cloudFailed ? ' و ' + cloudFailed + ' مورد نیازمند تلاش مجدد است.' : '.'));
     } catch (err) {
       toast('بازیابی پشتیبان ناموفق بود: ' + (err.message || err), true);
     } finally {
       var input = byId('nezam636-kv-import');
       if (input) input.value = '';
+      renderList();
     }
   }
 
