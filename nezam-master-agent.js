@@ -834,8 +834,12 @@
       var section = String(args.section || '');
       var pane = SECTION_MAP[section];
       if (!pane) throw new Error('بخش درخواستی معتبر نیست.');
-      if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات در دسترس نیست.');
-      window.switchMainPane(pane);
+      if (section === 'consultation' && typeof window.openNezamConsultationForm === 'function') {
+        window.openNezamConsultationForm();
+      } else {
+        if (typeof window.switchMainPane !== 'function') throw new Error('تابع جابه‌جایی صفحات در دسترس نیست.');
+        window.switchMainPane(pane);
+      }
       var subTargets = { case_list: 'sub-list', case_form: 'sub-info', case_matrix: 'sub-matrix', case_documents: 'sub-docs' };
       if (subTargets[section] && typeof window.switchCaseSubTab === 'function') {
         window.switchCaseSubTab(subTargets[section]);
@@ -1536,6 +1540,9 @@
     if (paneMap[action]) {
       if (typeof window.switchMainPane === 'function') window.switchMainPane(paneMap[action][0]);
       if (paneMap[action][1] && typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab(paneMap[action][1]);
+    } else if (action === 'open_consultation') {
+      if (typeof window.openNezamConsultationForm === 'function') window.openNezamConsultationForm();
+      else { addMessage('system','فرم مشاوره در دسترس نیست.'); return; }
     } else if (action === 'open_knowledge') {
       if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.open === 'function') window.Nezaam636Knowledge.open();
       else { addMessage('system','مخزن دانش آماده نیست.'); return; }
