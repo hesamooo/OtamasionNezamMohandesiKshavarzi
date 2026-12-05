@@ -209,7 +209,7 @@ var DEFAULT_ACT_SPECS = {
   pesticide_store: {
     mainGroup: "CLINIC_PHARMACY",
     title: "تأسیس فروشگاه آفت‌کش‌های نباتی",
-    unit: "فروشگاه", water: 0, land: 0, minL: 0, roof: 0, open: 0, docGroup: "PHARMACY"
+    unit: "فروشگاه", water: 0, land: 0, minL: 0, roof: 0, open: 0, docGroup: "PLANT_STORE"
   },
   plant_diagnostic_lab: {
     mainGroup: "CLINIC_PHARMACY",
