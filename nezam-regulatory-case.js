@@ -990,7 +990,8 @@
         caseId: String(c.id), fullName: String(c.name || ''),
         nationalCode: String(c.nid || c.code || ''),
         docCode: 'PERMIT_GUIDE_SIGNED',
-        docTitle: 'نسخه امضاشده فرم راهنمای متقاضی'
+        docTitle: 'نسخه امضاشده فرم راهنمای متقاضی',
+        versioned: true
       });
       if (!result.successes || !result.successes.length) throw new Error(result.failures && result.failures[0] ? result.failures[0].message : 'فایل امضاشده ذخیره نشد.');
       logCase(c, 'نسخه امضاشده فرم راهنمای متقاضی در بایگانی پرونده ذخیره شد.');
@@ -1070,7 +1071,8 @@
         fullName: String(c.name || ''),
         nationalCode: String(c.nid || c.code || ''),
         docCode: 'PERMIT_GUIDE_FORM',
-        docTitle: 'فرم راهنمای مراحل، مشخصات فنی و مدارک متقاضی'
+        docTitle: 'فرم راهنمای مراحل، مشخصات فنی و مدارک متقاضی',
+        versioned: true
       });
       if (!upload.successes || !upload.successes.length) {
         var firstFailure = upload.failures && upload.failures[0] ? upload.failures[0].message : 'پاسخ ذخیره‌سازی معتبر نبود.';
@@ -1093,12 +1095,14 @@
       state.formFileId = savedFile.fileId || savedFile.id || '';
       state.formFileName = savedFile.fileName || savedFile.name || fileName;
       state.formDriveUrl = safeDriveUrl(savedFile.webViewLink || savedFile.downloadUrl);
+      state.formVersion = Number(savedFile.version || 1);
+      state.formFileStatus = savedFile.documentStatus || 'ACTIVE';
       state.steps = guide.steps;
       state.sources = retrieved.sources;
       state.documents = docs.map(function (d) { return { code: d.code, title: d.title, stage: d.stage, mandatory: d.mandatory !== false, legalRef: d.legalRef || '' }; });
       state.status = 'generated-and-archived';
       profile.permitGuide = state;
-      logCase(c, 'تولید فرم راهنمای متقاضی و ذخیره آن در پوشه Google Drive پرونده');
+      logCase(c, (upload.successes[0].duplicate ? 'تأیید مجدد محتوای نسخه فعلی' : 'ایجاد نسخه ' + String(savedFile.version || 1) + ' و غیرفعال‌سازی نسخه‌های قبلی بدون حذف') + ' فرم راهنمای متقاضی در پوشه Google Drive پرونده');
       var localSaved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
       var cloudSaved = false;
       if (typeof window.syncAllDataToDrive === 'function') {
@@ -1107,10 +1111,14 @@
       renderSources(retrieved.sources);
       setFormReady(savedFile);
       if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
+      var supersededCount = Number((savedFile.supersededDocuments || []).length || 0);
+      var versionMessage = upload.successes[0].duplicate
+        ? ' محتوای مشابه از قبل وجود داشت و نسخه جدید تکراری ساخته نشد.'
+        : ' نسخه ' + String(savedFile.version || 1) + ' فعال شد؛ ' + String(supersededCount) + ' نسخه قبلی بدون حذف، غیرفعال و در سوابق نگهداری شدند.';
       if (cloudSaved) {
-        setStatus('فرم نهایی در پوشه Google Drive پرونده ذخیره شد؛ مشخصات و سابقه آن نیز در پایگاه اصلی Drive همگام‌سازی شد.', false);
+        setStatus('فرم نهایی در پوشه Google Drive پرونده ذخیره شد؛ مشخصات و سابقه آن نیز در پایگاه اصلی Drive همگام‌سازی شد.' + versionMessage, false);
       } else {
-        setStatus('فایل فرم در پوشه Google Drive پرونده ذخیره شد. اطلاعات پیوند فرم در حافظه پرونده ثبت شده؛ همگام‌سازی پایگاه اصلی Drive تأیید نشد و باید وضعیت ابر را بررسی کنید.', false);
+        setStatus('فایل فرم در پوشه Google Drive پرونده ذخیره شد. همگام‌سازی پایگاه اصلی Drive تأیید نشد و باید وضعیت ابر را بررسی کنید.' + versionMessage, false);
       }
       if (!localSaved && typeof window.showToastMsg === 'function') window.showToastMsg('هشدار: فایل در Drive ذخیره شد، اما ذخیره فراداده در حافظه محلی کامل تأیید نشد.', true);
     } catch (error) {
