@@ -1145,7 +1145,8 @@ function switchMainPane(paneId) {
     "pane-print": "nav-btn-print",
     "pane-office": "nav-btn-office",
     "pane-ai": "nav-btn-ai",
-    "pane-guide": "nav-btn-guide"
+    "pane-guide": "nav-btn-guide",
+    "pane-taxonomy": "nav-btn-taxonomy"
   };
   var navLinks = document.querySelectorAll(".app-navbar .nav-link");
   for (var j = 0; j < navLinks.length; j++) navLinks[j].classList.remove("active");
