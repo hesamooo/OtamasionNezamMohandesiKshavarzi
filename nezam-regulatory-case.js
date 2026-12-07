@@ -265,6 +265,43 @@
     if (reference) reference.value = state.landUseChangeReference || '';
   }
 
+  function bindExistingOperationGuards() {
+    if (typeof window.switchCaseSubTab === 'function' && !window.switchCaseSubTab.__existingOperationGuard) {
+      var originalSwitch = window.switchCaseSubTab;
+      var guardedSwitch = function (subId) {
+        var c = getCase();
+        if (!c || !isExistingOperationRequest(c, currentRequest(c))) {
+          return originalSwitch.apply(this, arguments);
+        }
+        var readiness = getExistingOperationReadiness(c);
+        if (['sub-docs', 'sub-matrix', 'sub-history'].indexOf(subId) >= 0 && !readiness.landUseApproved) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('برای مسیر بهره‌برداری موجود، ابتدا باید نتیجه مثبت تغییر کاربری ثبت شود.', true);
+          return originalSwitch.call(this, 'sub-guide');
+        }
+        if (subId === 'sub-history' && !readiness.inquiriesApproved) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('تا زمان دریافت و تأیید تمام استعلام‌های لازم مرحله تأسیس، عبور به ادامه گردش‌کار مجاز نیست.', true);
+          return originalSwitch.call(this, 'sub-matrix');
+        }
+        return originalSwitch.apply(this, arguments);
+      };
+      guardedSwitch.__existingOperationGuard = true;
+      window.switchCaseSubTab = guardedSwitch;
+    }
+
+    if (typeof window.toggleCaseInquiryStatus === 'function' && !window.toggleCaseInquiryStatus.__existingOperationRefresh) {
+      var originalToggle = window.toggleCaseInquiryStatus;
+      var refreshedToggle = function () {
+        var result = originalToggle.apply(this, arguments);
+        var c = getCase();
+        if (c) renderExistingOperationControls(c);
+        if (typeof window.updateNezamCaseWorkflow === 'function') window.updateNezamCaseWorkflow();
+        return result;
+      };
+      refreshedToggle.__existingOperationRefresh = true;
+      window.toggleCaseInquiryStatus = refreshedToggle;
+    }
+  }
+
   function styles() {
     if (byId('nrc-permit-form-style')) return;
     var style = document.createElement('style');
@@ -1539,6 +1576,7 @@
   }
 
   function bind() {
+    bindExistingOperationGuards();
     var generate = byId('nrc-generate-form');
     if (generate && generate.dataset.bound !== '1') {
       generate.dataset.bound = '1';
@@ -1603,6 +1641,7 @@
         }
         renderExistingOperationControls(c);
         if (typeof window.renderActiveCaseHistory === 'function') window.renderActiveCaseHistory();
+        if (typeof window.updateNezamCaseWorkflow === 'function') window.updateNezamCaseWorkflow();
         persistExistingOperationState(c, 'نتیجه تغییر کاربری');
       });
     }
