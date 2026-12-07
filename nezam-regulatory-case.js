@@ -1812,6 +1812,9 @@
     requiredEstablishmentInquiries: function () { return REQUIRED_ESTABLISHMENT_INQUIRIES.slice(); },
     getExistingOperationReadiness: getExistingOperationReadiness
   };
+  window.refreshNezamExistingOperationState = function (c) {
+    renderExistingOperationControls(c || getCase());
+  };
   window.renderNezamRegulatoryCasePanel = function (c) { render(c); };
   window.collectNezamRegulatoryProfileFromForm = collect;
   window.updateNezamRegulatoryCaseEstimate = function () { renderTechnical(getCase()); };
