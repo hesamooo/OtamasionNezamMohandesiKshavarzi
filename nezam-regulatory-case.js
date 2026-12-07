@@ -537,11 +537,11 @@
       add('ESTABLISHMENT_INQUIRIES', 'پاسخ تمام استعلام‌های لازم مرحله تأسیس؛ وضعیت هر مرجع باید در ماتریس پرونده ثبت و نتیجه آن تأیید و تعیین تکلیف شده باشد', '۲. استعلام‌های مرحله تأسیس', true);
       add('COLOR_MAP', 'نقشه سه‌رنگ وضعیت موجود، محدوده اجرای طرح و محدوده زمین', '۳. مدارک معمول بهره‌برداری', true);
       if (group !== 'CLINIC_PHARMACY') {
-        add('CONSULTANT_FIVE_STAGE', 'نظریه و گزارش پنج‌مرحله‌ای مشاور از مراحل اجرای طرح تا بهره‌برداری', '۲. مدارک معمول بهره‌برداری', true);
+        add('CONSULTANT_FIVE_STAGE', 'نظریه و گزارش پنج‌مرحله‌ای مشاور از مراحل اجرای طرح تا بهره‌برداری', '۳. مدارک معمول بهره‌برداری', true);
       }
-      add('EXPERT_VISIT', 'بازدید کارشناس و گزارش بازدید واحد موجود', '۲. مدارک معمول بهره‌برداری', true);
+      add('EXPERT_VISIT', 'بازدید کارشناس و گزارش بازدید واحد موجود', '۳. مدارک معمول بهره‌برداری', true);
       if (group !== 'CLINIC_PHARMACY') {
-        add('NOTARIZED_16', 'تعهدنامه محضری ۱۶ بندی تنظیم‌شده و امضاشده توسط متقاضی', '۲. مدارک معمول بهره‌برداری', true);
+        add('NOTARIZED_16', 'تعهدنامه محضری ۱۶ بندی تنظیم‌شده و امضاشده توسط متقاضی', '۳. مدارک معمول بهره‌برداری', true);
       }
       return rows;
     }
@@ -794,7 +794,7 @@
         if (Array.isArray(doc.unitTypes) && doc.unitTypes.length && doc.unitTypes.indexOf(unitType) < 0) return false;
         if (Array.isArray(doc.entityTypes) && doc.entityTypes.length && doc.entityTypes.indexOf(entityType) < 0) return false;
         var docStage = String(doc.stage || '');
-        if (/تأسیس|موافقت اصولی/.test(docStage) && !/بهره‌برداری/.test(docStage)) return false;
+        if (/تأسیس|موافقت اصولی/.test(docStage) && !/بهره‌برداری/.test(docStage) && String(doc.code || '') !== 'ESTABLISHMENT_INQUIRIES') return false;
         if (/تمدید/.test(docStage) && !/بهره‌برداری/.test(docStage)) return false;
         var code = String(doc.code || '');
         if (code && existingCodes[code]) return false;
