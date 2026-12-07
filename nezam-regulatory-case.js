@@ -8,17 +8,25 @@
   window.__nezam636RegulatoryCaseLoaded = true;
 
   var PANEL_ID = 'nezam636-regulatory-case-panel';
-  var REQUIRED_ESTABLISHMENT_INQUIRIES = ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
+  var REQUIRED_ESTABLISHMENT_INQUIRIES = window.NezamTaxonomy && typeof window.NezamTaxonomy.getInquiryKeys === 'function'
+    ? window.NezamTaxonomy.getInquiryKeys()
+    : ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
   var lastFormHtml = '';
   var lastFormCaseId = '';
   var lastFormSignature = '';
   var generation = 0;
 
-  var GROUP_LABELS = {
-    GREENHOUSE_MUSHROOM: 'گلخانه و قارچ خوراکی',
-    LIVESTOCK_POULTRY_FISHERIES: 'دام، طیور و شیلات',
-    CLINIC_PHARMACY: 'واحدهای گیاه‌پزشکی'
-  };
+  var GROUP_LABELS = (function () {
+    var result = {};
+    var groups = window.NezamTaxonomy && typeof window.NezamTaxonomy.getApplicantGroups === 'function'
+      ? window.NezamTaxonomy.getApplicantGroups() : [
+        { id: 'GREENHOUSE_MUSHROOM', title: 'گلخانه و قارچ خوراکی' },
+        { id: 'LIVESTOCK_POULTRY_FISHERIES', title: 'دام، طیور و شیلات' },
+        { id: 'CLINIC_PHARMACY', title: 'واحدهای گیاه‌پزشکی' }
+      ];
+    groups.forEach(function (item) { result[item.id] = item.title; });
+    return result;
+  })();
   var REQUESTS = {
     GREENHOUSE_MUSHROOM: [
       { value: 'new', label: 'احداث واحد جدید' },
@@ -139,17 +147,23 @@
     if (!profile.permitGuide || typeof profile.permitGuide !== 'object') profile.permitGuide = {};
     return profile.permitGuide;
   }
-  var PERMIT_STAGES = [
+  function taxonomyOptions(name, fallback) {
+    if (!window.NezamTaxonomy || typeof window.NezamTaxonomy.getCatalog !== 'function') return fallback;
+    return window.NezamTaxonomy.getCatalog(name).map(function (item) {
+      return { value: String(item.id), label: item.title };
+    });
+  }
+  var PERMIT_STAGES = taxonomyOptions('permitStages', [
     { value: 'approval', label: 'موافقت اصولی' },
     { value: 'establishment', label: 'تأسیس' },
     { value: 'operation', label: 'بهره‌برداری' },
     { value: 'existing_operation', label: 'بهره‌برداری موجود' }
-  ];
-  var PERMIT_ACTIONS = [
+  ]);
+  var PERMIT_ACTIONS = taxonomyOptions('permitActions', [
     { value: 'issue', label: 'صدور' }, { value: 'correction', label: 'اصلاح' },
     { value: 'rename', label: 'تغییر نام' }, { value: 'expansion', label: 'توسعه' },
     { value: 'cancel', label: 'ابطال' }
-  ];
+  ]);
   function currentRequest(c) {
     var group = getGroup(c), state = guideState(c);
     if (group !== 'CLINIC_PHARMACY') {
