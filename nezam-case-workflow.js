@@ -59,26 +59,6 @@
     var profile = c && c.regulatoryProfile || {};
     return profile.permitGuide && typeof profile.permitGuide === 'object' ? profile.permitGuide : {};
   }
-  function isExistingOperation(c, guide) {
-    guide = guide || getPermitState(c);
-    return !!(guide.isExistingOperation || guide.permitStage === 'existing_operation' || guide.requestType === 'existing_operation');
-  }
-  function existingOperationPrerequisites(c, guide) {
-    guide = guide || getPermitState(c);
-    var keys = Array.isArray(guide.requiredEstablishmentInquiries) && guide.requiredEstablishmentInquiries.length
-      ? guide.requiredEstablishmentInquiries
-      : (window.NezamRegulatoryRules && typeof window.NezamRegulatoryRules.requiredEstablishmentInquiries === 'function'
-        ? window.NezamRegulatoryRules.requiredEstablishmentInquiries()
-        : ['water','elec','road','gas','env','natres','vet']);
-    var inquiries = c && c.inquiries || {};
-    return {
-      landUseApproved: guide.landUseChangeStatus === 'OK',
-      inquiriesApproved: keys.every(function (key) { return inquiries[key] === 'OK'; }),
-      approvedCount: keys.filter(function (key) { return inquiries[key] === 'OK'; }).length,
-      requiredCount: keys.length,
-      pendingKeys: keys.filter(function (key) { return inquiries[key] !== 'OK'; })
-    };
-  }
   function getNextStep(c) {
     if (!c) return 'sub-info';
     var identityComplete = text(c.name).trim() && text(c.name) !== 'متقاضی جدید' && text(c.nid).trim() &&
@@ -86,17 +66,10 @@
     if (!identityComplete) return 'sub-info';
     var guide = getPermitState(c);
     if (!guide.formFileId || guide.status !== 'generated-and-archived') return 'sub-guide';
-    var existing = isExistingOperation(c, guide);
-    var prerequisites = existing ? existingOperationPrerequisites(c, guide) : null;
-    if (existing && !prerequisites.landUseApproved) return 'sub-guide';
     if (!ARCHIVE_STATS || ARCHIVE_STATS.caseId !== String(c.id) || Number(ARCHIVE_STATS.done || 0) < Number(ARCHIVE_STATS.required || 0)) return 'sub-docs';
-    if (existing) {
-      if (!prerequisites.inquiriesApproved) return 'sub-matrix';
-    } else {
-      var agencies = ['water','elec','road','gas','env','natres','vet'];
-      var inquiries = c.inquiries || {};
-      if (!agencies.every(function (key) { return inquiries[key] && inquiries[key] !== 'NONE'; })) return 'sub-matrix';
-    }
+    var agencies = ['water','elec','road','gas','env','natres','vet'];
+    var inquiries = c.inquiries || {};
+    if (!agencies.every(function (key) { return inquiries[key] && inquiries[key] !== 'NONE'; })) return 'sub-matrix';
     return 'sub-history';
   }
   function completion(c) {
@@ -104,16 +77,12 @@
     var identityComplete = !!(text(c.name).trim() && text(c.name) !== 'متقاضی جدید' &&
       text(c.nid).trim() && text(c.project).trim() && text(c.actType).trim() && Number(c.count || 0) > 0);
     var guide = getPermitState(c);
-    var existing = isExistingOperation(c, guide);
-    var prerequisites = existing ? existingOperationPrerequisites(c, guide) : null;
-    var guideComplete = !!(guide.formFileId && guide.status === 'generated-and-archived' && (!existing || prerequisites.landUseApproved));
+    var guideComplete = !!(guide.formFileId && guide.status === 'generated-and-archived');
     var docsComplete = !!(ARCHIVE_STATS && ARCHIVE_STATS.caseId === String(c.id) &&
       Number(ARCHIVE_STATS.done || 0) >= Number(ARCHIVE_STATS.required || 0));
     var agencies = ['water','elec','road','gas','env','natres','vet'];
     var inquiries = c.inquiries || {};
-    var inquiriesStarted = existing
-      ? !!(prerequisites.landUseApproved && prerequisites.inquiriesApproved)
-      : agencies.every(function (key) { return inquiries[key] && inquiries[key] !== 'NONE'; });
+    var inquiriesStarted = agencies.every(function (key) { return inquiries[key] && inquiries[key] !== 'NONE'; });
     var hasHistory = Array.isArray(c.history) && c.history.length > 1;
     return [true, identityComplete, guideComplete, docsComplete, inquiriesStarted, hasHistory];
   }
@@ -445,17 +414,6 @@
   function init() {
     ensureStyles();
     bind();
-    if (typeof window.toggleCaseInquiryStatus === 'function' && !window.toggleCaseInquiryStatus.__workflowWrapped) {
-      var originalInquiryToggle = window.toggleCaseInquiryStatus;
-      var wrappedInquiryToggle = function () {
-        var result = originalInquiryToggle.apply(this, arguments);
-        updateWorkflow();
-        return result;
-      };
-      wrappedInquiryToggle.__workflowWrapped = true;
-      window.toggleCaseInquiryStatus = wrappedInquiryToggle;
-    }
-    window.updateNezamCaseWorkflow = updateWorkflow;
     renderAll();
     var searchIds = ['adv-search-q','adv-filter-group','adv-filter-entity','adv-filter-status','adv-filter-date'];
     searchIds.forEach(function (id) {
