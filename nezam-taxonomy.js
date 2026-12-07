@@ -186,7 +186,7 @@
     };
   }
 
-  function persist() {
+  function persist(silent) {
     state.updatedAt = new Date().toISOString();
     var payload = {
       schemaVersion: SCHEMA_VERSION,
@@ -195,7 +195,7 @@
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      if (typeof window.showToastMsg === 'function') {
+      if (!silent && typeof window.showToastMsg === 'function') {
         window.showToastMsg('دسته‌بندی‌های مرکزی ذخیره شدند؛ همگام‌سازی ابری طبق روال سامانه انجام می‌شود.');
       }
       return true;
@@ -474,7 +474,7 @@
 
   // Seed the canonical version once; future saves use the established Drive-only
   // sync bridge because the key is part of the existing nezam636_* allow-list.
-  if (!localStorage.getItem(STORAGE_KEY)) persist();
+  if (!localStorage.getItem(STORAGE_KEY)) persist(true);
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', renderPanel);
