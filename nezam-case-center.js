@@ -87,10 +87,29 @@
     var guide = c && c.regulatoryProfile && c.regulatoryProfile.permitGuide;
     return !!(guide && guide.formFileId && guide.status === 'generated-and-archived');
   }
+  function requiredInquiryKeys() {
+    return window.NezamTaxonomy && typeof window.NezamTaxonomy.getInquiryKeys === 'function'
+      ? window.NezamTaxonomy.getInquiryKeys()
+      : ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
+  }
   function inquiryProgress(c) {
-    var keys = ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
+    var keys = requiredInquiryKeys();
     var data = c && c.inquiries || {};
     return keys.filter(function (key) { return data[key] && data[key] !== 'NONE'; }).length;
+  }
+  function existingOperationInquiryStatus(c) {
+    var keys = requiredInquiryKeys();
+    var data = c && c.inquiries || {};
+    var approved = keys.filter(function (key) { return data[key] === 'OK'; });
+    var rejected = keys.filter(function (key) { return data[key] === 'REJ'; });
+    var pending = keys.filter(function (key) { return data[key] !== 'OK' && data[key] !== 'REJ'; });
+    return {
+      required: keys.length,
+      approved: approved.length,
+      rejected: rejected.length,
+      pending: pending.length,
+      allApproved: approved.length === keys.length
+    };
   }
   function permitGuideState(c) {
     return c && c.regulatoryProfile && c.regulatoryProfile.permitGuide &&
@@ -119,7 +138,10 @@
     if (!guideComplete(c)) return 'sub-guide';
     if (isExistingOperationCase(c) && !existingOperationLandUseReady(c)) return 'sub-guide';
     if (!documentsComplete(c)) return 'sub-docs';
-    if (isExistingOperationCase(c)) return 'sub-history';
+    if (isExistingOperationCase(c)) {
+      if (!existingOperationInquiryStatus(c).allApproved) return 'sub-matrix';
+      return 'sub-history';
+    }
     if (inquiryProgress(c) < 7) return 'sub-matrix';
     return 'sub-history';
   }
@@ -367,10 +389,18 @@
         : fa(archive.done) + ' از ' + fa(archive.required) + ' مدرک · ' + fa(archive.missing || 0) + ' نقص';
     }
     if (id === 'sub-matrix') {
-      if (isExistingOperationCase(c)) return 'در مسیر بهره‌برداری موجود، استعلام‌های مرحله تأسیس جزو این گردش‌کار نیستند';
+      if (isExistingOperationCase(c)) {
+        var inquiryStatus = existingOperationInquiryStatus(c);
+        return fa(inquiryStatus.approved) + ' از ' + fa(inquiryStatus.required) + ' استعلام با پاسخ مثبت' +
+          (inquiryStatus.rejected ? ' · ' + fa(inquiryStatus.rejected) + ' رد/نقص' : '') +
+          (inquiryStatus.pending ? ' · ' + fa(inquiryStatus.pending) + ' در انتظار تعیین تکلیف' : '');
+      }
       return fa(inquiryProgress(c)) + ' از ۷ وضعیت ثبت شده';
     }
-    if (id === 'sub-history') return fa((c.history || []).length) + ' سابقه ثبت‌شده';
+    if (id === 'sub-history') {
+      if (isExistingOperationCase(c) && !existingOperationInquiryStatus(c).allApproved) return 'پس از تأیید همه استعلام‌های مرحله تأسیس';
+      return fa((c.history || []).length) + ' سابقه ثبت‌شده';
+    }
     return '';
   }
 
@@ -402,8 +432,8 @@
           stepId === 'sub-info' ? infoComplete(c) :
           stepId === 'sub-guide' ? guideComplete(c) :
           stepId === 'sub-docs' ? documentsComplete(c) :
-          stepId === 'sub-matrix' ? (isExistingOperationCase(c) || inquiryProgress(c) === 7) :
-          stepId === 'sub-history' ? !!(c && c.history && c.history.length > 1) : false;
+          stepId === 'sub-matrix' ? (isExistingOperationCase(c) ? existingOperationInquiryStatus(c).allApproved : inquiryProgress(c) === 7) :
+          stepId === 'sub-history' ? (!!(c && c.history && c.history.length > 1) && (!isExistingOperationCase(c) || (guideComplete(c) && existingOperationLandUseReady(c) && documentsComplete(c) && existingOperationInquiryStatus(c).allApproved))) : false;
         stateText.textContent = complete ? '✓' : '';
       }
     });
@@ -424,32 +454,27 @@
     if (!STEPS.some(function (step) { return step.id === id; })) return;
     var currentCase = activeCase();
     if (currentCase && isExistingOperationCase(currentCase)) {
-      if (id === 'sub-matrix') {
-        if (typeof window.showToastMsg === 'function') window.showToastMsg('استعلام‌های مرحله تأسیس در مسیر بهره‌برداری موجود مطالبه نمی‌شوند؛ پس از تغییر کاربری، چک‌لیست معمول بهره‌برداری را تکمیل کنید.', false);
-        go(documentsComplete(currentCase) ? 'sub-history' : 'sub-docs');
-        return;
-      }
-      if (id === 'sub-docs' && (!guideComplete(currentCase) || !existingOperationLandUseReady(currentCase))) {
-        if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا فرم «بهره‌برداری موجود» را در راهنمای مجوز ایجاد کنید و نتیجه مثبت تغییر کاربری را ثبت نمایید؛ سپس مدارک بهره‌برداری را بارگذاری کنید.', true);
-        go('sub-guide');
-        return;
-      }
-      if (id === 'sub-history') {
-        if (!guideComplete(currentCase)) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا راهنمای بهره‌برداری موجود را تکمیل و در پرونده بایگانی کنید.', true);
+      if (id === 'sub-docs' || id === 'sub-matrix' || id === 'sub-history') {
+        if (!guideComplete(currentCase) || !existingOperationLandUseReady(currentCase)) {
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا راهنمای بهره‌برداری موجود را تکمیل و نتیجه مثبت تغییر کاربری را ثبت کنید.', true);
           go('sub-guide');
           return;
         }
-        if (!existingOperationLandUseReady(currentCase)) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('تا پیش از ثبت نتیجه مثبت تغییر کاربری، ادامه مسیر بهره‌برداری موجود امکان‌پذیر نیست.', true);
-          go('sub-guide');
-          return;
-        }
+      }
+      if (id === 'sub-matrix' || id === 'sub-history') {
         if (!documentsComplete(currentCase)) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا مدارک چک‌لیست معمول بهره‌برداری را در Google Drive پرونده تکمیل کنید.', true);
+          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا مدارک تغییر کاربری و پاسخ‌های استعلام مرحله تأسیس را در بایگانی Google Drive پرونده تکمیل کنید.', true);
           go('sub-docs');
           return;
         }
+      }
+      if (id === 'sub-history' && !existingOperationInquiryStatus(currentCase).allApproved) {
+        var inquiryStatus = existingOperationInquiryStatus(currentCase);
+        if (typeof window.showToastMsg === 'function') {
+          window.showToastMsg('ادامه مسیر متوقف است: ' + fa(inquiryStatus.approved) + ' از ' + fa(inquiryStatus.required) + ' استعلام پاسخ مثبت دارد. پاسخ منتظر یا مخالفت/نقص، تأیید محسوب نمی‌شود.', true);
+        }
+        go('sub-matrix');
+        return;
       }
     }
     if (id !== 'sub-list' && id !== 'sub-matrix' && !activeCase()) {
@@ -642,6 +667,9 @@
     if (original.toggleInquiry) {
       window.toggleCaseInquiryStatus = function () {
         var result = original.toggleInquiry.apply(this, arguments);
+        if (typeof window.refreshNezamExistingOperationState === 'function') {
+          window.refreshNezamExistingOperationState(activeCase());
+        }
         window.setTimeout(render, 0);
         return result;
       };
