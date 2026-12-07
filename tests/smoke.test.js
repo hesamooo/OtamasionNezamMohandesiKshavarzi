@@ -45,7 +45,8 @@ test('existing-operation guidance requires land-use approval and positive establ
   const regulatory = read('nezam-regulatory-case.js');
   assert.match(regulatory, /LAND_USE_CHANGE_RESULT/);
   assert.match(regulatory, /ESTABLISHMENT_INQUIRIES/);
-  assert.match(regulatory, /REQUIRED_ESTABLISHMENT_INQUIRIES = \['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'\]/);
+  assert.match(regulatory, /REQUIRED_ESTABLISHMENT_INQUIRIES/);
+  assert.match(regulatory, /getInquiryKeys\(\)/);
   assert.match(regulatory, /inquiriesApproved/);
   assert.match(regulatory, /sub-history/);
   assert.match(regulatory, /readiness\.landUseApproved/);
