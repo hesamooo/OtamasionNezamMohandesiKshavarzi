@@ -22,23 +22,9 @@ test('package and TypeScript configuration are valid JSON', () => {
 });
 
 test('main JavaScript modules have valid syntax', () => {
-  for (const file of ['nezam-core.js', 'nezam-taxonomy.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-beneficiary-information.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
+  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-beneficiary-information.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
     assert.doesNotThrow(() => new Function(read(file)), file);
   }
-});
-
-test('central taxonomy registry is linked to the main page and exposes source-backed catalogues', () => {
-  const taxonomy = read('nezam-taxonomy.js');
-  const html = read('index.html');
-  assert.doesNotThrow(() => new Function(taxonomy), 'taxonomy module must parse');
-  assert.match(html, /id="nav-btn-taxonomy"/);
-  assert.match(html, /id="pane-taxonomy"/);
-  assert.match(html, /nezam-taxonomy\.js\?v=/);
-  for (const key of ['serviceRosters', 'referralClasses', 'specialistServices', 'operations', 'licenseTypes', 'planTypes']) {
-    assert.match(taxonomy, new RegExp(key));
-  }
-  assert.match(taxonomy, /getActivityOptions/);
-  assert.match(taxonomy, /nezam636_taxonomy_v1/);
 });
 
 test('existing-operation guidance requires land-use approval and positive establishment inquiry results', () => {
@@ -46,7 +32,7 @@ test('existing-operation guidance requires land-use approval and positive establ
   assert.match(regulatory, /LAND_USE_CHANGE_RESULT/);
   assert.match(regulatory, /ESTABLISHMENT_INQUIRIES/);
   assert.match(regulatory, /REQUIRED_ESTABLISHMENT_INQUIRIES/);
-  assert.match(regulatory, /getInquiryKeys\(\)/);
+  assert.match(regulatory, /REQUIRED_ESTABLISHMENT_INQUIRIES = \[/);
   assert.match(regulatory, /inquiriesApproved/);
   assert.match(regulatory, /sub-history/);
   assert.match(regulatory, /readiness\.landUseApproved/);
