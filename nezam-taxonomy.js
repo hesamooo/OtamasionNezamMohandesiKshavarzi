@@ -126,6 +126,19 @@
       { id: 'monitoring', title: 'نظارت مرحله‌ای / مستمر' },
       { id: 'compliance', title: 'بررسی انطباق و رفع نقص' }
     ],
+    permitStages: [
+      { id: 'approval', title: 'موافقت اصولی' },
+      { id: 'establishment', title: 'تأسیس' },
+      { id: 'operation', title: 'بهره‌برداری' },
+      { id: 'existing_operation', title: 'بهره‌برداری موجود' }
+    ],
+    permitActions: [
+      { id: 'issue', title: 'صدور' },
+      { id: 'correction', title: 'اصلاح' },
+      { id: 'rename', title: 'تغییر نام' },
+      { id: 'expansion', title: 'توسعه' },
+      { id: 'cancel', title: 'ابطال' }
+    ],
     documentStatuses: [
       { id: 'NOT_RECEIVED', title: 'دریافت نشده' },
       { id: 'RECEIVED', title: 'دریافت شده' },
@@ -361,6 +374,8 @@
           renderCatalogCard('operations', 'نوع عملیات', 'شناسه‌های عملیات همان فرم مرجع.') +
           renderCatalogCard('licenseTypes', 'نوع مجوز', 'گزینه‌های نوع مجوز در فرم مرجع؛ مستقل از نوع عملیات.') +
           renderCatalogCard('planTypes', 'طبقه‌بندی طرح', 'طبقه‌بندی‌های اصلی فرم مرجع.') +
+          renderCatalogCard('permitStages', 'مرحله مجوز در اتوماسیون', 'مراحل گردش‌کار داخلی؛ مستقل از شناسه نوع مجوز در فرم مرجع.') +
+          renderCatalogCard('permitActions', 'عملیات روی مجوز', 'عملیات اجرایی مورد استفاده در فرم راهنمای مجوز.') +
           renderCatalogCard('caseStatuses', 'وضعیت پرونده', 'وضعیت‌های مورد استفاده در اتوماسیون فعلی.') +
           renderCatalogCard('inquiryAgencies', 'مراجع استعلام', 'هفت مرجع موجود در ماتریس پیگیری دفتر.') +
           renderCatalogCard('inquiryStatuses', 'وضعیت استعلام', 'وضعیت‌های فعلی ماتریس استعلام؛ «در انتظار» معادل تعیین تکلیف نیست.') +
