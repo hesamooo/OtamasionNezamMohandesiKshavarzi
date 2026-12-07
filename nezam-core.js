@@ -1232,12 +1232,20 @@ function populateActivityDropdownByGroup(selectedGroup, selectedActKey) {
   var actSel = document.getElementById("c-act-type");
   if (!actSel) return;
   var html = "";
-  for (var k in ACT_SPECS) {
-    if (!Object.prototype.hasOwnProperty.call(ACT_SPECS, k)) continue;
-    var sp = ACT_SPECS[k] || {};
-    if (!selectedGroup || sp.mainGroup === selectedGroup) {
-      html += '<option value="' + escapeHtmlCore(k) + '" ' + (k === selectedActKey ? "selected" : "") + '>' +
-        escapeHtmlCore(sp.title) + ' (واحد: ' + escapeHtmlCore(sp.unit) + ')</option>';
+  // بانک مرکزی دسته‌بندی مرجع فعالیت است؛ در نبود ماژول، سازگاری با روش قبلی حفظ می‌شود.
+  if (window.NezamTaxonomy && typeof window.NezamTaxonomy.getActivityOptions === "function") {
+    window.NezamTaxonomy.getActivityOptions(selectedGroup).forEach(function (item) {
+      html += '<option value="' + escapeHtmlCore(item.id) + '" ' + (item.id === selectedActKey ? "selected" : "") + '>' +
+        escapeHtmlCore(item.title) + ' (واحد: ' + escapeHtmlCore(item.unit) + ')</option>';
+    });
+  } else {
+    for (var k in ACT_SPECS) {
+      if (!Object.prototype.hasOwnProperty.call(ACT_SPECS, k)) continue;
+      var sp = ACT_SPECS[k] || {};
+      if (!selectedGroup || sp.mainGroup === selectedGroup) {
+        html += '<option value="' + escapeHtmlCore(k) + '" ' + (k === selectedActKey ? "selected" : "") + '>' +
+          escapeHtmlCore(sp.title) + ' (واحد: ' + escapeHtmlCore(sp.unit) + ')</option>';
+      }
     }
   }
   actSel.innerHTML = html;
