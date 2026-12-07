@@ -8,6 +8,7 @@
   window.__nezam636RegulatoryCaseLoaded = true;
 
   var PANEL_ID = 'nezam636-regulatory-case-panel';
+  var REQUIRED_ESTABLISHMENT_INQUIRIES = ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
   var lastFormHtml = '';
   var lastFormCaseId = '';
   var lastFormSignature = '';
@@ -223,6 +224,23 @@
     return state.landUseChangeStatus === 'OK';
   }
 
+  function getExistingOperationReadiness(c) {
+    var state = guideState(c);
+    var inquiries = c && c.inquiries || {};
+    var approved = REQUIRED_ESTABLISHMENT_INQUIRIES.filter(function (key) { return inquiries[key] === 'OK'; });
+    var rejected = REQUIRED_ESTABLISHMENT_INQUIRIES.filter(function (key) { return inquiries[key] === 'REJ'; });
+    var pending = REQUIRED_ESTABLISHMENT_INQUIRIES.filter(function (key) { return inquiries[key] !== 'OK' && inquiries[key] !== 'REJ'; });
+    return {
+      landUseApproved: state.landUseChangeStatus === 'OK',
+      inquiryCount: REQUIRED_ESTABLISHMENT_INQUIRIES.length,
+      approvedInquiryKeys: approved,
+      rejectedInquiryKeys: rejected,
+      pendingInquiryKeys: pending,
+      inquiriesApproved: approved.length === REQUIRED_ESTABLISHMENT_INQUIRIES.length,
+      readyForNormalOperationSteps: state.landUseChangeStatus === 'OK' && approved.length === REQUIRED_ESTABLISHMENT_INQUIRIES.length
+    };
+  }
+
   function renderExistingOperationControls(c) {
     var request = currentRequest(c);
     var visible = isExistingOperationRequest(c, request);
@@ -235,12 +253,13 @@
     if (control) control.hidden = !visible;
     if (referenceControl) referenceControl.hidden = !visible;
     if (hint) {
+      var readiness = getExistingOperationReadiness(c);
       hint.hidden = !visible;
-      hint.textContent = visible
-        ? (isLandUseChangeApproved(c)
-          ? 'نتیجه تغییر کاربری ثبت شده است. اکنون مدارک و اقدامات معمول مرحله بهره‌برداری را مطابق چک‌لیست همین پرونده تکمیل کنید.'
-          : 'پیش‌نیاز اجباری: ابتدا نتیجه مثبت تغییر کاربری از امور اراضی دریافت و در همین قسمت ثبت کنید. تا پیش از آن، ادامه مسیر بهره‌برداری موجود فعال نمی‌شود.')
-        : '';
+      hint.textContent = !visible ? '' : (!readiness.landUseApproved
+        ? 'پیش‌نیاز اول: ابتدا نتیجه مثبت تغییر کاربری از امور اراضی را دریافت و در پرونده ثبت کنید. پس از آن، تمام استعلام‌های لازم مرحله تأسیس باید تعیین تکلیف شوند.'
+        : 'پیش‌نیاز دوم: تمام استعلام‌های لازم مرحله تأسیس باید پاسخ مثبت و ثبت‌شده داشته باشند. وضعیت فعلی: ' + readiness.approvedInquiryKeys.length + ' از ' + readiness.inquiryCount + ' استعلام تأیید شده.' +
+          (readiness.rejectedInquiryKeys.length ? ' پاسخ رد/نقص وجود دارد و تا رفع مانع، عبور به مراحل بعدی مجاز نیست.' : '') +
+          (readiness.pendingInquiryKeys.length ? ' استعلام‌های ارسال‌نشده یا منتظر پاسخ هنوز تعیین تکلیف نشده‌اند.' : ' همه استعلام‌ها تأیید شده‌اند؛ اکنون مراحل معمول بهره‌برداری ادامه می‌یابد.'));
     }
     if (status) status.value = state.landUseChangeStatus || 'NONE';
     if (reference) reference.value = state.landUseChangeReference || '';
@@ -464,7 +483,8 @@
     add('WATER_SOURCE', 'مدارک و مشخصات منبع تأمین آب', 'مدارک عمومی', true);
     if (req.isExistingOperation || stage === 'existing_operation') {
       add('LAND_USE_CHANGE_RESULT', 'نتیجه مثبت و نامه تأیید تغییر کاربری از امور اراضی؛ پیش‌نیاز اجباری و نخست این درخواست', '۱. پیش‌نیاز تغییر کاربری', true);
-      add('COLOR_MAP', 'نقشه سه‌رنگ وضعیت موجود، محدوده اجرای طرح و محدوده زمین', '۲. مدارک معمول بهره‌برداری', true);
+      add('ESTABLISHMENT_INQUIRIES', 'پاسخ تمام استعلام‌های لازم مرحله تأسیس؛ وضعیت هر مرجع باید در ماتریس پرونده ثبت و نتیجه آن تأیید و تعیین تکلیف شده باشد', '۲. استعلام‌های مرحله تأسیس', true);
+      add('COLOR_MAP', 'نقشه سه‌رنگ وضعیت موجود، محدوده اجرای طرح و محدوده زمین', '۳. مدارک معمول بهره‌برداری', true);
       if (group !== 'CLINIC_PHARMACY') {
         add('CONSULTANT_FIVE_STAGE', 'نظریه و گزارش پنج‌مرحله‌ای مشاور از مراحل اجرای طرح تا بهره‌برداری', '۲. مدارک معمول بهره‌برداری', true);
       }
@@ -582,11 +602,20 @@
         expectedOutput: 'نتیجه مثبت تغییر کاربری در پرونده ثبت و تأیید شود.',
         blockers: 'دریافت نشدن نتیجه، رد درخواست یا وجود نقص در تغییر کاربری؛ در این حالت مسیر متوقف می‌ماند.',
         requiredDocuments: ['نامه یا نتیجه رسمی و مثبت تغییر کاربری از امور اراضی']
+      },
+      {
+        title: '۲. اخذ و تعیین تکلیف تمام استعلام‌های لازم مرحله تأسیس',
+        applicantAction: 'پس از ثبت نتیجه مثبت تغییر کاربری، پاسخ تمام استعلام‌های لازم برای صدور پروانه تأسیس را از مراجع مربوط دریافت و ارائه کنید. وضعیت هر هفت مرجع موجود در ماتریس استعلام دفتر باید در پرونده ثبت شود؛ پاسخ منتظر یا مخالفت/نقص، تأیید محسوب نمی‌شود و تا رفع مانع یا ثبت نتیجه نهایی مسیر متوقف می‌ماند.',
+        authority: 'مراجع ذی‌ربط استعلام در ماتریس پرونده و دفتر خدمات کشاورزی شهرستان خفر',
+        officeCheck: 'کنترل وضعیت آب، برق، راهداری، گاز، محیط زیست، منابع طبیعی و دامپزشکی؛ هیچ موردی نباید ارسال‌نشده، منتظر پاسخ یا دارای مخالفت/نقصِ رفع‌نشده باقی بماند.',
+        expectedOutput: 'تمام استعلام‌های لازم دارای پاسخ مثبت ثبت‌شده و پرونده برای ادامه مراحل معمول بهره‌برداری آماده باشد.',
+        blockers: 'نتیجه تغییر کاربری تأیید نشده، استعلام ناقص/منتظر پاسخ است، یا پاسخ منفی/دارای نقص هنوز رفع و تعیین تکلیف نهایی نشده است.',
+        requiredDocuments: ['پاسخ استعلام آب', 'پاسخ استعلام برق', 'پاسخ استعلام راهداری', 'پاسخ استعلام گاز', 'پاسخ استعلام محیط زیست', 'پاسخ استعلام منابع طبیعی', 'پاسخ استعلام دامپزشکی']
       }
     ];
     if (group === 'CLINIC_PHARMACY') {
       steps.push({
-        title: '۲. تکمیل الزامات اختصاصی بهره‌برداری واحد گیاه‌پزشکی',
+        title: '۳. تکمیل الزامات اختصاصی بهره‌برداری واحد گیاه‌پزشکی',
         applicantAction: 'فرم و مدارک اختصاصی همان نوع واحد (کلینیک، داروخانه، آزمایشگاه یا سایر واحدهای مشمول)، مدارک مسئول فنی و شرایط محل را مطابق ضوابط مربوط ارائه کنید. فرم‌ها و شرایط واحدهای مختلف را با یکدیگر جایگزین نکنید.',
         authority: 'مرجع صادرکننده مجوز واحدهای گیاه‌پزشکی و مراجع تخصصی ذی‌ربط',
         officeCheck: 'تطبیق نوع واحد با فرم صحیح، مدارک مسئول فنی، شرایط محل و چک‌لیست تخصصی',
@@ -596,7 +625,7 @@
       });
     } else {
       steps.push({
-        title: '۲. کنترل نقشه و مستندات فنی واحد موجود',
+        title: '۳. کنترل نقشه و مستندات فنی واحد موجود',
         applicantAction: 'نقشه سه‌رنگ وضعیت موجود، محدوده زمین و محدوده اجرای طرح را مطابق چک‌لیست ارائه کنید. مدارک فنی باید وضع واقعی واحد را نشان دهد؛ داشتن پروانه تأسیس در این مسیر پیش‌نیاز نیست.',
         authority: 'دفتر خدمات کشاورزی، مشاور طرح و کارشناس بررسی‌کننده',
         officeCheck: 'تطبیق نقشه و مستندات با وضع موجود، ظرفیت و مشخصات واحد',
@@ -605,7 +634,7 @@
         requiredDocuments: baseDocs
       });
       steps.push({
-        title: '۳. تکمیل گزارش مشاور، بازدید کارشناس و تعهدنامه',
+        title: '۴. تکمیل گزارش مشاور، بازدید کارشناس و تعهدنامه',
         applicantAction: 'نظریه و گزارش پنج‌مرحله‌ای مشاور، گزارش بازدید کارشناس و تعهدنامه محضری ۱۶ بندی امضاشده را مطابق ضوابط همین نوع واحد ارائه کنید.',
         authority: 'مشاور ذی‌صلاح، کارشناس بازدید و دفترخانه اسناد رسمی',
         officeCheck: 'کنترل گزارش‌های مشاور و کارشناس و تطبیق تعهدنامه با فرم موردنیاز',
@@ -615,7 +644,7 @@
       });
     }
     steps.push({
-      title: group === 'CLINIC_PHARMACY' ? '۳. بازدید نهایی و صدور پروانه بهره‌برداری' : '۴. بازدید نهایی، رفع نقص و صدور پروانه بهره‌برداری',
+      title: group === 'CLINIC_PHARMACY' ? '۴. بازدید نهایی و صدور پروانه بهره‌برداری' : '۵. بازدید نهایی، رفع نقص و صدور پروانه بهره‌برداری',
       applicantAction: 'برای بازدید نهایی و بررسی شرایط واقعی واحد همکاری کنید و هر نقصی را که به‌صورت رسمی اعلام می‌شود برطرف نمایید.',
       authority: 'کارشناس بازدید و مرجع صادرکننده پروانه بهره‌برداری',
       officeCheck: 'کنترل انطباق واحد موجود با ضوابط و مستندات مرحله بهره‌برداری و ثبت نتیجه بررسی',
@@ -1461,7 +1490,10 @@
         : (request.stage || state.permitStage || '');
       state.requestType = request.value;
       state.isExistingOperation = !!request.isExistingOperation;
-      if (request.isExistingOperation && !state.landUseChangeStatus) state.landUseChangeStatus = 'NONE';
+      if (request.isExistingOperation) {
+        state.requiredEstablishmentInquiries = REQUIRED_ESTABLISHMENT_INQUIRIES.slice();
+        if (!state.landUseChangeStatus) state.landUseChangeStatus = 'NONE';
+      }
       state.question = formQuestion;
       state.activityKey = metrics.activity.key;
       state.activityTitle = metrics.activity.title;
@@ -1723,6 +1755,10 @@
     return old;
   }
 
+  window.NezamRegulatoryRules = {
+    requiredEstablishmentInquiries: function () { return REQUIRED_ESTABLISHMENT_INQUIRIES.slice(); },
+    getExistingOperationReadiness: getExistingOperationReadiness
+  };
   window.renderNezamRegulatoryCasePanel = function (c) { render(c); };
   window.collectNezamRegulatoryProfileFromForm = collect;
   window.updateNezamRegulatoryCaseEstimate = function () { renderTechnical(getCase()); };
