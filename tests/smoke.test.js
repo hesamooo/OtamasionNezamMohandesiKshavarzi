@@ -43,14 +43,13 @@ test('central taxonomy registry is linked to the main page and exposes source-ba
 
 test('existing-operation guidance requires land-use approval and positive establishment inquiry results', () => {
   const regulatory = read('nezam-regulatory-case.js');
-  const workflow = read('nezam-case-workflow.js');
   assert.match(regulatory, /LAND_USE_CHANGE_RESULT/);
   assert.match(regulatory, /ESTABLISHMENT_INQUIRIES/);
   assert.match(regulatory, /REQUIRED_ESTABLISHMENT_INQUIRIES = \['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'\]/);
   assert.match(regulatory, /inquiriesApproved/);
   assert.match(regulatory, /sub-history/);
-  assert.match(workflow, /guide\.landUseChangeStatus === 'OK'/);
-  assert.match(workflow, /inquiries\[key\] === 'OK'/);
+  assert.match(regulatory, /readiness\.landUseApproved/);
+  assert.match(regulatory, /readiness\.inquiriesApproved/);
 });
 
 test('inline scripts in index.html have valid syntax', () => {
