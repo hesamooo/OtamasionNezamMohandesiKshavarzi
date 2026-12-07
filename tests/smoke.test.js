@@ -51,6 +51,12 @@ test('existing-operation guidance requires land-use approval and positive establ
   assert.match(regulatory, /sub-history/);
   assert.match(regulatory, /readiness\.landUseApproved/);
   assert.match(regulatory, /readiness\.inquiriesApproved/);
+  assert.match(regulatory, /refreshNezamExistingOperationState/);
+  const caseCenter = read('nezam-case-center.js');
+  assert.match(caseCenter, /existingOperationInquiryStatus/);
+  assert.match(caseCenter, /!existingOperationInquiryStatus\(currentCase\)\.allApproved/);
+  assert.match(caseCenter, /id === 'sub-matrix'/);
+  assert.match(caseCenter, /refreshNezamExistingOperationState/);
 });
 
 test('inline scripts in index.html have valid syntax', () => {
