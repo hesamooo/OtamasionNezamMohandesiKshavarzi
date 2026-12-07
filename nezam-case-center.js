@@ -88,9 +88,7 @@
     return !!(guide && guide.formFileId && guide.status === 'generated-and-archived');
   }
   function requiredInquiryKeys() {
-    return window.NezamTaxonomy && typeof window.NezamTaxonomy.getInquiryKeys === 'function'
-      ? window.NezamTaxonomy.getInquiryKeys()
-      : ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
+    return ['water', 'elec', 'road', 'gas', 'env', 'natres', 'vet'];
   }
   function inquiryProgress(c) {
     var keys = requiredInquiryKeys();
