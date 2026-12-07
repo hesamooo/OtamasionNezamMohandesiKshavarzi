@@ -667,6 +667,9 @@
     if (original.toggleInquiry) {
       window.toggleCaseInquiryStatus = function () {
         var result = original.toggleInquiry.apply(this, arguments);
+        if (typeof window.refreshNezamExistingOperationState === 'function') {
+          window.refreshNezamExistingOperationState(activeCase());
+        }
         window.setTimeout(render, 0);
         return result;
       };
