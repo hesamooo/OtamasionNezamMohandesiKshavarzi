@@ -462,7 +462,7 @@
         result.priority = meta.priority; result.assignee = meta.assignee; result.deadline = meta.deadline;
         result.method = meta.method; result.classification = meta.classification;
         result.registeredAt = existing && existing.registeredAt ? existing.registeredAt : null;
-        result.registeredDate = existing && existing.registeredDate ? existing.registeredDate : today();
+        result.registeredDate = existing ? (existing.registeredDate || "") : today();
         result.activityLog = existing && Array.isArray(existing.activityLog) ? existing.activityLog.slice() : [];
         result.lastActionAt = existing && existing.lastActionAt ? existing.lastActionAt : null;
         if (isIn && !bodyText) result.body = "";
@@ -496,8 +496,10 @@
         var saved = findLetter(String(window.currentPreviewLetterId || oldId || ""));
         if (!saved) return result;
         if (!oldId && !saved.registryNo) saved.registryNo = val("l-registry-no") || nextRegistryNo();
-        if (!saved.registeredAt) saved.registeredAt = Date.now();
-        if (!saved.registeredDate) saved.registeredDate = today();
+        if (!oldId) {
+          if (!saved.registeredAt) saved.registeredAt = Date.now();
+          if (!saved.registeredDate) saved.registeredDate = today();
+        }
         if (!Array.isArray(saved.activityLog)) saved.activityLog = [];
         if (!oldId && !saved.activityLog.length) addLog(saved, "ثبت اولیه در دفتر اندیکاتور", "مکاتبه در دبیرخانه ثبت شد.", "");
         else if (oldId) {
