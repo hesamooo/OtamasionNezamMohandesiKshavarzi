@@ -134,14 +134,45 @@
     if (!c) return 'sub-list';
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
-    if (isExistingOperationCase(c) && !existingOperationLandUseReady(c)) return 'sub-guide';
-    if (!documentsComplete(c)) return 'sub-docs';
+
+    // بهره‌برداری موجود: تغییر کاربری ← هفت استعلام مثبت ← مدارک معمول بهره‌برداری.
     if (isExistingOperationCase(c)) {
+      if (!existingOperationLandUseReady(c)) return 'sub-guide';
       if (!existingOperationInquiryStatus(c).allApproved) return 'sub-matrix';
-      return 'sub-history';
     }
-    if (inquiryProgress(c) < 7) return 'sub-matrix';
+
+    if (!documentsComplete(c)) return 'sub-docs';
+    if (!isExistingOperationCase(c) && inquiryProgress(c) < 7) return 'sub-matrix';
     return 'sub-history';
+  }
+
+  function getExistingOperationNavigationBlock(c, targetId) {
+    if (!c || !isExistingOperationCase(c)) return null;
+
+    if (['sub-docs', 'sub-matrix', 'sub-history'].indexOf(targetId) !== -1 &&
+        (!guideComplete(c) || !existingOperationLandUseReady(c))) {
+      return {
+        target: 'sub-guide',
+        message: 'ابتدا راهنمای بهره‌برداری موجود را تکمیل و نتیجه مثبت تغییر کاربری را ثبت کنید.'
+      };
+    }
+
+    if (['sub-docs', 'sub-history'].indexOf(targetId) !== -1 &&
+        !existingOperationInquiryStatus(c).allApproved) {
+      return {
+        target: 'sub-matrix',
+        message: 'تا دریافت پاسخ مثبت هر هفت استعلام مرحله تأسیس، ورود به مدارک و مراحل معمول بهره‌برداری مجاز نیست.'
+      };
+    }
+
+    if (targetId === 'sub-history' && !documentsComplete(c)) {
+      return {
+        target: 'sub-docs',
+        message: 'پس از تأیید هفت استعلام، ابتدا مدارک معمول مرحله بهره‌برداری را تکمیل کنید.'
+      };
+    }
+
+    return null;
   }
 
   function buildShell() {
@@ -451,27 +482,11 @@
   function go(id) {
     if (!STEPS.some(function (step) { return step.id === id; })) return;
     var currentCase = activeCase();
-    if (currentCase && isExistingOperationCase(currentCase)) {
-      if (id === 'sub-docs' || id === 'sub-matrix' || id === 'sub-history') {
-        if (!guideComplete(currentCase) || !existingOperationLandUseReady(currentCase)) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا راهنمای بهره‌برداری موجود را تکمیل و نتیجه مثبت تغییر کاربری را ثبت کنید.', true);
-          go('sub-guide');
-          return;
-        }
-      }
-      if (id === 'sub-matrix' || id === 'sub-history') {
-        if (!documentsComplete(currentCase)) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا مدارک تغییر کاربری و پاسخ‌های استعلام مرحله تأسیس را در بایگانی Google Drive پرونده تکمیل کنید.', true);
-          go('sub-docs');
-          return;
-        }
-      }
-      if (id === 'sub-history' && !existingOperationInquiryStatus(currentCase).allApproved) {
-        var inquiryStatus = existingOperationInquiryStatus(currentCase);
-        if (typeof window.showToastMsg === 'function') {
-          window.showToastMsg('ادامه مسیر متوقف است: ' + fa(inquiryStatus.approved) + ' از ' + fa(inquiryStatus.required) + ' استعلام پاسخ مثبت دارد. پاسخ منتظر یا مخالفت/نقص، تأیید محسوب نمی‌شود.', true);
-        }
-        go('sub-matrix');
+    if (currentCase) {
+      var navigationBlock = getExistingOperationNavigationBlock(currentCase, id);
+      if (navigationBlock) {
+        if (typeof window.showToastMsg === 'function') window.showToastMsg(navigationBlock.message, true);
+        go(navigationBlock.target);
         return;
       }
     }

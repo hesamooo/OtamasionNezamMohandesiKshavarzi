@@ -190,26 +190,75 @@ function authorizeNezamSecurity() {
 function getCaseFolder_(payload, createIfMissing) {
   const root = getOrCreateRootFolder();
   const caseId = String(payload.caseId || "").trim();
-  if (!caseId || caseId.length > 160) throw new Error("شناسه پرونده معتبر نیست.");
-
-  const tag = CASE_FOLDER_TAG + caseId;
-  const folders = root.getFolders();
-  while (folders.hasNext()) {
-    const folder = folders.next();
-    const description = String(folder.getDescription() || "");
-    if (description.indexOf(tag) === 0 || description.indexOf("\n" + tag) !== -1) return folder;
+  if (!caseId || caseId.length > 160 || /[\r\n]/.test(caseId)) {
+    throw new Error("شناسه پرونده معتبر نیست.");
   }
 
+  const tag = CASE_FOLDER_TAG + caseId;
   const fullName = safeDriveName_(payload.fullName, "متقاضی");
   const nationalCode = safeDriveName_(payload.nationalCode, "بدون_شناسه");
   const folderName = (fullName + "_" + nationalCode).slice(0, 180);
-  const matches = root.getFoldersByName(folderName);
-  let folder = matches.hasNext() ? matches.next() : null;
-  if (!folder && createIfMissing) folder = root.createFolder(folderName);
+  const legacyCandidates = [];
+  let hasTaggedFolderWithSameName = false;
+  const folders = root.getFolders();
+
+  while (folders.hasNext()) {
+    const folder = folders.next();
+    if (typeof folder.isTrashed === "function" && folder.isTrashed()) continue;
+
+    const description = String(folder.getDescription() || "");
+    const descriptionLines = description.split(/\r?\n/).map(function(line) { return line.trim(); });
+    const caseTags = descriptionLines.filter(function(line) {
+      return line.indexOf(CASE_FOLDER_TAG) === 0;
+    });
+
+    if (descriptionLines.indexOf(tag) !== -1) {
+      if (caseTags.length > 1) {
+        throw new Error("پوشه بایگانی قدیمی به چند شناسه پرونده متصل شده است. برای جلوگیری از اختلاط مدارک، این پرونده تا جداسازی پوشه قابل استفاده نیست.");
+      }
+      return folder;
+    }
+
+    if (folder.getName() === folderName) {
+      if (caseTags.length === 0) legacyCandidates.push(folder);
+      else hasTaggedFolderWithSameName = true;
+    }
+  }
+
+  // پوشه قدیمی فقط زمانی خودکار متصل می‌شود که خالی باشد؛ وجود سند بدون شناسه،
+  // انتساب قطعی آن به پرونده فعلی را ناممکن می‌کند.
+  let folder = null;
+  if (legacyCandidates.length === 1 && !hasTaggedFolderWithSameName) {
+    const candidate = legacyCandidates[0];
+    const directFiles = candidate.getFiles();
+    let hasFiles = directFiles.hasNext();
+    if (!hasFiles) {
+      const childFolders = candidate.getFolders();
+      while (childFolders.hasNext()) {
+        if (childFolders.next().getFiles().hasNext()) {
+          hasFiles = true;
+          break;
+        }
+      }
+    }
+    if (hasFiles) {
+      throw new Error("پوشه قدیمیِ بدون شناسه پرونده دارای مدرک است. برای جلوگیری از اتصال اشتباه مدارک، ابتدا باید پرونده و اسناد این پوشه به‌صورت دستی تطبیق داده شوند.");
+    }
+    folder = candidate;
+  } else if (legacyCandidates.length > 1 && !createIfMissing) {
+    throw new Error("چند پوشه قدیمی با نام یکسان پیدا شد. برای جلوگیری از انتخاب اشتباه، بایگانی به‌صورت خودکار باز نمی‌شود.");
+  }
+
+  if (!folder && createIfMissing) {
+    const suffix = hashText_(caseId).slice(0, 12);
+    const uniqueFolderName = safeDriveName_(folderName.slice(0, 150) + "_CASE_" + suffix, "پرونده").slice(0, 180);
+    folder = root.createFolder(uniqueFolderName);
+  }
   if (!folder) return null;
 
   const oldDescription = String(folder.getDescription() || "");
-  if (oldDescription.indexOf(tag) === -1) {
+  const descriptionLines = oldDescription.split(/\r?\n/).map(function(line) { return line.trim(); });
+  if (descriptionLines.indexOf(tag) === -1) {
     folder.setDescription((oldDescription ? oldDescription + "\n" : "") + tag);
   }
   return folder;
@@ -853,13 +902,18 @@ function doPost(e) {
     return jsonError_("ساختار درخواست معتبر نیست: " + String(parseError && parseError.message ? parseError.message : parseError), "INVALID_REQUEST");
   }
 
-  // درخواست کد ورود عملیات Cache و ایمیل است و به قفل سنگین Drive نیازی ندارد.
+  // صدور و تأیید OTP هر دو تغییرات مشترک Cache را انجام می‌دهند؛ هر دو باید سریالی باشند.
   if (action === "requestLoginCode") {
+    const requestLock = LockService.getScriptLock();
+    if (!requestLock.tryLock(5000)) {
+      return jsonError_("در حال انجام عملیات ورود دیگری هستیم؛ چند ثانیه بعد دوباره تلاش کنید.", "BUSY");
+    }
     try { return createJsonOutput(requestLoginCode_(payload)); }
     catch (err) { return jsonError_(err && err.message ? err.message : String(err)); }
+    finally { requestLock.releaseLock(); }
   }
 
-  // تأیید OTP باید در بخش کوتاه و مستقل قفل شود تا یک کد هم‌زمان دوبار مصرف نشود.
+  // تأیید OTP نیز قفل می‌گیرد تا یک کد هم‌زمان دوبار مصرف نشود.
   if (action === "verifyLoginCode") {
     const otpLock = LockService.getScriptLock();
     if (!otpLock.tryLock(5000)) return jsonError_("در حال انجام عملیات دیگری هستیم؛ ورود را یک بار دیگر امتحان کنید.", "BUSY");
