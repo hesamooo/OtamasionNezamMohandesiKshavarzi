@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Run dependency-free regression checks
-        run: node --test tests/automation-structure.test.js
+        run: node --test tests/automation-structure.test.js tests/secretariat-workflow.test.js
