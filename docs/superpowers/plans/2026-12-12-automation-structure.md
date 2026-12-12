@@ -21,7 +21,7 @@
 ## Review Focus
 
 - Same applicant name and national code with different `caseId` values must not share one folder.
-- Legacy folders with multiple case tags must stop safely rather than silently attach to either case.
+- Legacy folders with multiple case tags or untagged documents must stop safely rather than silently attach to a new case.
 - A case ID that is a prefix of another case ID must not match its folder tag.
 - Simultaneous OTP requests must not bypass the per-email cache cooldown.
 - Existing-operation cases must reach the inquiry matrix before ordinary documents and must not reach history before all prerequisites are met.
@@ -32,7 +32,7 @@
 
 **Files:** `apps-script/Code.gs`, `tests/automation-structure.test.js`
 
-- [x] Add regression tests for single legacy-folder adoption, second-case separation, repeat lookup, shared-folder fail-closed behavior, and exact tag matching.
+- [x] Add regression tests for single empty legacy-folder adoption, rejection of populated untagged folders, second-case separation, repeat lookup, shared-folder fail-closed behavior, and exact tag matching.
 - [x] Match a folder only when one complete case-tag line equals the requested case ID.
 - [x] Keep a unique untagged legacy folder attached to its existing case.
 - [x] Create a deterministic case-specific folder for new cases when a same-name folder already belongs to another case.
