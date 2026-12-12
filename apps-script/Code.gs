@@ -886,13 +886,18 @@ function doPost(e) {
     return jsonError_("ساختار درخواست معتبر نیست: " + String(parseError && parseError.message ? parseError.message : parseError), "INVALID_REQUEST");
   }
 
-  // درخواست کد ورود عملیات Cache و ایمیل است و به قفل سنگین Drive نیازی ندارد.
+  // صدور و تأیید OTP هر دو تغییرات مشترک Cache را انجام می‌دهند؛ هر دو باید سریالی باشند.
   if (action === "requestLoginCode") {
+    const requestLock = LockService.getScriptLock();
+    if (!requestLock.tryLock(5000)) {
+      return jsonError_("در حال انجام عملیات ورود دیگری هستیم؛ چند ثانیه بعد دوباره تلاش کنید.", "BUSY");
+    }
     try { return createJsonOutput(requestLoginCode_(payload)); }
     catch (err) { return jsonError_(err && err.message ? err.message : String(err)); }
+    finally { requestLock.releaseLock(); }
   }
 
-  // تأیید OTP باید در بخش کوتاه و مستقل قفل شود تا یک کد هم‌زمان دوبار مصرف نشود.
+  // تأیید OTP نیز قفل می‌گیرد تا یک کد هم‌زمان دوبار مصرف نشود.
   if (action === "verifyLoginCode") {
     const otpLock = LockService.getScriptLock();
     if (!otpLock.tryLock(5000)) return jsonError_("در حال انجام عملیات دیگری هستیم؛ ورود را یک بار دیگر امتحان کنید.", "BUSY");
