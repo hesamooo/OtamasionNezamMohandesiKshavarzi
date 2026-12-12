@@ -278,8 +278,10 @@
           if (typeof window.showToastMsg === 'function') window.showToastMsg('برای مسیر بهره‌برداری موجود، ابتدا باید نتیجه مثبت تغییر کاربری ثبت شود.', true);
           return originalSwitch.call(this, 'sub-guide');
         }
-        if (subId === 'sub-history' && !readiness.inquiriesApproved) {
-          if (typeof window.showToastMsg === 'function') window.showToastMsg('تا زمان دریافت و تأیید تمام استعلام‌های لازم مرحله تأسیس، عبور به ادامه گردش‌کار مجاز نیست.', true);
+        if (['sub-docs', 'sub-history'].indexOf(subId) >= 0 && !readiness.inquiriesApproved) {
+          if (typeof window.showToastMsg === 'function') {
+            window.showToastMsg('تا دریافت پاسخ مثبت هر هفت استعلام مرحله تأسیس، ورود به مدارک و مراحل معمول بهره‌برداری مجاز نیست.', true);
+          }
           return originalSwitch.call(this, 'sub-matrix');
         }
         return originalSwitch.apply(this, arguments);
