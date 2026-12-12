@@ -247,9 +247,11 @@ test('existing-operation navigation follows land use, inquiries, documents, then
   assert.equal(navigationBlock(documentsReady, 'sub-history'), null);
 });
 
-test('the legacy standalone Drive form is not part of the active application contract', () => {
+test('the obsolete standalone Drive form is removed while legacy backup recovery remains available', () => {
   const html = read('index.html');
-  assert.doesNotMatch(html, /driveForm/);
-  assert.doesNotMatch(html, /apiVersion !== 1/);
+  const legacyFormPath = path.join(root, 'driveForm');
+  assert.equal(fs.existsSync(legacyFormPath), false, 'the standalone API v1 form must be removed');
+  assert.doesNotMatch(html, /<form\\b[^>]*\\bid=["']driveForm["']/i);
+  assert.match(html, /function parseCloudResponse\\(rawResponse\\)/, 'legacy Drive backups must remain recoverable');
   assert.doesNotMatch(read('apps-script/Code.gs'), /apiVersion: 1/);
 });
