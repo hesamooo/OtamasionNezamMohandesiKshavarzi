@@ -251,7 +251,7 @@ test('the obsolete standalone Drive form is removed while legacy backup recovery
   const html = read('index.html');
   const legacyFormPath = path.join(root, 'driveForm');
   assert.equal(fs.existsSync(legacyFormPath), false, 'the standalone API v1 form must be removed');
-  assert.doesNotMatch(html, /<form\\b[^>]*\\bid=["']driveForm["']/i);
-  assert.match(html, /function parseCloudResponse\\(rawResponse\\)/, 'legacy Drive backups must remain recoverable');
+  assert.doesNotMatch(html, /<form\b[^>]*\bid=["']driveForm["']/i);
+  assert.match(html, /function parseCloudResponse\(rawResponse\)/, 'legacy Drive backups must remain recoverable');
   assert.doesNotMatch(read('apps-script/Code.gs'), /apiVersion: 1/);
 });
