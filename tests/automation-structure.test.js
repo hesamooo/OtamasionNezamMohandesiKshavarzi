@@ -47,11 +47,16 @@ test('Drive case folders never attach a second case to a tagged folder', () => {
     '\nfunction getDocMeta_'
   );
 
-  function folder(name, description = '') {
+  function folder(name, description = '', hasDirectFile = false, childFolders = []) {
     return {
       getName: () => name,
       getDescription: () => description,
       setDescription(value) { description = String(value); },
+      getFiles: () => ({ hasNext: () => hasDirectFile, next: () => ({}) }),
+      getFolders() {
+        let index = 0;
+        return { hasNext: () => index < childFolders.length, next: () => childFolders[index++] };
+      },
       isTrashed: () => false
     };
   }
@@ -96,6 +101,14 @@ test('Drive case folders never attach a second case to a tagged folder', () => {
   assert.ok(second.getName().includes('CASE_'), 'the new folder name should be case-specific');
   assert.ok(second.getDescription().split(/\r?\n/).includes('NEZAM636_CASE_ID:case-B'));
   assert.equal(getCaseFolder({ caseId: 'case-B', fullName: 'متقاضی', nationalCode: '1234567890' }, false), second);
+
+  const occupiedLegacy = folder('متقاضی_1234567890', '', true);
+  assert.throws(
+    () => makeLookup(createDriveRoot([occupiedLegacy]))(
+      { caseId: 'case-C', fullName: 'متقاضی', nationalCode: '1234567890' }, true
+    ),
+    /پوشه قدیمیِ بدون شناسه/
+  );
 
   const shared = folder('متقاضی_1234567890',
     'NEZAM636_CASE_ID:case-A\nNEZAM636_CASE_ID:case-B');
