@@ -225,10 +225,26 @@ function getCaseFolder_(payload, createIfMissing) {
     }
   }
 
-  // فقط یک پوشه قدیمیِ بدون شناسه و بدون همتای پرونده‌دار، قابل اتصال امن است.
+  // پوشه قدیمی فقط زمانی خودکار متصل می‌شود که خالی باشد؛ وجود سند بدون شناسه،
+  // انتساب قطعی آن به پرونده فعلی را ناممکن می‌کند.
   let folder = null;
   if (legacyCandidates.length === 1 && !hasTaggedFolderWithSameName) {
-    folder = legacyCandidates[0];
+    const candidate = legacyCandidates[0];
+    const directFiles = candidate.getFiles();
+    let hasFiles = directFiles.hasNext();
+    if (!hasFiles) {
+      const childFolders = candidate.getFolders();
+      while (childFolders.hasNext()) {
+        if (childFolders.next().getFiles().hasNext()) {
+          hasFiles = true;
+          break;
+        }
+      }
+    }
+    if (hasFiles) {
+      throw new Error("پوشه قدیمیِ بدون شناسه پرونده دارای مدرک است. برای جلوگیری از اتصال اشتباه مدارک، ابتدا باید پرونده و اسناد این پوشه به‌صورت دستی تطبیق داده شوند.");
+    }
+    folder = candidate;
   } else if (legacyCandidates.length > 1 && !createIfMissing) {
     throw new Error("چند پوشه قدیمی با نام یکسان پیدا شد. برای جلوگیری از انتخاب اشتباه، بایگانی به‌صورت خودکار باز نمی‌شود.");
   }
