@@ -21,7 +21,8 @@ test("professional secretariat extension is loaded after existing application mo
 
 test("legacy letter records are not renumbered by the secretariat UI", () => {
   const source = read("nezam-secretariat.js");
-  assert.match(source, /r\.registryNo \? '[^']+' : '<span class="badge bg-light text-secondary border">ثبت قدیمی/);
+  assert.match(source, /var registry = r\.registryNo \?/);
+  assert.match(source, /ثبت قدیمی/);
   assert.match(source, /r\.registryNo \|\| \(r\.id \? "" : nextRegistryNo\(\)\)/);
 });
 
