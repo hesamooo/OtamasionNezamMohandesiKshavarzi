@@ -29,6 +29,6 @@ test("incoming mail can be registered independently with an internal registry nu
   const source = read("nezam-secretariat.js");
   assert.match(source, /if \(isOffice\(\) && byId\("l-direction"\)\) byId\("l-direction"\)\.disabled = false/);
   assert.match(source, /result\.type = isIn \? "IN" : "OUT"/);
-  assert.match(source, /return incoming\(\) \? true : original\.numberCheck/);
+  assert.match(source, /return incoming\(\) \? true : original\.numberCheck\.call/);
   assert.match(source, /window\.startIncomingSecretariatLetter = function/);
 });
