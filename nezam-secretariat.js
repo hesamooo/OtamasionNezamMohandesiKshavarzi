@@ -527,6 +527,7 @@
 
   function init() {
     injectMetadata(); injectArchive(); installWrappers();
+    window.renderSecretariatTable = render;
     if (!val("l-registry-no")) resetMetadata("OUT", null);
     render();
     if (typeof window.updateLetterScopeUI === "function") window.updateLetterScopeUI();
