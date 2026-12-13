@@ -339,7 +339,7 @@
       '\n.nbi-print-content .signature div{min-height:23mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-weight:bold;}' +
       '\n.nbi-print-content .signature span{display:block;width:75%;border-top:1px solid #888;padding-top:2mm;font-weight:normal;}' +
       '\n@media screen{body{width:210mm!important;margin:42mm auto 29mm!important;padding:0!important;}.nbi-print-header{position:relative;top:0;left:auto;right:auto;width:210mm;margin:0 auto 6mm;}.nbi-print-footer{position:relative;bottom:auto;left:auto;right:auto;width:210mm;margin:8mm auto 0;}}' +
-      '\n@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{margin:0!important;padding:0!important;background:#fff!important;}.nbi-print-header,.nbi-print-footer{position:fixed!important;}.nbi-print-content .item,.nbi-print-content .meta,.nbi-print-content .signature{break-inside:avoid;page-break-inside:avoid;}}' +
+      '\n@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{width:auto!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important;}.nbi-print-content{width:100%!important;max-width:100%!important;margin:0!important;}.nbi-print-header,.nbi-print-footer{position:fixed!important;width:210mm!important;}.nbi-print-content .item,.nbi-print-content .meta,.nbi-print-content .signature{break-inside:avoid;page-break-inside:avoid;}}' +
       '</style></head><body>' +
       '<div class="nbi-print-header">' + officialHeader + '</div>' +
       content +
