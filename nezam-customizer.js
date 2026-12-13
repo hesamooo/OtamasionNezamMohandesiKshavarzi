@@ -960,7 +960,7 @@ function waitForPrintAssets(root, timeoutMs) {
 
 function buildIsolatedPrintDocument(stage, paperSize, title) {
   var css = buildPaperExportCss(paperSize, false) +
-    "\n@media print{.no-print,[data-no-print='true']{display:none!important;}html,body{overflow:visible!important;} .a4-page{break-inside:avoid!important;page-break-inside:avoid!important;} .a4-page:last-child{break-after:auto!important;page-break-after:auto!important;}}";
+    "\n@media print{.no-print,[data-no-print='true']{display:none!important;}html,body{overflow:visible!important;} .a4-page{break-inside:auto!important;page-break-inside:auto!important;} .a4-page:last-child{break-after:auto!important;page-break-after:auto!important;}}";
   var baseHref = String(document.baseURI || location.href).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   return '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
