@@ -257,7 +257,10 @@ function applyDynamicPrintPageSizeCSS(size) {
     "html, body { width: " + width + " !important; min-width: 0 !important; max-width: " + width + " !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }",
     "main { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }",
     "#pane-print, .a4-stage-bg, #a4-preview-stage { display: block !important; position: static !important; width: " + width + " !important; min-width: " + width + " !important; max-width: " + width + " !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: transparent !important; box-shadow: none !important; }",
-    "#a4-preview-stage .a4-page { box-sizing: border-box !important; width: " + width + " !important; min-width: " + width + " !important; max-width: " + width + " !important; height: " + height + " !important; min-height: " + height + " !important; max-height: " + height + " !important; margin: 0 !important; transform: none !important; animation: none !important; transition: none !important; overflow: hidden !important; page-break-inside: avoid !important; break-inside: avoid !important; page-break-after: always !important; break-after: page !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }",
+    "#a4-preview-stage .a4-page { box-sizing: border-box !important; width: " + width + " !important; min-width: " + width + " !important; max-width: " + width + " !important; height: auto !important; min-height: " + height + " !important; max-height: none !important; margin: 0 !important; transform: none !important; animation: none !important; transition: none !important; overflow: visible !important; page-break-inside: auto !important; break-inside: auto !important; page-break-after: always !important; break-after: page !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }",
+    "#a4-preview-stage .a4-page .lh-body { height: auto !important; max-height: none !important; overflow: visible !important; flex: 1 0 auto !important; }",
+    "#a4-preview-stage .a4-page .lh-content-wrap { height: auto !important; max-height: none !important; overflow: visible !important; flex: 0 0 auto !important; }",
+    "#a4-preview-stage .a4-page .sign-area, #a4-preview-stage .a4-page .sign-box { break-inside: avoid !important; page-break-inside: avoid !important; }",
     "#a4-preview-stage .a4-page[data-page-kind='binder-label'] { padding: 15mm !important; }",
     "#a4-preview-stage .a4-page:last-child { page-break-after: auto !important; break-after: auto !important; }",
     "}"
@@ -1006,11 +1009,10 @@ window.doPrintPaperSheet = function() {
     showToastMsg("اندازه‌گیری صفحه کامل نشده است؛ یک لحظه صبر کنید و دوباره چاپ را بزنید.", true);
     return false;
   }
-  if (fitResult.overflowCount && !window.confirm(
-    "هشدار: بخشی از محتوا در یک یا چند صفحه از محدوده کاغذ بیرون زده است و ممکن است بریده شود. " +
-    "ابتدا می‌توانید «تنظیم خودکار تک‌برگی» یا کوتاه‌کردن متن را انجام دهید. با وجود این هشدار چاپ ادامه یابد؟"
-  )) return false;
-  if (fitResult.overflowCount) showToastMsg("چاپ با تأیید شما و احتمال سرریز محتوا ادامه می‌یابد.", true);
+  if (fitResult.overflowCount) {
+    // محتوای بلند در CSS چاپ اجازه ادامه در صفحه بعد را دارد؛ از کوچک‌کردن اجباری یا بریدن متن جلوگیری کن.
+    showToastMsg("محتوای بلند بدون حذف شدن در صفحه بعد ادامه خواهد یافت.", false);
+  }
 
   // پنجره در همان رویداد کلیک باز می‌شود تا مسدودکننده Popup مانع نشود.
   var printWindow = null;
@@ -1749,7 +1751,7 @@ function buildPaperExportCss(paperSize, wordMode) {
     "#printed-croquis-map-holder{display:block!important;width:100%!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important;}",
 
     "@page{size:" + w + " " + h + ";margin:0;}",
-    "@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{width:" + w + "!important;margin:0!important;padding:0!important;background:#fff!important;display:block!important;}.a4-page,.a4-page.paper-a5{width:" + w + "!important;min-width:" + w + "!important;max-width:" + w + "!important;height:" + h + "!important;min-height:" + h + "!important;max-height:" + h + "!important;margin:0!important;box-shadow:none!important;page-break-inside:avoid!important;break-inside:avoid!important;page-break-after:always!important;break-after:page!important;}.a4-page:last-child,.a4-page.paper-a5:last-child{page-break-after:auto!important;break-after:auto!important;}}"
+    "@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{width:" + w + "!important;margin:0!important;padding:0!important;background:#fff!important;display:block!important;}.a4-page,.a4-page.paper-a5{box-sizing:border-box!important;width:" + w + "!important;min-width:" + w + "!important;max-width:" + w + "!important;height:auto!important;min-height:" + h + "!important;max-height:none!important;margin:0!important;box-shadow:none!important;overflow:visible!important;page-break-inside:auto!important;break-inside:auto!important;page-break-after:always!important;break-after:page!important;}.a4-page .lh-body{height:auto!important;max-height:none!important;overflow:visible!important;flex:1 0 auto!important;}.a4-page .lh-content-wrap{height:auto!important;max-height:none!important;overflow:visible!important;flex:0 0 auto!important;}.a4-page .sign-area,.a4-page .sign-box{break-inside:avoid!important;page-break-inside:avoid!important;}.a4-page:last-child,.a4-page.paper-a5:last-child{page-break-after:auto!important;break-after:auto!important;}}"
   ].join("\n");
 }
 
