@@ -1004,43 +1004,34 @@ window.doPrintPaperSheet = function() {
 
   switchMainPane("pane-print");
   applyDynamicPrintPageSizeCSS(paperSize);
-  // تنظیم خودکار برای تشخیص سرریز اجرا می‌شود؛ اگر محتوا همچنان بلند بود، اندازه قلم اصلی را حفظ کن
-  // تا متن ریز نشود و در نسخه چاپی به صفحه بعد منتقل شود.
-  var typographySnapshot = [];
+  // فقط سرریز را تشخیص بده؛ چاپ نباید فونت را خودکار کوچک کند.
+  // محتوای بیشتر از ظرفیت یک برگ، در موتور چاپ به صفحه بعد منتقل می‌شود.
+  var overflowCount = 0;
+  var pendingCount = 0;
   for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
     var pageNode = pages[pageIndex];
-    var textNode = pageNode.querySelector(".l-txt");
-    var tableNodes = pageNode.querySelectorAll(".utm-table-print");
-    typographySnapshot.push({
-      textNode: textNode,
-      textFontSize: textNode ? textNode.style.fontSize : "",
-      textLineHeight: textNode ? textNode.style.lineHeight : "",
-      tables: Array.prototype.map.call(tableNodes, function(tableNode) {
-        return { node: tableNode, fontSize: tableNode.style.fontSize };
-      })
-    });
+    var pageRect = pageNode.getBoundingClientRect();
+    if (!pageRect.width || !pageRect.height || !pageNode.clientHeight) {
+      pendingCount++;
+      continue;
+    }
+    var bodyNode = pageNode.querySelector(".lh-body");
+    var wrapNode = pageNode.querySelector(".lh-content-wrap");
+    var pageOverflow = bodyNode
+      ? (bodyNode.scrollHeight > bodyNode.clientHeight + 2 ||
+         bodyNode.scrollWidth > bodyNode.clientWidth + 2 ||
+         (!!wrapNode && (wrapNode.scrollHeight > wrapNode.clientHeight + 2 ||
+                         wrapNode.scrollWidth > wrapNode.clientWidth + 2)))
+      : (pageNode.scrollHeight > pageNode.clientHeight + 2 ||
+         pageNode.scrollWidth > pageNode.clientWidth + 2);
+    if (pageOverflow) overflowCount++;
   }
-  function restorePrintTypography() {
-    typographySnapshot.forEach(function(entry) {
-      if (entry.textNode) {
-        entry.textNode.style.fontSize = entry.textFontSize;
-        entry.textNode.style.lineHeight = entry.textLineHeight;
-      }
-      entry.tables.forEach(function(tableEntry) {
-        tableEntry.node.style.fontSize = tableEntry.fontSize;
-      });
-    });
-  }
-  var fitResult = autoFitPaperContent(stage);
-  if (fitResult.pendingCount) {
-    restorePrintTypography();
+  if (pendingCount) {
     showToastMsg("اندازه‌گیری صفحه کامل نشده است؛ یک لحظه صبر کنید و دوباره چاپ را بزنید.", true);
     return false;
   }
-  if (fitResult.overflowCount) {
-    restorePrintTypography();
-    // محتوای بلند در CSS چاپ اجازه ادامه در صفحه بعد را دارد؛ از کوچک‌کردن اجباری یا بریدن متن جلوگیری کن.
-    showToastMsg("محتوای بلند بدون حذف شدن در صفحه بعد ادامه خواهد یافت.", false);
+  if (overflowCount) {
+    showToastMsg("متن با اندازه اصلی حفظ می‌شود و ادامه آن در صفحه بعد چاپ خواهد شد.", false);
   }
 
   // پنجره در همان رویداد کلیک باز می‌شود تا مسدودکننده Popup مانع نشود.
