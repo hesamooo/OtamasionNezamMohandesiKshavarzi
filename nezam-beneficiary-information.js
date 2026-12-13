@@ -249,10 +249,9 @@
     var attachmentCount = (record.attachments || []).length;
     var attachmentLabel = attachmentCount ? fa(attachmentCount) + ' فایل' : 'ندارد';
 
-    // Reuse the exact official letterhead renderer and export stylesheet used by the office's A4/A5 correspondence.
+    // این بخش یک سند چاپی مستقل دارد؛ از CSS عمومی چاپ نامه‌ها استفاده نمی‌کند.
     var letterheadBuilder = window.buildSingleA4HTML;
-    var cssBuilder = window.buildPaperExportCss;
-    if (typeof letterheadBuilder !== 'function' || typeof cssBuilder !== 'function') {
+    if (typeof letterheadBuilder !== 'function') {
       throw new Error('موتور سربرگ رسمی دفتر بارگذاری نشده است؛ صفحه را تازه‌سازی کنید و دوباره چاپ بگیرید.');
     }
 
@@ -275,7 +274,7 @@
     var items = (record.items || []).map(function(item,index) {
       return '<section class="item"><h3>' + esc(fa(index + 1)) + '. ' + esc(item.title) + '</h3>' +
         (item.source ? '<div class="source">مستند / مرجع: ' + esc(item.source) + '</div>' : '') +
-        '<p>' + esc(item.body).replace(/\n/g,'<br>') + '</p></section>';
+        '<p>' + esc(item.body).replace(/\r?\n/g,'<br>') + '</p></section>';
     }).join('');
 
     var attachments = (record.attachments || []).map(function(file) {
@@ -299,10 +298,10 @@
         '<div>روش ارائه: <b>' + esc(record.method || '—') + '</b></div>' +
         (record.recipientPhone ? '<div>شماره تماس دریافت‌کننده: <b>' + esc(record.recipientPhone) + '</b></div>' : '') +
       '</div>' +
-      (record.summary ? '<section class="text-section"><h2>خلاصه موضوع و هدف ارائه اطلاعات</h2><p>' + esc(record.summary).replace(/\n/g,'<br>') + '</p></section>' : '') +
+      (record.summary ? '<section class="text-section"><h2>خلاصه موضوع و هدف ارائه اطلاعات</h2><p>' + esc(record.summary).replace(/\r?\n/g,'<br>') + '</p></section>' : '') +
       (items ? '<h2 class="section-title">شرح اطلاعات، راهنمایی‌ها و مدارک ارائه‌شده</h2>' + items : '') +
-      (record.followup ? '<section class="text-section"><h2>اقدام بعدی / پیگیری</h2><p>' + esc(record.followup).replace(/\n/g,'<br>') + '</p></section>' : '') +
-      (record.notes ? '<section class="text-section"><h2>توضیحات تکمیلی</h2><p>' + esc(record.notes).replace(/\n/g,'<br>') + '</p></section>' : '') +
+      (record.followup ? '<section class="text-section"><h2>اقدام بعدی / پیگیری</h2><p>' + esc(record.followup).replace(/\r?\n/g,'<br>') + '</p></section>' : '') +
+      (record.notes ? '<section class="text-section"><h2>توضیحات تکمیلی</h2><p>' + esc(record.notes).replace(/\r?\n/g,'<br>') + '</p></section>' : '') +
       (attachments ? '<section class="text-section"><h2>فایل‌های پیوست</h2><ul>' + attachments + '</ul></section>' : '') +
       warnings +
       '<div class="signature">' +
@@ -311,40 +310,46 @@
       '</div>' +
       '</main>';
 
-    var css = cssBuilder('A4', true);
     var baseHref = String(document.baseURI || window.location.href).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     var officialHeader = headerNode.outerHTML;
     var officialFooter = footerNode.outerHTML;
+    var css = [
+      '*{box-sizing:border-box;font-family:"B Nazanin",Vazirmatn,Tahoma,Arial,sans-serif;}',
+      'html,body{margin:0!important;padding:0!important;direction:rtl;background:#fff;color:#172a1d;}',
+      'body{font-size:10pt;line-height:1.75;}',
+      '.lh-top{width:210mm;color:#fff;padding:5mm 8mm;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #f3e06b;flex-shrink:0;}',
+      '.lh-r{width:42%;text-align:right;}.lh-sub{font-size:8.5pt;font-weight:700;}.lh-main{font-size:10.5pt;font-weight:900;color:#f3e06b;}',
+      '.lh-c{width:20%;text-align:center;font-size:12pt;font-weight:900;}.lh-l{width:34%;font-size:9pt;background:rgba(0,0,0,.18);padding:2.5mm 3.5mm;border-radius:6px;}',
+      '.m-row{display:flex;justify-content:space-between;margin-bottom:1mm;gap:2mm;}',
+      '.lh-foot{width:210mm;color:#fff;padding:3.5mm 8mm;border-top:2.5px solid #f3e06b;font-size:8pt;flex-shrink:0;}',
+      '.f-warn{text-align:center;font-weight:800;color:#f3e06b;margin-bottom:1mm;}.f-info{display:flex;justify-content:space-between;align-items:center;gap:4mm;}',
+      '.nbi-print-content{width:100%;margin:0;padding:0;min-width:0;}',
+      '.nbi-print-content h1{text-align:center;font-size:15pt;line-height:1.5;margin:0 0 5mm;color:#1b4332;break-after:avoid;page-break-after:avoid;}',
+      '.nbi-print-content h2{font-size:11pt;line-height:1.5;color:#245b3a;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid;}',
+      '.nbi-print-content p{margin:1.5mm 0;text-align:justify;line-height:1.75;overflow-wrap:anywhere;orphans:3;widows:3;}',
+      '.nbi-print-content .meta{display:grid;grid-template-columns:1fr 1fr;gap:2mm 4mm;padding:3mm;margin:0 0 4mm;border:1px solid #cdd8cf;border-radius:2mm;break-inside:avoid;page-break-inside:avoid;}',
+      '.nbi-print-content .meta>div{min-width:0;overflow-wrap:anywhere;}',
+      '.nbi-print-content .item{margin:2.5mm 0;padding:2.5mm 3mm;border:1px solid #d7e1d9;border-radius:2mm;break-inside:auto;page-break-inside:auto;}',
+      '.nbi-print-content .item h3{margin:0 0 1mm;font-size:10.5pt;line-height:1.5;color:#22583a;break-after:avoid;page-break-after:avoid;}',
+      '.nbi-print-content .source{font-size:8.5pt;color:#647368;margin-bottom:1mm;overflow-wrap:anywhere;}',
+      '.nbi-print-content .warning{background:#fff8e9;padding:2.5mm;border:1px solid #ead8a8;}',
+      '.nbi-print-content .signature{margin-top:7mm;display:grid;grid-template-columns:1fr 1fr;gap:12mm;text-align:center;break-inside:avoid;page-break-inside:avoid;}',
+      '.nbi-print-content .signature div{min-height:18mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-weight:bold;}',
+      '.nbi-print-content .signature span{display:block;width:75%;border-top:1px solid #888;padding-top:1.5mm;font-weight:normal;}',
+      '.nbi-print-content ul{margin:1mm 0;padding-right:6mm;}.nbi-print-content li{margin:1mm 0;overflow-wrap:anywhere;}',
+      '@page{size:A4 portrait;margin:32mm 10mm 23mm;}',
+      '@media screen{html,body{background:#e5e7eb;}body{width:210mm;min-height:297mm;margin:12mm auto;padding:32mm 10mm 23mm;box-shadow:0 2mm 8mm rgba(0,0,0,.16);}.nbi-print-header{position:absolute;top:0;left:0;width:210mm;}.nbi-print-footer{position:relative;width:210mm;margin:8mm 0 0 -10mm;}.nbi-print-content{width:100%;}}',
+      '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important;box-shadow:none!important;overflow:visible!important;}.nbi-print-header{position:fixed!important;top:-32mm!important;left:-10mm!important;width:210mm!important;right:auto!important;z-index:20!important;}.nbi-print-footer{position:fixed!important;bottom:-23mm!important;left:-10mm!important;width:210mm!important;right:auto!important;z-index:20!important;}.nbi-print-content{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;}.nbi-print-content .item,.nbi-print-content .text-section{break-inside:auto!important;page-break-inside:auto!important;}.nbi-print-content .signature,.nbi-print-content .meta{break-inside:avoid!important;page-break-inside:avoid!important;}}'
+    ].join('\n');
 
     return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<base href="' + baseHref + '">' +
-      '<title>' + esc(title) + '</title><style>' + css +
-      '\n@page{size:A4;margin:42mm 10mm 29mm;}' +
-      '\nhtml,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important;direction:rtl;}' +
-      '\nbody{display:block!important;font-family:"B Nazanin",Vazirmatn,Tahoma,sans-serif!important;color:#172a1d;line-height:1.9;font-size:10pt;}' +
-      '\n.nbi-print-header{position:fixed;top:-42mm;left:-10mm;right:-10mm;width:210mm;z-index:100;}' +
-      '\n.nbi-print-footer{position:fixed;bottom:-29mm;left:-10mm;right:-10mm;width:210mm;z-index:100;}' +
-      '\n.nbi-print-header .lh-top,.nbi-print-footer .lh-foot{width:210mm;margin:0!important;box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}' +
-      '\n.nbi-print-content{width:100%;margin:0 auto;padding:0;}' +
-      '\n.nbi-print-content h1{text-align:center;font-size:16pt;margin:0 0 7mm;color:#1b4332;break-after:avoid;}' +
-      '\n.nbi-print-content h2{font-size:11.5pt;color:#245b3a;margin:5mm 0 2mm;break-after:avoid;}' +
-      '\n.nbi-print-content p{margin:2mm 0;text-align:justify;line-height:1.9;orphans:3;widows:3;}' +
-      '\n.nbi-print-content .meta{display:grid;grid-template-columns:1fr 1fr;gap:2mm 5mm;padding:4mm;margin-bottom:5mm;border:1px solid #cdd8cf;border-radius:2mm;break-inside:avoid;}' +
-      '\n.nbi-print-content .item{margin:3mm 0;padding:3mm 4mm;border:1px solid #d7e1d9;border-radius:2mm;break-inside:avoid;page-break-inside:avoid;}' +
-      '\n.nbi-print-content .item h3{margin:0 0 2mm;font-size:11pt;color:#22583a;break-after:avoid;}' +
-      '\n.nbi-print-content .source{font-size:8.5pt;color:#647368;margin-bottom:1mm;}' +
-      '\n.nbi-print-content .warning{background:#fff8e9;padding:3mm;border:1px solid #ead8a8;break-inside:avoid;}' +
-      '\n.nbi-print-content .signature{margin-top:12mm;display:grid;grid-template-columns:1fr 1fr;gap:18mm;text-align:center;break-inside:avoid;page-break-inside:avoid;}' +
-      '\n.nbi-print-content .signature div{min-height:23mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-weight:bold;}' +
-      '\n.nbi-print-content .signature span{display:block;width:75%;border-top:1px solid #888;padding-top:2mm;font-weight:normal;}' +
-      '\n@media screen{body{width:210mm!important;margin:42mm auto 29mm!important;padding:0!important;}.nbi-print-header{position:relative;top:0;left:auto;right:auto;width:210mm;margin:0 auto 6mm;}.nbi-print-footer{position:relative;bottom:auto;left:auto;right:auto;width:210mm;margin:8mm auto 0;}}' +
-      '\n@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}html,body{width:auto!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important;}.nbi-print-content{width:100%!important;max-width:100%!important;margin:0!important;}.nbi-print-header,.nbi-print-footer{position:fixed!important;width:210mm!important;}.nbi-print-content .item,.nbi-print-content .meta,.nbi-print-content .signature{break-inside:avoid;page-break-inside:avoid;}}' +
-      '</style></head><body>' +
+      '<title>' + esc(title) + '</title><style>' + css + '</style></head><body>' +
       '<div class="nbi-print-header">' + officialHeader + '</div>' +
       content +
       '<div class="nbi-print-footer">' + officialFooter + '</div>' +
-      '<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},450);};<\/script></body></html>';
+      '<script>window.onload=function(){var fonts=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();Promise.resolve(fonts).then(function(){setTimeout(function(){window.focus();window.print();},350);});};<\/script></body></html>';
   }
   function printRecord(record) {
     var win=window.open('','_blank');
