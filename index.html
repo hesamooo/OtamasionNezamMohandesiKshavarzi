@@ -922,7 +922,7 @@
     }
   </style>
   <link rel="stylesheet" href="./nezam-ux-workspace.css?v=20261129-ux-r2" />
-  <script defer src="./nezam-ux-workspace.js?v=20261129-ux-r2"></script>
+  <script defer src="./nezam-ux-workspace.js?v=20261214-office-r1"></script>
 </head>
 <body>
 
@@ -937,7 +937,7 @@
         </div>
       </div>
 
-      <div class="d-flex flex-wrap align-items-center gap-2">
+      <div id="office-header-tools" class="d-flex flex-wrap align-items-center gap-2">
         <div class="px-3 py-1 rounded" style="background:rgba(0,0,0,0.32);border:1px solid rgba(233,196,106,0.4);">
           🕒 <span id="live-clock" class="fw-bold text-warning">--:--:--</span> | <small id="live-date">۱۴۰۵/۰۲/۱۳</small>
         </div>
@@ -2986,7 +2986,7 @@
 
     // ۱. افزودن دکمه‌های «ذخیره در درایو» و «بازخوانی از درایو» در نوار بالای سایت
     function createCloudStatusUI() {
-      const headerRight = document.querySelector('.top-hero-bar .d-flex.flex-wrap.align-items-center.gap-2');
+      const headerRight = document.getElementById('office-header-tools');
       if (!headerRight || document.getElementById('gdrive-status-btn')) return;
 
       const restoreBtn = document.createElement('button');
@@ -4356,8 +4356,13 @@
   #nav-logo-box{flex:none;overflow:hidden}
   #ui-hero-office{font-size:1rem!important;line-height:1.65}
   #ui-hero-org{color:#c6e4da!important;font-size:12px}
+  #gdrive-status-btn,#gdrive-restore-btn{color:white;max-width:100%;white-space:normal}
   #live-clock{font-variant-numeric:tabular-nums}
-  .top-hero-bar .rounded,.top-hero-bar .btn{background:transparent!important;color:white!important;border:1px solid #ffffff50!important;border-radius:8px!important}
+  .top-hero-bar>div>div:first-child{flex:1 1 420px;min-width:0;overflow-wrap:anywhere}
+  #office-header-tools{flex:0 1 auto;max-width:100%}
+  #office-header-tools .btn{font-size:12px;min-height:34px}
+  #office-header-tools .rounded{font-size:12px}
+  .top-hero-bar .rounded,.top-hero-bar .nezam-windows-export-btn{background:transparent!important;color:white!important;border:1px solid #ffffff50!important;border-radius:8px!important}
   .active-applicant-ContextBar{background:white;border:0;border-bottom:1px solid var(--line);box-shadow:none;padding:10px 20px}
   .active-applicant-ContextBar>div:first-child>div{min-width:0;max-width:100%}
   #active-case-status-badge{font-size:13px!important;white-space:normal;overflow-wrap:anywhere}
