@@ -1276,7 +1276,18 @@
   <link rel="stylesheet" href="./ux-premium.css?v=20261129-premium-ux-r1" />
   <link rel="stylesheet" href="./nezam-ux-workspace.css?v=20261129-ux-r2" />
   <script defer src="./nezam-ux-workspace.js?v=20261214-office-r1"></script>
-</head>
+<style>
+.office-tools{padding:.75rem;background:#f2f7f5;border:1px solid #d4e5dc;border-radius:12px}
+.office-tools :focus-visible,#gdrive-restore-btn:focus-visible{outline:3px solid #127457;outline-offset:3px}
+#office-none{padding:1rem;text-align:center;color:#67470e;background:#fff8e6}
+@media screen and (max-width:640px){
+ .office-tools #office-filter,.office-tools #office-inquiry-filter{flex:1 0 100%!important;width:100%!important}
+ .office-tools input,.office-tools select,.office-tools button,#dash-cases-summary-tbody button{min-height:44px}
+ .office-tools #office-count{flex:1}
+ #dash-cases-summary-tbody td:last-child{position:sticky;left:0;background:#fff}
+ #dash-cases-summary-tbody td:last-child>div{flex-direction:column}
+}
+</style></head>
 <body>
 
   <!-- ۱. نوار هدر سازمانی مرکز خدمات ۶۳۶ شهرستان خفر (مطابق صفحه اول راهنمای PDF) -->
@@ -1599,7 +1610,7 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="switchMainPane('pane-croquis')">🗺️ استودیو نقشه‌کشی UTM</button>
           </div>
         </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-2 office-tools">
           <input type="search" class="form-control" style="flex:1 1 220px;min-width:0" id="office-filter" aria-label="جست‌وجو در پرونده‌های پیشخوان" placeholder="نام، کد ملی، کلاسه، طرح یا محل">
           <select class="form-select form-select-sm w-auto" id="office-inquiry-filter" aria-label="فیلتر وضعیت استعلام">
             <option value="all">همه وضعیت‌ها</option>
@@ -3356,7 +3367,7 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261214-office-flow-r2"></script>
+  <script src="./nezam-core.js?v=office-r4"></script>
   <script src="./nezam-regulatory-case.js?v=20261212-operation-order-r1"></script>
   <script src="./nezam-drive-documents.js?v=drive-check-r3"></script>
   <script src="./nezam-beneficiary-information.js?v=20261214-office-flow-r2"></script>
@@ -3365,7 +3376,7 @@
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
   <script src="./nezam-croquis-print-declaration.js?v=20261125-layer-print-selection-r1"></script>
   <script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>
-  <script src="./nezam-cad-file-io.js?v=20261125-cad-io-r3"></script>
+  <script src="./nezam-cad-file-io.js?v=office-r4"></script>
   <script src="./nezam-cad-offline-tools.js?v=20261125-offline-tools-r2"></script>
   <script src="./nezam-ai-assistant.js?v=20261205-legal-rag-r1"></script>
 
@@ -6552,7 +6563,7 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <script src="./nezam-case-center.js?v=20261212-operation-order-r1"></script>
-<script src="./nezam-secretariat.js?v=20261212-secretariat-r1"></script>
+<script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
 (function () {
   'use strict';

@@ -235,7 +235,7 @@
         var hay = norm([r.registryNo, r.number, r.date, r.registeredDate, r.subject, r.sender, r.recipient,
           r.appName, r.appNid, r.caseCode, r.project, r.cap, r.land, r.landParcel, r.loc, r.body,
           r.assignee, r.status, r.deadline, c.name, c.nid, c.code].join(" "));
-        if (hay.indexOf(q) === -1) return false;
+        if (!q.split(/\s+/).every(function(term) { return hay.indexOf(term) !== -1; })) return false;
       }
       return true;
     });

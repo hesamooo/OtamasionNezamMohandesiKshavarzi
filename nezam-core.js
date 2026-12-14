@@ -696,14 +696,14 @@ function closeMandatoryApplicantModal() {
 function renderGuardModalApplicantList() {
   var tbody = document.getElementById("guard-modal-tbody");
   if (!tbody) return;
-  var q = toEn((document.getElementById("guard-modal-search") || {}).value || "").trim().toLowerCase();
+  var q = officeLookup((document.getElementById("guard-modal-search") || {}).value);
   var grpFilter = (document.getElementById("guard-modal-group") || {}).value || "ALL";
   var html = "";
 
   for (var i = 0; i < casesDB.length; i++) {
     var c = casesDB[i];
     if (grpFilter !== "ALL" && c.mainGroup !== grpFilter) continue;
-    var hay = toEn([c.code, c.name, c.nid, c.mobile, c.project, c.loc, c.landParcel || "", c.repName || ""].join(" ")).toLowerCase();
+    var hay = officeLookup([c.code, c.name, c.nid, c.mobile, c.project, c.loc, c.landParcel || "", c.repName || ""].join(" "));
     if (q && hay.indexOf(q) === -1) continue;
 
     var grpMeta = APPLICANT_MAIN_GROUPS[c.mainGroup] || APPLICANT_MAIN_GROUPS.LIVESTOCK_POULTRY_FISHERIES;
@@ -1259,7 +1259,7 @@ function renderApplicantsDirectoryTable() {
   var tbody = document.getElementById("applicants-directory-tbody");
   if (!tbody) return;
 
-  var q = toEn((document.getElementById("adv-search-q") || {}).value || "").trim().toLowerCase();
+  var q = officeLookup((document.getElementById("adv-search-q") || {}).value);
   var fGroup = (document.getElementById("adv-filter-group") || {}).value || "ALL";
   var fEntity = (document.getElementById("adv-filter-entity") || {}).value || "ALL";
   var fStatus = (document.getElementById("adv-filter-status") || {}).value || "ALL";
@@ -1291,7 +1291,7 @@ function renderApplicantsDirectoryTable() {
     if (fStatus !== "ALL" && (c.caseStatus || "ACTIVE") !== fStatus) continue;
     if (fDate && toEn(c.issueDate || "").indexOf(fDate) === -1) continue;
 
-    var searchHay = toEn([c.code, c.name, c.nid, c.mobile, c.project, c.loc, c.landParcel || "", c.repName || "", c.regNo || ""].join(" ")).toLowerCase();
+    var searchHay = officeLookup([c.code, c.name, c.nid, c.mobile, c.project, c.loc, c.landParcel || "", c.repName || "", c.regNo || ""].join(" "));
     if (q && searchHay.indexOf(q) === -1) continue;
 
     matched++;
@@ -1443,13 +1443,13 @@ function toggleCaseInquiryStatus(caseId, agencyKey) {
 function renderUnifiedCasesMatrix() {
   var tbody = document.getElementById("unified-matrix-tbody");
   if (!tbody) return;
-  var q = toFa((document.getElementById("matrix-filter-input") || {}).value || "").trim().toLowerCase();
+  var q = officeLookup((document.getElementById("matrix-filter-input") || {}).value);
   var agencies = ["water", "elec", "road", "gas", "env", "natres", "vet"];
   var html = "";
 
   for (var i = 0; i < casesDB.length; i++) {
     var c = casesDB[i];
-    var hay = [c.code, c.name, c.nid, c.project, c.loc].join(" ").toLowerCase();
+    var hay = officeLookup([c.code, c.name, c.nid, c.project, c.loc].join(" "));
     if (q && hay.indexOf(q) === -1) continue;
 
     var inq = c.inquiries || {};
@@ -1605,7 +1605,15 @@ function getCaseChecklistDocumentDefinitions(c) {
   return docs;
 }
 
+function officeLookup(value) {
+  return String(value == null ? "" : value).replace(/[۰-۹٠-٩]/g, function(d){return String(d.charCodeAt(0)&15);})
+    .replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[\u064b-\u065f\u0640\u200f]/g,"")
+    .replace(/[\s\u200c]+/g," ").trim().toLowerCase();
+}
+
+var documentRequestNumber = 0;
 function renderActiveCaseDocsChecklist() {
+  var requestNumber = ++documentRequestNumber;
   var c = getActiveCase();
   var tbody = document.getElementById("case-docs-tbody");
   var banner = document.getElementById("case-missing-docs-banner");
@@ -1683,10 +1691,10 @@ function renderActiveCaseDocsChecklist() {
     });
     var searchInput = document.getElementById("case-doc-search");
     if (searchInput) searchInput.addEventListener("input", function() {
-      var query = String(searchInput.value || "").trim().toLocaleLowerCase();
+      var query = officeLookup(searchInput.value || "");
       var tableRows = tbody.querySelectorAll("tr");
       for (var ri = 0; ri < tableRows.length; ri++) {
-        var haystack = String(tableRows[ri].textContent || "").toLocaleLowerCase();
+        var haystack = officeLookup(tableRows[ri].textContent || "");
         tableRows[ri].style.display = !query || haystack.indexOf(query) !== -1 ? "" : "none";
       }
     });
@@ -1884,7 +1892,7 @@ function renderActiveCaseDocsChecklist() {
   }
 
   function renderDriveLibrary(cloudFiles, cloudError, folderUrl) {
-    if (!getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
+    if (requestNumber !== documentRequestNumber || !getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
     if (libraryBody) {
       if (cloudError) {
         libraryBody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">دریافت فهرست فایل‌ها ناموفق بود: ' +
@@ -1935,9 +1943,9 @@ function renderActiveCaseDocsChecklist() {
         }).join("");
         var search = document.getElementById("case-doc-search");
         if (search && search.value) {
-          var q = String(search.value).trim().toLocaleLowerCase();
+          var q = officeLookup(search.value);
           Array.prototype.forEach.call(libraryBody.querySelectorAll(".case-drive-file-row"),function(row) {
-            row.style.display = String(row.textContent || "").toLocaleLowerCase().indexOf(q) !== -1 ? "" : "none";
+            row.style.display = officeLookup(row.textContent || "").indexOf(q) !== -1 ? "" : "none";
           });
         }
       }
@@ -1972,10 +1980,10 @@ function renderActiveCaseDocsChecklist() {
   });
 
   Promise.resolve().then(function() {
-    if (!getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
+    if (requestNumber !== documentRequestNumber || !getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
 
     function renderRows(cloudFiles, cloudError, folderUrl) {
-      if (!getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
+      if (requestNumber !== documentRequestNumber || !getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
       var missing = [];
       var rows = "";
       var doneCount = 0;
@@ -2097,12 +2105,12 @@ function renderActiveCaseDocsChecklist() {
 
       var searchInput = document.getElementById("case-doc-search");
       if (searchInput && searchInput.value) {
-        var searchQuery = String(searchInput.value).trim().toLocaleLowerCase();
+        var searchQuery = officeLookup(searchInput.value);
         Array.prototype.forEach.call(tbody.querySelectorAll("tr"), function(row) {
-          row.style.display = String(row.textContent || "").toLocaleLowerCase().indexOf(searchQuery) !== -1 ? "" : "none";
+          row.style.display = officeLookup(row.textContent || "").indexOf(searchQuery) !== -1 ? "" : "none";
         });
         if (libraryBody) Array.prototype.forEach.call(libraryBody.querySelectorAll(".case-drive-file-row"), function(row) {
-          row.style.display = String(row.textContent || "").toLocaleLowerCase().indexOf(searchQuery) !== -1 ? "" : "none";
+          row.style.display = officeLookup(row.textContent || "").indexOf(searchQuery) !== -1 ? "" : "none";
         });
       }
       var usage = document.getElementById("case-docs-cloud-usage");
