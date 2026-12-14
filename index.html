@@ -1601,7 +1601,13 @@
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
           <input type="search" class="form-control" style="flex:1 1 220px;min-width:0" id="office-filter" aria-label="جست‌وجو در پرونده‌های پیشخوان" placeholder="نام، کد ملی، کلاسه، طرح یا محل">
-          <span id="office-count" role="status"></span>
+          <select class="form-select form-select-sm w-auto" id="office-inquiry-filter" aria-label="فیلتر وضعیت استعلام">
+            <option value="all">همه وضعیت‌ها</option>
+            <option value="pending">در انتظار پاسخ</option>
+            <option value="rejected">پاسخ منفی</option>
+            <option value="approved">همه پاسخ‌ها مثبت</option>
+          </select>
+          <span id="office-count" class="small text-muted" role="status"></span>
           <button type="button" class="btn btn-sm btn-outline-success" id="office-clear">پاک کردن جست‌وجو</button>
         </div>
         <div id="office-none" hidden>پرونده‌ای با این مشخصات پیدا نشد.</div>
@@ -3350,10 +3356,10 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261214-public-startup-r1"></script>
+  <script src="./nezam-core.js?v=20261214-office-flow-r2"></script>
   <script src="./nezam-regulatory-case.js?v=20261212-operation-order-r1"></script>
   <script src="./nezam-drive-documents.js?v=20261214-restore-r1"></script>
-  <script src="./nezam-beneficiary-information.js?v=20261214-print-layout-r4"></script>
+  <script src="./nezam-beneficiary-information.js?v=20261214-office-flow-r2"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
   <script src="./nezam-customizer.js?v=20261214-public-startup-r1"></script>
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
@@ -4003,6 +4009,23 @@
       return { bestSyncRecord, recoveredCases, recoveredLetters };
     }
 
+    function verifyRestoredOfficeView(storedCases, storedLetters, loadedCases, loadedLetters, shownCaseIds) {
+      function equalIds(records, other) {
+        const ids = records.map(record => String(record && record.id || ''));
+        return ids.every(Boolean) && new Set(ids).size === ids.length &&
+          other.length === ids.length && new Set(other).size === other.length &&
+          other.every(id => ids.includes(id));
+      }
+      const recordIds = records => records.map(record => String(record && record.id || ''));
+      if (!equalIds(storedCases, recordIds(loadedCases)) || !equalIds(storedCases, shownCaseIds)) {
+        throw new Error('پرونده‌ها دریافت شدند، اما فهرست نمایش با اطلاعات دریافت‌شده یکسان نیست.');
+      }
+      if (!equalIds(storedLetters, recordIds(loadedLetters))) {
+        throw new Error('نامه‌های بارگذاری‌شده با فهرست دریافتی یکسان نیستند.');
+      }
+      return { caseCount: storedCases.length, letterCount: storedLetters.length };
+    }
+
     // ۵. بازخوانی کامل اطلاعات از گوگل درایو (هنگام ورود با مرورگر/دستگاه جدید یا کلیک روی دکمه بازخوانی)
     async function loadFromDriveOnStartup(manualForce = false) {
       if (isRestoring || isSyncInProgress) {
@@ -4200,11 +4223,17 @@
           if (typeof window.reloadAllStateFromLocalStorage !== 'function') throw new Error('ماژول نمایش پرونده‌ها بارگذاری نشده است.');
           window.reloadAllStateFromLocalStorage();
           if (restoreButton) restoreButton.title = 'بازخوانی آخرین اطلاعات درایو';
-          const caseCount = JSON.parse(localStorage.getItem('nezam636_unified_cases')).length;
-          const letterCount = JSON.parse(localStorage.getItem('nezam636_letters')).length;
+          const dashboardRows = document.getElementById('dash-cases-summary-tbody');
+          if (!dashboardRows) throw new Error('جدول پرونده‌های پیشخوان آماده نیست.');
+          const shownIds = Array.from(dashboardRows.querySelectorAll('button[data-case-action="select"]'),
+            node => node.getAttribute('data-case-id'));
+          const { caseCount, letterCount } = verifyRestoredOfficeView(
+            JSON.parse(localStorage.getItem('nezam636_unified_cases')),
+            JSON.parse(localStorage.getItem('nezam636_letters')), window.casesDB, window.lettersDB, shownIds
+          );
           setCloudStatus('درایو • ' + caseCount.toLocaleString('fa-IR') + ' پرونده و ' + letterCount.toLocaleString('fa-IR') + ' نامه', '#15803d');
           if (manualForce && typeof showToastMsg === 'function') {
-            showToastMsg('✅ آخرین اطلاعات پرونده‌ها، کروکی‌ها و نامه‌ها از گوگل درایو بازخوانی شد.');
+            showToastMsg('بازخوانی و کنترل شد: ' + caseCount.toLocaleString('fa-IR') + ' پرونده و ' + letterCount.toLocaleString('fa-IR') + ' نامه.');
           }
         } else if (syncConflictDetected) {
           setCloudStatus('⚠️ تعارض نسخه‌ها؛ اطلاعات این دستگاه حفظ شد', '#b45309');
@@ -6522,9 +6551,12 @@
   const body = document.getElementById('dash-cases-summary-tbody');
   const counter = document.getElementById('office-count');
   const none = document.getElementById('office-none');
+  const inquiry = document.getElementById('office-inquiry-filter');
+  const clear = document.getElementById('office-clear');
   function normalize(value) {
-    return value.replace(/[۰-۹٠-٩]/g, d => String(d.charCodeAt(0) & 15))
-      .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u065F\u200C\u200E\u200F]/g,'')
+    return String(value == null ? '' : value).replace(/[۰-۹٠-٩]/g, d => String(d.charCodeAt(0) & 15))
+      .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g, ' ')
+      .replace(/[\u064b-\u065f\u0670\u200e\u200f]/g,'').replace(/\s+/g,' ')
       .toLowerCase().trim();
   }
   let rows = [];
@@ -6532,11 +6564,14 @@
     const terms = normalize(field.value).split(/\s+/).filter(Boolean);
     let count = 0;
     for (const [row, text] of rows) {
-      row.hidden = !terms.every(term => text.includes(term));
+      row.hidden = (inquiry.value !== 'all' && row.dataset.inquiryState !== inquiry.value) ||
+        !terms.every(term => text.includes(term));
+      row.style.display = row.hidden ? 'none' : '';
       if (!row.hidden) count++;
     }
-    counter.textContent = terms.length ? count.toLocaleString('fa-IR') + ' نتیجه' : '';
+    counter.textContent = count.toLocaleString('fa-IR') + ' از ' + rows.length.toLocaleString('fa-IR') + ' پرونده';
     none.hidden = !rows.length || count > 0;
+    clear.disabled = !field.value && inquiry.value === 'all';
   }
   function refresh() {
     rows = Array.from(body.rows).filter(row => row.cells.length > 1).map(row =>
@@ -6544,8 +6579,17 @@
     filter();
   }
   field.addEventListener('input', filter);
-  document.getElementById('office-clear').addEventListener('click', () => {
+  inquiry.addEventListener('change', filter);
+  field.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !normalize(field.value)) return;
+    const visible = rows.filter(([row]) => !row.hidden);
+    if (visible.length !== 1) return;
+    const open = visible[0][0].querySelector('button[data-case-action="select"]');
+    if (open) { event.preventDefault(); open.click(); }
+  });
+  clear.addEventListener('click', () => {
     field.value = '';
+    inquiry.value = 'all';
     filter();
     field.focus();
   });

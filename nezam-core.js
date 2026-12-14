@@ -2348,15 +2348,19 @@ function refreshAllViews() {
       var c = casesDB[cIdx];
       var grpMeta = APPLICANT_MAIN_GROUPS[c.mainGroup] || APPLICANT_MAIN_GROUPS.LIVESTOCK_POULTRY_FISHERIES;
       var inq = c.inquiries || {};
-      var ok = 0;
-      for (var k in inq) if (inq[k] === "OK") ok++;
+      var required = ["water", "elec", "road", "gas", "env", "natres", "vet"];
+      var ok = required.filter(function (key) { return inq[key] === "OK"; }).length;
+      var inquiryState = required.some(function (key) { return inq[key] === "REJ"; })
+        ? "rejected" : (ok === required.length ? "approved" : "pending");
+      var inquiryInfo = inquiryState === "rejected" ? ["bg-danger", "پاسخ منفی · "] :
+        (inquiryState === "approved" ? ["bg-success", ""] : ["bg-warning text-dark", ""]);
       var safeCaseId = escapeHtmlCore(c.id);
-      dHtml += "<tr class='" + (c.id === activeCaseId ? "table-success" : "") + "'>" +
+      dHtml += "<tr data-inquiry-state='" + inquiryState + "' class='" + (c.id === activeCaseId ? "table-success" : "") + "'>" +
         "<td class='fw-bold'>" + escapeHtmlCore(toFa(c.code)) + "</td>" +
         "<td><b>" + escapeHtmlCore(c.name) + "</b><br><small class='text-muted'>" + escapeHtmlCore(toFa(c.nid)) + "</small></td>" +
         "<td><span class='badge " + grpMeta.badgeClass + " mb-1'>" + escapeHtmlCore(grpMeta.shortTitle) + "</span><br><small>" + escapeHtmlCore(c.project) + " (" + escapeHtmlCore(toFa(c.cap)) + ")</small></td>" +
         "<td class='text-success fw-bold'>" + escapeHtmlCore(c.loc) + "</td>" +
-        "<td><span class='badge bg-success'>" + escapeHtmlCore(toFa(ok)) + " از ۷ موافقت</span></td>" +
+        "<td><span class='badge " + inquiryInfo[0] + "'>" + inquiryInfo[1] + escapeHtmlCore(toFa(ok)) + " از ۷ موافقت</span></td>" +
         "<td><div class='d-flex gap-1'>" +
           "<button type='button' class='btn btn-sm btn-primary py-0 fw-bold' data-case-action='select' data-case-id='" + safeCaseId + "'>پرونده</button>" +
           "<button type='button' class='btn btn-sm btn-outline-success py-0 fw-bold' data-case-action='croquis' data-case-id='" + safeCaseId + "'>🗺️ کروکی</button>" +
