@@ -338,9 +338,8 @@
       '.nbi-print-content .signature span{display:block;width:75%;border-top:1px solid #888;padding-top:1.5mm;font-weight:normal;}',
       '.nbi-print-content ul{margin:1mm 0;padding-right:6mm;}.nbi-print-content li{margin:1mm 0;overflow-wrap:anywhere;}',
       '@page{size:A4 portrait;margin:5mm;}',
-      '.nbi-sheet{width:100%;table-layout:fixed;border-spacing:0;overflow-wrap:anywhere;}.nbi-sheet td{padding:0;vertical-align:top;}',
-      '.nbi-sheet thead,.nbi-sheet tfoot{break-inside:avoid;page-break-inside:avoid;}',
-      '.nbi-sheet thead td{padding-bottom:5mm;}.nbi-sheet tfoot td{padding-top:5mm;}',
+      '.nbi-header,.nbi-footer{display:block;position:static;overflow-wrap:anywhere;break-inside:avoid;page-break-inside:avoid;}',
+      '.nbi-header{margin-bottom:5mm;break-after:avoid;page-break-after:avoid;}.nbi-footer{margin-top:5mm;}',
       '.lh-top img{max-width:100%;max-height:18mm;object-fit:contain;}.nbi-print-content{padding:0 5mm;}',
       '@media screen{html{background:#e5e7eb;}body{width:210mm;margin:12mm auto!important;padding:5mm!important;box-shadow:0 2mm 8mm rgba(0,0,0,.16);}}',
       '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}}'
@@ -350,9 +349,8 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<base href="' + baseHref + '">' +
       '<title>' + esc(title) + '</title><style>' + css + '</style></head><body>' +
-      '<table role="presentation" class="nbi-sheet"><thead><tr><td>' + officialHeader + '</td></tr></thead>' +
-      '<tbody><tr><td>' + content + '</td></tr></tbody>' +
-      '<tfoot><tr><td>' + officialFooter + '</td></tr></tfoot></table>' +
+      '<header class="nbi-header">' + officialHeader + '</header>' + content +
+      '<footer class="nbi-footer">' + officialFooter + '</footer>' +
       '<script>window.onload=function(){var fonts=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();Promise.resolve(fonts).then(function(){setTimeout(function(){window.focus();window.print();},350);});};<\/script></body></html>';
   }
   function printRecord(record) {
