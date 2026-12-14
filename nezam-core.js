@@ -3008,6 +3008,7 @@ window.reloadAllStateFromLocalStorage = function() {
     }
   } catch (e) {
     console.error("Error reloading state from localStorage:", e);
+    throw new Error("اطلاعات دریافت شد اما نمایش آن کامل نشد. " + e.message);
   } finally {
     window.__gdriveInternalFlush = false;
   }
