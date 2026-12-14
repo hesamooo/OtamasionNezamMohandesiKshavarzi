@@ -249,6 +249,7 @@
     document.addEventListener('keydown', function (event) {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       var target = event.target.closest('.cmd-tile, .workflow-step-pill, .tri-group-card');
+      if (event.target.closest('button, a, input, select, textarea')) return;
       if (!target || target.tagName === 'BUTTON' || target.tagName === 'A') return;
       event.preventDefault();
       target.click();
@@ -283,7 +284,17 @@
   }
   function observeNavigation() {
     syncNavigationAccessibility();
-    var observer = new MutationObserver(function () { syncNavigationAccessibility(); });
+    var observer = new MutationObserver(function () {
+      syncNavigationAccessibility();
+      var nav = document.querySelector('nav.app-navbar');
+      var current = nav && nav.querySelector('.nav-link.active');
+      if (!current || window.innerWidth >= 992) return;
+      var box = current.getBoundingClientRect();
+      var frame = nav.getBoundingClientRect();
+      if (box.left < frame.left || box.right > frame.right) {
+        nav.scrollBy({ left: (box.left + box.right - frame.left - frame.right) / 2 });
+      }
+    });
     document.querySelectorAll('.sec-pane, nav.app-navbar, body').forEach(function (element) {
       observer.observe(element, { attributes: true, attributeFilter: ['class'] });
     });
