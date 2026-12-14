@@ -3205,12 +3205,38 @@ function createNewCroquisMapForCase() {
   showToastMsg("نقشه کروکی جدید در پرونده «" + c.name + "» ایجاد شد.");
 }
 
+// Synthetic geometry for demonstrations only; it is not a surveyed parcel.
+function makeSynthetic10HectareGreenhouseMap() {
+  var x0 = 500000, y0 = 3300000;
+  function layer(id, name, category, geomType, color, fillColor, opacity, width, offsets, prefix) {
+    return {
+      id: id, name: name, category: category, geomType: geomType,
+      color: color, fillColor: fillColor, fillOpacity: opacity, strokeWidth: width,
+      visible: true, order: Number(id.split("-").pop()),
+      points: offsets.map(function(p, i) {
+        return { x: x0 + p[0], y: y0 + p[1], label: prefix + (i + 1) };
+      })
+    };
+  }
+  return {
+    utmZone: "39R", hemisphere: "N",
+    notes: "نمونه آموزشی با مختصات فرضی؛ برای نقشه ثبتی یا برداشت میدانی معتبر نیست.",
+    layers: [
+      layer("LYR-DEMO-1", "۱. عرصه ۱۰ هکتاری", "MAIN_PARCEL", "POLYGON", "#15803d", "#22c55e", 0.14, 3, [[0,0],[400,0],[400,250],[0,250]], "A"),
+      layer("LYR-DEMO-2", "۲. گلخانه ۱ هکتاری", "PROJECT_AREA", "POLYGON", "#1d4ed8", "#3b82f6", 0.30, 2.5, [[60,60],[160,60],[160,160],[60,160]], "G"),
+      layer("LYR-DEMO-3", "۳. تأسیسات", "FACILITY", "POLYGON", "#b45309", "#f59e0b", 0.38, 2, [[180,60],[210,60],[210,90],[180,90]], "F"),
+      layer("LYR-DEMO-4", "۴. راه دسترسی", "ROAD", "LINE", "#334155", "#64748b", 0, 4, [[400,120],[210,120],[160,120]], "R"),
+      layer("LYR-DEMO-5", "۵. چاه نمونه", "WATER_SOURCE", "POINT", "#0284c7", "#38bdf8", 1, 5, [[235,70]], "W")
+    ]
+  };
+}
+
 function loadSample10HectareGreenhouseMap() {
   var c = requireActiveCase("بارگذاری الگوی زمین ۱۰ هکتاری و طرح ۱ هکتاری");
   if (!c) return;
-  var sampleMap = JSON.parse(JSON.stringify(DEFAULT_UNIFIED_CASES[0].croquisMaps[0]));
+  var sampleMap = makeSynthetic10HectareGreenhouseMap();
   sampleMap.id = "MAP-10HA-" + new Date().getTime();
-  sampleMap.title = "کروکی چندلایه زمین ۱۰ هکتاری + طرح گلخانه ۱ هکتاری (" + c.name + ")";
+  sampleMap.title = "نمونه آموزشی کروکی ۱۰ هکتاری و گلخانه ۱ هکتاری (" + c.name + ")";
   sampleMap.date = todayShamsi();
   c.croquisMaps.unshift(sampleMap);
   activeCroquisMapId = sampleMap.id;
