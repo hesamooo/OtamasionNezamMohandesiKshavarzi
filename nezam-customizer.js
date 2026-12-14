@@ -1085,6 +1085,17 @@ window.doPrintPaperSheet = function() {
     setTimeout(function() {
       try {
         if (!printWindow.closed) {
+          if (previewMode === "LETTER" || previewMode === "LETTER_DRAFT") {
+            var blocks = printWindow.document.querySelectorAll(".a4-page .lh-body,.a4-page .lh-content-wrap");
+            for (var i = 0; i < blocks.length; i++) {
+              var block = blocks[i];
+              if (block.clientHeight && (block.scrollHeight > block.clientHeight + 2 ||
+                  block.scrollWidth > block.clientWidth + 2)) {
+                abortPrint("متن نامه در صفحه چاپ جا نمی‌شود. اندازه قلم یا صفحه را تغییر دهید و پیش‌نمایش بگیرید.", true);
+                return;
+              }
+            }
+          }
           printWindow.focus();
           printWindow.print();
         } else abortPrint("پنجره چاپ بسته شد؛ دوباره فرمان چاپ را اجرا کنید.", false);

@@ -10,7 +10,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 test("professional secretariat extension is loaded after existing application modules", () => {
   const html = read("index.html");
   const source = read("nezam-secretariat.js");
-  assert.match(html, /nezam-secretariat\.js\?v=20261212-secretariat-r1/);
+  const center = html.indexOf('src="./nezam-case-center.js?');
+  const secretariat = html.indexOf('src="./nezam-secretariat.js?v=office-r4"');
+  assert.ok(center >= 0 && secretariat > center);
   assert.match(source, /شماره ثبت اندیکاتور/);
   assert.match(source, /startIncomingSecretariatLetter/);
   assert.match(source, /ثبت اقدام و ارجاع مکاتبه/);
