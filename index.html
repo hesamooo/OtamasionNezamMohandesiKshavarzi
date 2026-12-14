@@ -1276,7 +1276,18 @@
   <link rel="stylesheet" href="./ux-premium.css?v=20261129-premium-ux-r1" />
   <link rel="stylesheet" href="./nezam-ux-workspace.css?v=20261129-ux-r2" />
   <script defer src="./nezam-ux-workspace.js?v=20261214-office-r1"></script>
-</head>
+<style>
+.office-tools{padding:.75rem;background:#f2f7f5;border:1px solid #d4e5dc;border-radius:12px}
+.office-tools :focus-visible,#gdrive-restore-btn:focus-visible{outline:3px solid #127457;outline-offset:3px}
+#office-none{padding:1rem;text-align:center;color:#67470e;background:#fff8e6}
+@media screen and (max-width:640px){
+ .office-tools #office-filter,.office-tools #office-inquiry-filter{flex:1 0 100%!important;width:100%!important}
+ .office-tools input,.office-tools select,.office-tools button,#dash-cases-summary-tbody button{min-height:44px}
+ .office-tools #office-count{flex:1}
+ #dash-cases-summary-tbody td:last-child{position:sticky;left:0;background:#fff}
+ #dash-cases-summary-tbody td:last-child>div{flex-direction:column}
+}
+</style></head>
 <body>
 
   <!-- ۱. نوار هدر سازمانی مرکز خدمات ۶۳۶ شهرستان خفر (مطابق صفحه اول راهنمای PDF) -->
@@ -1599,7 +1610,7 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="switchMainPane('pane-croquis')">🗺️ استودیو نقشه‌کشی UTM</button>
           </div>
         </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-2 office-tools">
           <input type="search" class="form-control" style="flex:1 1 220px;min-width:0" id="office-filter" aria-label="جست‌وجو در پرونده‌های پیشخوان" placeholder="نام، کد ملی، کلاسه، طرح یا محل">
           <select class="form-select form-select-sm w-auto" id="office-inquiry-filter" aria-label="فیلتر وضعیت استعلام">
             <option value="all">همه وضعیت‌ها</option>
@@ -3356,16 +3367,16 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=20261214-office-flow-r2"></script>
+  <script src="./nezam-core.js?v=office-r4"></script>
   <script src="./nezam-regulatory-case.js?v=20261212-operation-order-r1"></script>
-  <script src="./nezam-drive-documents.js?v=20261214-restore-r1"></script>
-  <script src="./nezam-beneficiary-information.js?v=20261214-office-flow-r2"></script>
+  <script src="./nezam-drive-documents.js?v=drive-check-r3"></script>
+  <script src="./nezam-beneficiary-information.js?v=print-r5"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
-  <script src="./nezam-customizer.js?v=20261214-public-startup-r1"></script>
+  <script src="./nezam-customizer.js?v=print-r5"></script>
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
   <script src="./nezam-croquis-print-declaration.js?v=20261125-layer-print-selection-r1"></script>
   <script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>
-  <script src="./nezam-cad-file-io.js?v=20261125-cad-io-r3"></script>
+  <script src="./nezam-cad-file-io.js?v=office-r4"></script>
   <script src="./nezam-cad-offline-tools.js?v=20261125-offline-tools-r2"></script>
   <script src="./nezam-ai-assistant.js?v=20261205-legal-rag-r1"></script>
 
@@ -4044,9 +4055,15 @@
       let cloudReadSucceeded = false;
       try {
         setCloudStatus('🔄 دریافت اطلاعات از درایو...', '#0284c7');
+        const protectedKeys = ['nezam636_unified_cases','nezam636_letters','nezam636_deletion_manifest_v1','nezam636_tasks','__gdrive_sync_ts'];
+        const beforeRead = protectedKeys.map(key => localStorage.getItem(key));
         const rawData = await window.NezamDriveDocuments.readDatabase();
+        if (protectedKeys.some((key, i) => localStorage.getItem(key) !== beforeRead[i])) {
+          throw new Error('هنگام دریافت از درایو اطلاعات دستگاه تغییر کرد. تغییرات حفظ شد. بازخوانی را دوباره انجام دهید.');
+        }
         const { bestSyncRecord, recoveredCases, recoveredLetters } = parseCloudResponse(rawData);
-        cloudReadSucceeded = true;
+        if (!bestSyncRecord) syncConflictDetected = true;
+        cloudReadSucceeded = !!bestSyncRecord;
 
         const cloudTs = bestSyncRecord ? Number(bestSyncRecord.updatedAt || 0) : 0;
         lastKnownCloudTs = cloudTs;
@@ -4059,7 +4076,9 @@
           const rawManifest = bestSyncRecord && bestSyncRecord.storage
             ? bestSyncRecord.storage['nezam636_deletion_manifest_v1'] : null;
           if (typeof rawManifest === 'string') cloudDeletionManifest = JSON.parse(rawManifest);
-        } catch (manifestError) {}
+        } catch (manifestError) { throw new Error('فهرست حذف‌های درایو خوانده نشد.'); }
+        if (!cloudDeletionManifest || !Array.isArray(cloudDeletionManifest.cases) || !Array.isArray(cloudDeletionManifest.letters))
+          throw new Error('ساختار فهرست حذف‌های درایو معتبر نیست.');
         const mergedDeletionManifest = typeof window.mergeNezamDeletionManifests === 'function'
           ? window.mergeNezamDeletionManifests(localDeletionManifest, cloudDeletionManifest)
           : localDeletionManifest;
@@ -4068,28 +4087,16 @@
         const hasLocalOnlyDeletion =
           (localDeletionManifest.cases || []).some(item => item && !cloudCaseDeleteIds.has(String(item.id))) ||
           (localDeletionManifest.letters || []).some(item => item && !cloudLetterDeleteIds.has(String(item.id)));
-        if (JSON.stringify(mergedDeletionManifest) !== JSON.stringify(localDeletionManifest)) {
-          if (typeof window.persistNezamDeletionManifest === 'function' &&
-              !window.persistNezamDeletionManifest(mergedDeletionManifest)) {
-            throw new Error('ادغام فهرست حذف دائمی در حافظه مرورگر ناموفق بود.');
-          }
-          if (typeof window.applyNezamDeletionManifestToState === 'function') {
-            window.applyNezamDeletionManifestToState();
-          }
-        }
-
         const localTs = Number(localStorage.getItem('__gdrive_sync_ts') || 0);
         const localChangeTs = getLocalChangeTimestamp();
         const localCasesRaw = localStorage.getItem('nezam636_unified_cases');
         const hasCloudMarker = Boolean(localStorage.getItem('__gdrive_has_local_data'));
         // نصب‌های قدیمی dirty-marker نداشتند؛ دیتابیس محلیِ موجود بدون timestamp معتبر، داده تأییدنشده محسوب می‌شود.
-        const hasUntrackedLocalData = localCasesRaw !== null && localTs === 0 && !hasCloudMarker;
-        const hasLocalData = Boolean(
-          localCasesRaw !== null &&
-          (hasCloudMarker || localChangeTs > localTs || hasUntrackedLocalData)
-        );
-        const hasPendingLocalChanges =
-          (localCasesRaw !== null && (localChangeTs > localTs || hasUntrackedLocalData)) || hasLocalOnlyDeletion;
+        const hasRecords = [localCasesRaw, localStorage.getItem('nezam636_letters'), localStorage.getItem('nezam636_tasks')]
+          .some(raw => raw !== null && !/^\s*\[\s*\]\s*$/.test(raw));
+        const hasUntrackedLocalData = hasRecords && localTs === 0 && !hasCloudMarker;
+        const hasLocalData = hasRecords || hasCloudMarker || localChangeTs > localTs;
+        const hasPendingLocalChanges = localChangeTs > localTs || hasUntrackedLocalData || hasLocalOnlyDeletion;
 
         // اگر نسخه ابر از مبنای محلی جلوتر است و این دستگاه تغییر ذخیره‌نشده دارد، هیچ‌یک را خودکار حذف نمی‌کنیم.
         const cloudAdvancedSinceLocalBase = bestSyncRecord
@@ -4126,12 +4133,11 @@
           localStorage.removeItem('__gdrive_local_change_ts');
         }
 
-        let didRestore = false;
+        let didRestore = false, restoredCounts;
         // نسخه کامل فقط وقتی بازگردانده می‌شود که تغییر محلیِ حل‌نشده یا تعارض نسخه وجود نداشته باشد.
         if (bestSyncRecord && bestSyncRecord.storage && !syncConflictDetected &&
             (manualForce || !hasPendingLocalChanges) &&
             (manualForce || !hasLocalData || localTs === 0 || cloudTs >= localTs)) {
-          window.__gdriveInternalFlush = true;
           const entries = Object.entries(bestSyncRecord.storage).filter(([k, v]) =>
             isAllowedCloudStorageKey(k) && typeof v === 'string' && k !== 'nezam636_deletion_manifest_v1'
           );
@@ -4142,6 +4148,18 @@
             throw new Error('نسخه ابری فاقد فهرست اصلی پرونده‌ها یا نامه‌هاست؛ بازخوانی متوقف شد.');
           }
 
+          const expected = window.filterNezamRecordsByDeletionManifest(
+            JSON.parse(caseEntry[1]), JSON.parse(letterEntry[1]), mergedDeletionManifest);
+          if (!Number.isFinite(cloudTs) || cloudTs <= 0) throw new Error('زمان نسخه درایو معتبر نیست.');
+          for (const [key, records, removed] of [[caseEntry[0], expected.cases, mergedDeletionManifest.cases],
+              [letterEntry[0], expected.letters, mergedDeletionManifest.letters]]) {
+            const local = JSON.parse(localStorage.getItem(key) || '[]');
+            const known = new Set(records.concat(removed).map(r => String(r.id)));
+            if (local.some(r => !known.has(String(r.id))) && !(manualForce && records.length &&
+                confirm('بعضی رکوردهای محلی در درایو نیستند. جایگزینی آن‌ها با نسخه درایو را تأیید می‌کنید؟'))) {
+              throw new Error('نسخه درایو همه رکوردهای محلی را ندارد. اطلاعات دستگاه حفظ شد.');
+            }
+          }
           const rollbackKeys = Array.from(new Set(
             entries.map(([k]) => k).concat([
               'nezam636_deletion_manifest_v1',
@@ -4152,6 +4170,7 @@
           const previousValues = {};
           rollbackKeys.forEach(k => { previousValues[k] = localStorage.getItem(k); });
 
+          window.__gdriveInternalFlush = true;
           try {
             for (const [k, originalValue] of entries) {
               let v = originalValue;
@@ -4182,6 +4201,21 @@
 
             // پیوست‌ها در پوشه اختصاصی پرونده داخل Google Drive قرار دارند.
             // نسخه‌های قدیمی دارای indexedDBDocs عمداً به مخزن محلی وارد نمی‌شوند.
+            if (typeof window.applyNezamDeletionManifestToState === 'function') {
+              window.applyNezamDeletionManifestToState();
+            }
+            if (typeof window.reloadAllStateFromLocalStorage !== 'function') throw new Error('ماژول نمایش پرونده‌ها بارگذاری نشده است.');
+            window.reloadAllStateFromLocalStorage();
+            if (restoreButton) restoreButton.title = 'بازخوانی آخرین اطلاعات درایو';
+            const dashboardRows = document.getElementById('dash-cases-summary-tbody');
+            if (!dashboardRows) throw new Error('جدول پرونده‌های پیشخوان آماده نیست.');
+            if (manualForce && window.resetOfficeSearch) window.resetOfficeSearch();
+            const shownIds = Array.from(dashboardRows.querySelectorAll('button[data-case-action="select"]'),
+              node => node.getAttribute('data-case-id'));
+            restoredCounts = verifyRestoredOfficeView(
+              expected.cases, expected.letters, window.casesDB, window.lettersDB, shownIds
+            );
+  
           } catch (restoreError) {
             const rollbackFailures = [];
             for (let i = rollbackKeys.length - 1; i >= 0; i--) {
@@ -4193,6 +4227,8 @@
                 rollbackFailures.push(key);
               }
             }
+            try { window.reloadAllStateFromLocalStorage(); }
+            catch (e) { rollbackFailures.push('نمایش دفتر'); }
             const rollbackNote = rollbackFailures.length
               ? ' بازگردانی کامل نسخه قبلی نیز در این کلیدها ناموفق بود: ' + rollbackFailures.join(', ')
               : ' نسخه قبلی حافظه مرورگر بازگردانده شد.';
@@ -4217,26 +4253,13 @@
 
         // ۳. اعمال فوری اطلاعات بازخوانی‌شده روی تمام جداول، فرم‌ها و نقشه‌ها بدون نیاز به رفرش
         if (didRestore) {
-          if (typeof window.applyNezamDeletionManifestToState === 'function') {
-            window.applyNezamDeletionManifestToState();
-          }
-          if (typeof window.reloadAllStateFromLocalStorage !== 'function') throw new Error('ماژول نمایش پرونده‌ها بارگذاری نشده است.');
-          window.reloadAllStateFromLocalStorage();
-          if (restoreButton) restoreButton.title = 'بازخوانی آخرین اطلاعات درایو';
-          const dashboardRows = document.getElementById('dash-cases-summary-tbody');
-          if (!dashboardRows) throw new Error('جدول پرونده‌های پیشخوان آماده نیست.');
-          const shownIds = Array.from(dashboardRows.querySelectorAll('button[data-case-action="select"]'),
-            node => node.getAttribute('data-case-id'));
-          const { caseCount, letterCount } = verifyRestoredOfficeView(
-            JSON.parse(localStorage.getItem('nezam636_unified_cases')),
-            JSON.parse(localStorage.getItem('nezam636_letters')), window.casesDB, window.lettersDB, shownIds
-          );
+          const { caseCount, letterCount } = restoredCounts;
           setCloudStatus('درایو • ' + caseCount.toLocaleString('fa-IR') + ' پرونده و ' + letterCount.toLocaleString('fa-IR') + ' نامه', '#15803d');
           if (manualForce && typeof showToastMsg === 'function') {
             showToastMsg('بازخوانی و کنترل شد: ' + caseCount.toLocaleString('fa-IR') + ' پرونده و ' + letterCount.toLocaleString('fa-IR') + ' نامه.');
           }
-        } else if (syncConflictDetected) {
-          setCloudStatus('⚠️ تعارض نسخه‌ها؛ اطلاعات این دستگاه حفظ شد', '#b45309');
+        } else if (syncConflictDetected && bestSyncRecord) {
+          setCloudStatus('⚠️ تعارض نسخه‌ها؛ اطلاعات دستگاه حفظ شد. بازخوانی دستی را بررسی کنید.', '#b45309');
           if (!syncConflictNotified && typeof showToastMsg === 'function') {
             showToastMsg('⚠️ اطلاعات این دستگاه و Google Drive هر دو تغییر کرده‌اند یا نسخه ابری عقب‌تر است. هیچ‌کدام خودکار جایگزین نشدند.', true);
             syncConflictNotified = true;
@@ -4249,7 +4272,7 @@
             showToastMsg('فایل‌های قدیمی پوشه متقاضی خودکار وارد نشدند تا حذف‌های قبلی برنگردند. برای بازیابی امن، نسخه کامل پایگاه داده لازم است.', true);
           }
         } else if (!bestSyncRecord) {
-          setCloudStatus('⚠️ نسخه کامل پشتیبان در درایو یافت نشد', '#b45309');
+          setCloudStatus('⚠️ نسخه کامل درایو پیدا نشد؛ ذخیره خودکار متوقف شد', '#b45309');
           if (manualForce && typeof showToastMsg === 'function') {
             showToastMsg('نسخه کامل پشتیبان سامانه در Google Drive پیدا نشد؛ اطلاعات محلی این دستگاه حفظ شده است.', true);
           }
@@ -6543,7 +6566,7 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <script src="./nezam-case-center.js?v=20261212-operation-order-r1"></script>
-<script src="./nezam-secretariat.js?v=20261212-secretariat-r1"></script>
+<script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
 (function () {
   'use strict';
@@ -6587,10 +6610,13 @@
     const open = visible[0][0].querySelector('button[data-case-action="select"]');
     if (open) { event.preventDefault(); open.click(); }
   });
-  clear.addEventListener('click', () => {
+  window.resetOfficeSearch = function () {
     field.value = '';
     inquiry.value = 'all';
-    filter();
+    refresh();
+  };
+  clear.addEventListener('click', () => {
+    window.resetOfficeSearch();
     field.focus();
   });
   new MutationObserver(refresh).observe(body, {childList:true,subtree:true,characterData:true});

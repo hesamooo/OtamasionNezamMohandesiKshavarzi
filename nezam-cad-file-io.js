@@ -383,6 +383,7 @@
     var reader=new FileReader();
     reader.onload=function(e){
       try{
+        if (activeMap() !== map) throw new Error("نقشه مقصد تغییر کرده است. فایل را برای نقشه فعال دوباره انتخاب کنید.");
         var parsed=parseDXF(e.target.result||"");
         var zone=String(map.utmZone||"39R").toUpperCase();
         if(factor===null)factor=parsed.unitScale;
@@ -394,7 +395,7 @@
         }
         if(!Array.isArray(map.layers))map.layers=[];
         var palette=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2"];
-        var imported=0;
+        var staged=[];
         parsed.features.forEach(function(feature,index){
           var points=feature.points.map(function(p,i){
             var x=Math.round(p.x*factor*100)/100, y=Math.round(p.y*factor*100)/100;
@@ -403,7 +404,7 @@
             return point;
           });
           var baseName=String(feature.layerName||"0");
-          var duplicate=map.layers.filter(function(l){return l&&String(l.name||"").indexOf("DXF "+baseName)===0;}).length+1;
+          var duplicate=map.layers.concat(staged).filter(function(l){return l&&String(l.name||"").indexOf("DXF "+baseName)===0;}).length+1;
           var layer={
             id:"DXF-"+Date.now()+"-"+index+"-"+Math.random().toString(36).slice(2,7),
             name:"DXF "+baseName+(duplicate>1?" ("+duplicate+")":""),
@@ -414,15 +415,17 @@
             fillOpacity:0.14,
             strokeWidth:2,
             visible:true,
-            order:map.layers.length+1,
+            order:map.layers.length+staged.length+1,
             desc:feature.approximation==="CIRCLE_48"?"دایره DXF با ۴۸ رأس تقریبی وارد شده است.":(feature.approximation==="ARC_POLYLINE"?"قوس DXF به چندخطی با نقاط نمونه‌برداری‌شده تبدیل شده است.":"واردشده از فایل DXF؛ مختصات بر اساس واحد تشخیص‌داده‌شده/انتخاب‌شده تفسیر شده است."),
             points:points,
             sourceFormat:"DXF",
             sourceLayer:baseName
           };
-          map.layers.push(layer); imported++;
+          staged.push(layer);
         });
+        var imported=staged.length;
         if(imported){
+          map.layers=map.layers.concat(staged);
           var activeId=map.layers[map.layers.length-1].id;
           if(typeof activeCroquisLayerId!=="undefined") activeCroquisLayerId=activeId;
           window.activeCroquisLayerId=activeId;
