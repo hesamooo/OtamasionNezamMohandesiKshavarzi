@@ -1,0 +1,61 @@
+/* Screen only. Paper templates and map canvases have independent layouts. */
+@media screen {
+ body {--office-ink:#18392f;--office-line:#d8e4de;--office-action:#11634e;background:#f3f6f5!important;color:var(--office-ink)}
+ body .top-hero-bar{background:#123d34!important;border-bottom:3px solid #d6b66e!important;box-shadow:none!important}
+ body .top-hero-bar::before,body .card-clean::before,#pane-dashboard .kpi-mini-bars{display:none!important}
+ body nav.app-navbar{background:#102f29!important;box-shadow:none!important}
+ body nav.app-navbar .nav-link{background:transparent!important;border-color:transparent!important;border-radius:8px!important;transform:none!important}
+ body nav.app-navbar .nav-link:hover{background:#235044!important}
+ body nav.app-navbar .nav-link.active{background:#e2f3e9!important;color:#103e30!important;border-color:#accdbd!important}
+ body .active-applicant-ContextBar{background:white!important;border-bottom:1px solid var(--office-line)!important;box-shadow:none!important}
+ body main .sec-pane.active{animation:none!important}
+ body main :is(.card-clean,.tri-group-card,.cmd-tile,.kpi-macro-card){
+   border:1px solid var(--office-line)!important;border-radius:12px!important;background:white!important;
+   box-shadow:0 2px 4px #163f3006!important;transform:none!important
+ }
+ body main :is(.cmd-tile,.tri-group-card):hover{border-color:#54947e!important;background:#f5fbf8!important}
+ body main .card-clean>.border-bottom{border-color:var(--office-line)!important}
+ body main .card-clean :is(.form-control,.form-select){border-radius:8px!important;border-color:#bbcec5!important}
+ body main .card-clean .btn{border-radius:8px!important;transform:none!important}
+ body main .card-clean .btn-success{background:var(--office-action)!important;color:white!important;border-color:var(--office-action)!important}
+ body main .card-clean .btn-success:hover{background:#094636!important}
+ body main :is(.form-select,.form-control,.btn,summary):focus-visible{outline:3px solid #22826a!important;outline-offset:2px!important}
+ body main .table-responsive{border:1px solid var(--office-line)!important;border-radius:10px!important}
+ body main .table-responsive>.table{margin:0!important}
+ body main .table-responsive>.table>thead>tr>th{background:#eaf2ee!important;color:#214b3f!important;box-shadow:none!important}
+ body main .table-responsive>.table>tbody>tr>td{vertical-align:middle;border-color:#e4ece8!important}
+ #pane-dashboard .office-tools{margin-block:12px!important}
+ #pane-dashboard .office-list{margin-bottom:18px!important}
+ #pane-dashboard .office-list .table-responsive{max-height:clamp(320px,51vh,760px);overflow:auto;scrollbar-width:thin}
+ #pane-dashboard .office-list th{position:sticky;top:0;z-index:3;white-space:nowrap}
+ #pane-dashboard .office-list tr[hidden]{display:none!important}
+ #pane-dashboard .office-list tr.table-success td{background:#dcf4e7!important}
+ #pane-dashboard .office-list tr.table-success td:first-child{border-inline-start:4px solid var(--office-action)!important}
+ #pane-dashboard .office-list tbody tr:hover td{background:#eef8f3!important}
+ #pane-dashboard .workflow-law-strip{background:#fff!important;box-shadow:none!important;border:1px solid var(--office-line)!important}
+ #pane-dashboard .workflow-step-pill{border-radius:8px!important;background:#f1f7f4!important;color:#194e3f!important}
+ #pane-dashboard .office-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 16px}
+ #pane-dashboard .office-shortcuts a{color:#155a48;text-decoration:underline;text-underline-offset:4px;padding:6px 10px;font-weight:700}
+ #pane-dashboard [id^="office-section"]{scroll-margin-block-start:155px}
+}
+@media screen and (max-width:760px){
+ body .active-applicant-ContextBar>div>div,body .top-hero-bar>div>div{max-width:100%;min-width:0;flex-wrap:wrap}
+ body #global-case-selector{min-width:0!important;width:100%!important;max-width:100%!important;flex:1 0 100%}
+ body .active-applicant-ContextBar,body .top-hero-bar{position:static!important}
+ body #gdrive-status-btn{max-width:100%!important;white-space:normal!important;height:auto!important}
+ body main .card-clean{padding:12px!important}
+ body main .card-clean :is(.form-control,.form-select){min-height:42px}
+ #pane-dashboard .office-list .table-responsive{border:0!important;max-height:60vh}
+ #pane-dashboard .office-list :is(table,tbody){display:block!important;min-width:0!important;width:100%!important}
+ #pane-dashboard .office-list thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+ #pane-dashboard .office-list tbody tr:not([hidden]){display:grid!important;grid-template-columns:1fr 1fr;border:1px solid var(--office-line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+ #pane-dashboard .office-list tbody tr td{position:static!important;display:block;padding:8px!important;white-space:normal!important;overflow-wrap:anywhere;min-width:0}
+ #pane-dashboard .office-list td:is(:nth-child(3),:last-child,[colspan]){grid-column:1/-1}
+ #pane-dashboard .office-list tbody td:last-child>div{flex-direction:row!important;gap:8px!important}
+ #pane-dashboard .office-list td button{flex:1}
+ #pane-dashboard .office-list td::before{display:block;color:#567065;font-size:.74rem;font-weight:500;margin-bottom:3px}
+ #pane-dashboard .office-list td:first-child:not([colspan])::before{content:"کلاسه"}
+ #pane-dashboard .office-list td:nth-child(2)::before{content:"متقاضی"}
+ #pane-dashboard .office-list td:nth-child(4)::before{content:"موقعیت"}
+ #pane-dashboard .office-list td:nth-child(5)::before{content:"استعلام‌ها"}
+}
