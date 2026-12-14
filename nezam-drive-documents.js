@@ -256,10 +256,11 @@
   }
 
   var readyPromise = null;
-  async function ensureReady(forceLogin) {
+  async function ensureReady(forceLogin, readingDatabase) {
     if (readyPromise && !forceLogin) return readyPromise;
     readyPromise = (async function() {
       var token = forceLogin ? '' : getAccessKey();
+      if (token && readingDatabase) return true;
       if (token) {
         try {
           var check = await fetchJsonWithTimeout(
@@ -276,6 +277,7 @@
         }
       }
       token = await loginByEmailOtp();
+      if (readingDatabase) return true;
       var result = await fetchJsonWithTimeout(
         { action: 'sync', healthCheck: true, fullDatabase: { storage: {} } },
         15000,
@@ -294,7 +296,7 @@
   function getActionTimeout_(action) {
     // خواندن دیتابیس دیگر پشت قفل نوشتن منتظر نمی‌ماند؛ برای تأخیرهای مقطعی Drive نیز مهلت مناسب‌تری دارد.
     var timeouts = {
-      readDatabase: 35000,
+      readDatabase: 60000,
       listCaseDocuments: 35000,
       getCaseDocumentContent: 60000,
       uploadCaseDocument: 90000,
@@ -307,15 +309,20 @@
   }
 
   async function request(payload, allowKeyRetry) {
-    await ensureReady();
-    getAccessKey();
     var action = String(payload && payload.action || '');
+    await ensureReady(false, action === 'readDatabase');
     var timeoutMs = getActionTimeout_(action);
     var timeoutMessage = action === 'readDatabase'
-      ? 'بازخوانی پایگاه داده از Google Drive در ۳۵ ثانیه پاسخ نداد. وضعیت اجرای Web App را بررسی کنید.'
+      ? 'بازخوانی پایگاه داده از Google Drive در ۶۰ ثانیه پاسخ نداد. وضعیت اجرای Web App را بررسی کنید.'
       : 'عملیات «' + (action || 'نامشخص') + '» در مهلت ' + Math.round(timeoutMs / 1000) +
         ' ثانیه پاسخ نداد. ممکن است پردازش در Google Apps Script هنوز ادامه داشته باشد؛ پیش از تکرار عملیات، فهرست را بازخوانی کنید.';
-    var data = await fetchJsonWithTimeout(payload, timeoutMs, timeoutMessage);
+    var data;
+    try {
+      data = await fetchJsonWithTimeout(payload, timeoutMs, timeoutMessage);
+    } catch (error) {
+      if (action !== 'readDatabase' || !(error instanceof TypeError || error.message === timeoutMessage)) throw error;
+      data = await fetchJsonWithTimeout(payload, timeoutMs, timeoutMessage);
+    }
     var documentActions = ['readDatabase','listCaseDocuments','getCaseDocumentContent','uploadCaseDocument','uploadVersionedCaseDocument','activateCaseDocumentVersion','replaceCaseDocument','deleteCaseDocument'];
     if (documentActions.indexOf(String(payload.action || '')) !== -1 && Number(data && data.apiVersion) !== 2) {
       throw new Error('Google Apps Script هنوز نسخه ۲ بایگانی مدارک را اجرا نمی‌کند؛ Code.gs را جایگزین و Web App را به‌روزرسانی کنید.');
@@ -324,7 +331,7 @@
       var message = data && data.message ? String(data.message) : 'عملیات در Google Drive تأیید نشد.';
       if (allowKeyRetry !== false && /نشست|نامعتبر|منقضی|AUTH_REQUIRED/i.test(message)) {
         clearSession();
-        await ensureReady(true);
+        await ensureReady(true, action === 'readDatabase');
         return request(payload, false);
       }
       throw new Error(message);
@@ -440,7 +447,8 @@
 
   async function readDatabase() {
     var response = await request({ action: 'readDatabase' }, true);
-    return response.data || [];
+    if (!response.data || typeof response.data !== 'object') throw new Error('پاسخ درایو فاقد اطلاعات پایگاه داده است.');
+    return response.data;
   }
 
   async function list(context) {
