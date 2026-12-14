@@ -3554,6 +3554,23 @@
       return false;
     }
 
+    function requireCompleteDriveSnapshot(remote, next) {
+      if (!remote) return;
+      const manifest = JSON.parse(next.nezam636_deletion_manifest_v1 || '{}');
+      for (const [key, group] of [['nezam636_unified_cases','cases'],['nezam636_letters','letters']]) {
+        const previous = JSON.parse(remote.storage[key]);
+        const proposed = JSON.parse(next[key]);
+        if (!Array.isArray(previous) || !Array.isArray(proposed)) throw new Error('ساختار نسخه پشتیبان معتبر نیست.');
+        const ids = new Set(proposed.map(item => String(item.id)));
+        const deleted = new Set((manifest[group] || []).map(item => String(item.id)));
+        const missing = previous.filter(item => !item.id || (!ids.has(String(item.id)) && !deleted.has(String(item.id))));
+        if (missing.length) {
+          throw new Error('ذخیره متوقف شد. ' + missing.length.toLocaleString('fa-IR') +
+            (group === 'cases' ? ' پرونده' : ' نامه') + ' بدون ثبت حذف از نسخه محلی جا افتاده است. ابتدا درایو را بازخوانی کنید.');
+        }
+      }
+    }
+
     async function syncAllDataToDrive(showAlert) {
       if (isRestoring) return false;
       if (syncConflictDetected && !showAlert) {
@@ -3609,6 +3626,12 @@
           throw new Error('نسخه Google Drive توسط دستگاه دیگری تغییر کرده است. اطلاعات محلی حفظ شد و برای جلوگیری از بازنویسی، همگام‌سازی متوقف شد.');
         }
 
+        try {
+          requireCompleteDriveSnapshot(beforeWriteRecord, snapshot.storage);
+        } catch (error) {
+          syncConflictDetected = true;
+          throw error;
+        }
         const ts = Math.max(Date.now(), baselineTs + 1);
         const faDate = new Date().toLocaleString('fa-IR');
 
@@ -4177,7 +4200,9 @@
           if (typeof window.reloadAllStateFromLocalStorage !== 'function') throw new Error('ماژول نمایش پرونده‌ها بارگذاری نشده است.');
           window.reloadAllStateFromLocalStorage();
           if (restoreButton) restoreButton.title = 'بازخوانی آخرین اطلاعات درایو';
-          setCloudStatus('☁️ گوگل درایو: بازخوانی شد', '#15803d');
+          const caseCount = JSON.parse(localStorage.getItem('nezam636_unified_cases')).length;
+          const letterCount = JSON.parse(localStorage.getItem('nezam636_letters')).length;
+          setCloudStatus('درایو • ' + caseCount.toLocaleString('fa-IR') + ' پرونده و ' + letterCount.toLocaleString('fa-IR') + ' نامه', '#15803d');
           if (manualForce && typeof showToastMsg === 'function') {
             showToastMsg('✅ آخرین اطلاعات پرونده‌ها، کروکی‌ها و نامه‌ها از گوگل درایو بازخوانی شد.');
           }
