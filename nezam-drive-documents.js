@@ -453,7 +453,10 @@
 
   async function list(context) {
     if (!context || !context.caseId) throw new Error('شناسه پرونده برای دریافت فهرست مدارک موجود نیست.');
-    return request({action:'listCaseDocuments',caseId:String(context.caseId),fullName:String(context.fullName||''),nationalCode:String(context.nationalCode||'')},true);
+    var response = await request({action:'listCaseDocuments',caseId:String(context.caseId),fullName:String(context.fullName||''),nationalCode:String(context.nationalCode||'')},true);
+    if (!response || !Array.isArray(response.documents))
+      throw new Error('پاسخ درایو فهرست معتبر مدارک ندارد. بازخوانی را تکرار کنید.');
+    return response;
   }
 
   async function getFileContent(fileId, context) {
