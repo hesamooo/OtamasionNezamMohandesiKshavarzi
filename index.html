@@ -1362,37 +1362,83 @@
          ===================================================================== -->
     <section id="pane-dashboard" class="sec-pane active">
 
+      <div class="office-shortcuts" role="navigation" aria-label="دسترسی به بخش‌های پیشخوان">
+        <a href="#office-filter">جست‌وجوی پرونده</a>
+        <a href="#office-section-actions">مراحل پرونده</a>
+        <a href="#office-section-stats">آمار و میان‌برها</a>
+        <a href="#office-section-groups">گروه‌های تخصصی</a>
+      </div>
+      <!-- فهرست سریع دسترسی فوری به پرونده‌های در جریان (صفحه ۲ راهنما - آیتم ۲) -->
+      <div class="card-clean office-list">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+          <div>
+            <strong class="text-success" style="font-size:1rem;">پرونده‌های دفتر</strong>
+            <div class="small text-muted">اگر فقط یک نتیجه پیدا شد، با کلید Enter پرونده را باز کنید.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-success" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-list');">🔍 جستجو و فیلتر</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="switchMainPane('pane-croquis')">🗺️ استودیو نقشه‌کشی UTM</button>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-2 office-tools">
+          <input type="search" class="form-control" style="flex:1 1 220px;min-width:0" id="office-filter" aria-label="جست‌وجو در پرونده‌های پیشخوان" placeholder="نام، کد ملی، کلاسه، طرح یا محل">
+          <select class="form-select form-select-sm w-auto" id="office-inquiry-filter" aria-label="فیلتر وضعیت استعلام">
+            <option value="all">همه وضعیت‌ها</option>
+            <option value="pending">در انتظار پاسخ</option>
+            <option value="rejected">پاسخ منفی</option>
+            <option value="approved">همه پاسخ‌ها مثبت</option>
+          </select>
+          <span id="office-count" class="small text-muted" role="status"></span>
+          <button type="button" class="btn btn-sm btn-outline-success" id="office-clear">پاک کردن جست‌وجو</button>
+        </div>
+        <div id="office-none" hidden>پرونده‌ای با این مشخصات پیدا نشد.</div>
+        <div class="table-responsive" role="region" aria-label="فهرست پرونده‌ها" tabindex="0">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>کلاسه پرونده</th>
+                <th>نام متقاضی / شرکت</th>
+                <th>گروه تخصصی و موضوع طرح</th>
+                <th>موقعیت اراضی</th>
+                <th>وضعیت استعلام‌ها</th>
+                <th>عملیات سریع</th>
+              </tr>
+            </thead>
+            <tbody id="dash-cases-summary-tbody"></tbody>
+          </table>
+        </div>
+      </div>
       <!-- نوار بصری قانون پایه سامانه و چرخه کار یکپارچه (صفحه ۳ و ۱۴ راهنمای PDF) -->
-      <div class="workflow-law-strip d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div id="office-section-actions" class="workflow-law-strip d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-dark px-2 py-1">🔑 قانون پایه سامانه</span>
-          <span class="small fw-bold text-dark">هیچ اقدام اداری (کروکی، نامه، استعلام، چاپ) بدون انتخاب یا ثبت متقاضی فعال امکان‌پذیر نیست:</span>
+          <span class="badge bg-dark px-2 py-1">مراحل پرونده</span>
+          <span class="small fw-bold text-dark">ابتدا پرونده متقاضی را انتخاب یا ثبت کنید.</span>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
           <span class="workflow-step-pill" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-info');">
             <span>👤 ۱. پروفایل متقاضی</span>
-            <small class="text-success">(Applicant Profile)</small>
+
           </span>
           <span class="fw-bold text-muted">⬅️</span>
           <span class="workflow-step-pill" onclick="switchMainPane('pane-croquis')">
             <span>📍 ۲. نقشه کروکی</span>
-            <small class="text-primary">(UTM Map)</small>
+
           </span>
           <span class="fw-bold text-muted">⬅️</span>
           <span class="workflow-step-pill" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-matrix');">
             <span>🔍 ۳. ماتریس ۷ استعلام</span>
-            <small class="text-warning">(Inquiries)</small>
+
           </span>
           <span class="fw-bold text-muted">⬅️</span>
           <span class="workflow-step-pill" onclick="switchMainPane('pane-letters')">
             <span>✉️ ۴. صدور مکاتبات</span>
-            <small class="text-danger">(Letters)</small>
+
           </span>
         </div>
       </div>
 
       <!-- بخش اول داشبورد: آمار کلان مرکز (۴ کارت گرافیکی) + منوی عملیات اصلی (۶ کاشی برداری) مطابق صفحه ۲ راهنمای PDF -->
-      <div class="row mb-3">
+      <div class="row mb-3" id="office-section-stats">
         <!-- ستون آمار کلان مرکز (صفحه ۲ راهنما - آیتم ۳) -->
         <div class="col-md-5 mb-2">
           <div class="card-clean h-100 mb-0">
@@ -1545,7 +1591,7 @@
       </div>
 
       <!-- کارت‌های ۳ گروه تخصصی متقاضیان (مطابق صفحه ۳ راهنمای PDF) -->
-      <div class="row mb-3">
+      <div class="row mb-3" id="office-section-groups">
         <div class="col-md-4 mb-2">
           <div class="tri-group-card tri-group-g1 h-100" onclick="filterDirectoryByMainGroupCard('GREENHOUSE_MUSHROOM')">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -1598,46 +1644,6 @@
         </div>
       </div>
 
-      <!-- فهرست سریع دسترسی فوری به پرونده‌های در جریان (صفحه ۲ راهنما - آیتم ۲) -->
-      <div class="card-clean">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
-          <div>
-            <strong class="text-success" style="font-size:1rem;">📋 پرونده‌های در جریان</strong>
-            <div class="small text-muted">نمایش وضعیت استعلام‌ها، کلاسه پرونده، کد ملی و انتقال سریع به کروکی و مکاتبات</div>
-          </div>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-success" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-list');">🔍 جستجو و فیلتر</button>
-            <button type="button" class="btn btn-sm btn-primary" onclick="switchMainPane('pane-croquis')">🗺️ استودیو نقشه‌کشی UTM</button>
-          </div>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap mb-2 office-tools">
-          <input type="search" class="form-control" style="flex:1 1 220px;min-width:0" id="office-filter" aria-label="جست‌وجو در پرونده‌های پیشخوان" placeholder="نام، کد ملی، کلاسه، طرح یا محل">
-          <select class="form-select form-select-sm w-auto" id="office-inquiry-filter" aria-label="فیلتر وضعیت استعلام">
-            <option value="all">همه وضعیت‌ها</option>
-            <option value="pending">در انتظار پاسخ</option>
-            <option value="rejected">پاسخ منفی</option>
-            <option value="approved">همه پاسخ‌ها مثبت</option>
-          </select>
-          <span id="office-count" class="small text-muted" role="status"></span>
-          <button type="button" class="btn btn-sm btn-outline-success" id="office-clear">پاک کردن جست‌وجو</button>
-        </div>
-        <div id="office-none" hidden>پرونده‌ای با این مشخصات پیدا نشد.</div>
-        <div class="table-responsive">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>کلاسه پرونده</th>
-                <th>نام متقاضی / شرکت</th>
-                <th>گروه تخصصی و موضوع طرح</th>
-                <th>موقعیت اراضی</th>
-                <th>وضعیت استعلام‌ها</th>
-                <th>عملیات سریع</th>
-              </tr>
-            </thead>
-            <tbody id="dash-cases-summary-tbody"></tbody>
-          </table>
-        </div>
-      </div>
     </section>
 
     <!-- =====================================================================
@@ -6565,6 +6571,7 @@
 </style>
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
+<link rel="stylesheet" media="screen" href="./office-workspace.css?v=965119f-1">
 <script src="./nezam-case-center.js?v=20261212-operation-order-r1"></script>
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
