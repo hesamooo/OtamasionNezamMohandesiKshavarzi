@@ -1256,7 +1256,7 @@
         return;
       }
       window.startNewCaseWizard(p.mainGroup);
-      record = activeCase();
+      record = window.caseDraft;
       if (!record) {
         addMessage('system', 'پرونده اولیه ایجاد نشد؛ عملیات متوقف شد.');
         return;

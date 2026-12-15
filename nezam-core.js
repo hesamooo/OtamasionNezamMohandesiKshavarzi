@@ -491,17 +491,40 @@ function mergeSavedDocChecklists(savedDocs) {
   });
 }
 
+// Keep the bytes actually loaded, before schema normalization changes casesDB.
+var caseStorageKey = "nezam636_unified_cases";
+var observedCasesRaw;
+var draftStorageConflict = false;
+var caseConflictMessage = "فهرست پرونده‌ها در زبانه دیگری تغییر کرده است. مشخصات واردشده را کپی کنید، صفحه را تازه‌سازی کنید و پس از بررسی آخرین پرونده‌ها دوباره ذخیره کنید.";
+
+function caseStorageMatches() {
+  return localStorage.getItem(caseStorageKey) === observedCasesRaw;
+}
+
+function writeObservedCases(serialized) {
+  if (!caseStorageMatches()) throw new Error(caseConflictMessage);
+  localStorage.setItem(caseStorageKey, serialized);
+  observedCasesRaw = serialized;
+}
+
+window.addEventListener("storage", function(event) {
+  if (caseDraft && event.storageArea === localStorage && (event.key === caseStorageKey || event.key === null) &&
+      !caseStorageMatches()) draftStorageConflict = true;
+});
+
 /* بارگذاری و مهاجرت هوشمند داده‌های قبلی از LocalStorage */
 try {
   if (localStorage.getItem("nezam636_act_specs_v3")) {
     var savedSpecs = JSON.parse(localStorage.getItem("nezam636_act_specs_v3"));
     for (var sk in savedSpecs) ACT_SPECS[sk] = savedSpecs[sk];
   }
-var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
+  var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
   if (initialCasesRaw !== null) {
     var loadedCases = JSON.parse(initialCasesRaw);
-    if (Array.isArray(loadedCases)) casesDB = loadedCases;
+    if (!Array.isArray(loadedCases)) throw new Error("فهرست پرونده‌ها معتبر نیست.");
+    casesDB = loadedCases;
   }
+  observedCasesRaw = initialCasesRaw;
   var initialLettersRaw = readCanonicalOrMigrateLegacy("nezam636_letters", "nezam636_letters_v6");
   if (initialLettersRaw !== null) {
     var loadedLetters = JSON.parse(initialLettersRaw);
@@ -607,7 +630,9 @@ function saveAllDB() {
   // هر بخش جداگانه ذخیره می‌شود تا خطای یک کلید، ذخیره سایر اطلاعات را متوقف نکند.
   for (var i = 0; i < storageEntries.length; i++) {
     try {
-      localStorage.setItem(storageEntries[i][0], JSON.stringify(storageEntries[i][1]));
+      var serialized = JSON.stringify(storageEntries[i][1]);
+      if (storageEntries[i][0] === caseStorageKey) writeObservedCases(serialized);
+      else localStorage.setItem(storageEntries[i][0], serialized);
     } catch (storageError) {
       failedKeys.push(storageEntries[i][0]);
       console.error("Nezam636 storage write failed:", storageEntries[i][0], storageError);
@@ -642,7 +667,11 @@ function saveAllDB() {
    بخش سوم: قانون اجباری انتخاب متقاضی در سطح منطق اصلی برنامه
    هیچ فرایند اداری بدون ثبت و فراخوانی متقاضی در سامانه آغاز یا اجرا نمی‌شود
    ========================================================================= */
+var caseDraft = null;
+var displayedDraftId = null;
+
 function getActiveCase() {
+  if (caseDraft) return null;
   if (!activeCaseId) return null;
   for (var i = 0; i < casesDB.length; i++) {
     if (casesDB[i].id === activeCaseId) return casesDB[i];
@@ -737,6 +766,7 @@ function confirmSelectApplicantFromGuard(caseId) {
 }
 
 function clearActiveApplicantSelection() {
+  if (!confirmCaseDraftExit()) return false;
   activeCaseId = "";
   saveAllDB();
   updateActiveApplicantBarUI();
@@ -797,6 +827,7 @@ function switchMainPane(paneId) {
     return;
   }
 
+  if (paneId !== "pane-cases" && !confirmCaseDraftExit()) return false;
   var panes = document.querySelectorAll(".sec-pane");
   for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
   var target = document.getElementById(paneId);
@@ -829,7 +860,8 @@ function switchCaseSubTab(subId) {
     "sub-docs": "بایگانی مدارک و چک‌لیست پرونده متقاضی",
     "sub-history": "مشاهده و ثبت سوابق اقدامات پرونده"
   };
-  if (guardedSubs[subId] && !getActiveCase()) {
+  if (subId !== "sub-info" && !confirmCaseDraftExit()) return false;
+  if (guardedSubs[subId] && !(caseDraft && subId === "sub-info") && !getActiveCase()) {
     requireActiveCase(guardedSubs[subId], function() {
       switchCaseSubTab(subId);
     });
@@ -871,6 +903,7 @@ function populateGlobalCaseSelector() {
   updateActiveApplicantBarUI();
 }
 function selectActiveCase(caseId) {
+  if (!confirmCaseDraftExit()) return false;
   if (!caseId) {
     clearActiveApplicantSelection();
     return;
@@ -957,7 +990,9 @@ function addNewActivitySubgroupPrompt() {
 }
 
 function loadActiveCaseIntoForm() {
-  var c = getActiveCase();
+  if (caseDraft && displayedDraftId === caseDraft.id) return;
+  displayedDraftId = caseDraft && caseDraft.id;
+  var c = caseDraft || getActiveCase();
   if (!c) return;
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
   var mainGrp = c.mainGroup || sp.mainGroup || "LIVESTOCK_POULTRY_FISHERIES";
@@ -974,7 +1009,14 @@ function loadActiveCaseIntoForm() {
   if (stEl) stEl.value = c.caseStatus || "ACTIVE";
 
   document.getElementById("c-count").value = (c.count != null && Number(c.count) > 0) ? toEn(c.count) : "";
-  document.getElementById("c-code").value = c.code || "الف-۱۰۱/۶۳۶";
+  var codeInput = document.getElementById("c-code");
+  codeInput.value = c.code || "";
+  var repeated = casesDB.some(function(other) {
+    return !!caseCodeKey(c.code) && other.id !== c.id && caseCodeKey(other.code) === caseCodeKey(c.code);
+  });
+  codeInput.readOnly = repeated && !caseDraft;
+  setCaseControlHidden("case-code-warning", !codeInput.readOnly);
+  setCaseControlHidden("cancel-case-draft", !caseDraft);
   document.getElementById("c-name").value = c.name || "";
   document.getElementById("c-nid").value = toFa(c.nid || "");
   document.getElementById("c-mobile").value = toFa(c.mobile || "");
@@ -1079,21 +1121,54 @@ function recalcCaseSpecsFromHeadcount() {
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
 
+function caseCodeKey(value) {
+  return toEn(value).normalize("NFKC").replace(/[\s\u200c\u200e\u200f]/g, "").toLowerCase();
+}
+
+function setCaseControlHidden(id, hidden) {
+  var element = document.getElementById(id);
+  if (element) element.hidden = hidden;
+}
+
+function confirmCaseDraftExit() {
+  if (!caseDraft) return true;
+  if (!confirm("پیش‌نویس ذخیره نشده است. از آن صرف‌نظر می‌کنید؟")) return false;
+  discardCaseDraft();
+  return true;
+}
+
+window.addEventListener("beforeunload", function(event) {
+  if (caseDraft) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
+function discardCaseDraft() {
+  if (!caseDraft) return;
+  caseDraft = null;
+  setCaseControlHidden("cancel-case-draft", true);
+  loadActiveCaseIntoForm();
+}
+
 function startNewCaseWizard(presetGroup) {
+  if (!confirmCaseDraftExit()) return false;
+  draftStorageConflict = !caseStorageMatches();
   var grp = presetGroup || "GREENHOUSE_MUSHROOM";
   var defaultAct = grp === "GREENHOUSE_MUSHROOM" ? "greenhouse_veg" : (grp === "CLINIC_PHARMACY" ? "pharmacy" : "sheep_high");
   var sp = ACT_SPECS[defaultAct] || ACT_SPECS.greenhouse_veg;
   var prefix = grp === "GREENHOUSE_MUSHROOM" ? "گ-" : (grp === "CLINIC_PHARMACY" ? "د-" : "دام-");
-  var newId = "CASE-" + new Date().getTime();
+  var newId = "CASE-" + Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
   var nextNum = casesDB.length + 101;
 
-  var newCase = {
+  while (casesDB.some(function(c) { return caseCodeKey(c.code) === caseCodeKey(prefix + nextNum + "/۶۳۶"); })) nextNum++;
+  caseDraft = {
     id: newId,
     code: prefix + toFa(nextNum) + "/۶۳۶",
     entityType: "INDIVIDUAL",
     mainGroup: grp,
     actType: defaultAct,
-    name: "متقاضی جدید",
+    name: "",
     nid: "",
     regNo: "",
     repName: "",
@@ -1107,7 +1182,7 @@ function startNewCaseWizard(presetGroup) {
     subarea: "",
     loc: "فارس/ خفر/ مرکزی / خفر",
     utmZone: "39R",
-    utm: "715183,3205094\n715219,3205068\n715204,3205048\n715169,3205075",
+    utm: "",
     issueDate: todayShamsi(),
     expDate: "",
     caseStatus: "ACTIVE",
@@ -1121,20 +1196,18 @@ function startNewCaseWizard(presetGroup) {
     croquisMaps: []
   };
 
-  casesDB.unshift(newCase);
-  activeCaseId = newId;
-  saveAllDB();
+
   loadActiveCaseIntoForm();
   closeMandatoryApplicantModal();
   switchMainPane("pane-cases");
   switchCaseSubTab("sub-info");
   var nameInput = document.getElementById("c-name");
   if (nameInput) { nameInput.focus(); nameInput.select(); }
-  showToastMsg("پرونده جدید تشکیل شد؛ مشخصات متقاضی و کد ملی را وارد و ذخیره نمایید.");
+  showToastMsg("پیش‌نویس پرونده باز شد؛ مشخصات متقاضی و کد ملی را وارد و ذخیره نمایید.");
 }
 
 function saveActiveCaseChanges(goToLetters) {
-  var c = getActiveCase();
+  var c = caseDraft ? JSON.parse(JSON.stringify(caseDraft)) : getActiveCase();
   if (!c) {
     requireActiveCase("ذخیره تغییرات پرونده");
     return;
@@ -1149,10 +1222,32 @@ function saveActiveCaseChanges(goToLetters) {
     document.getElementById("c-name").focus();
     return;
   }
-  if (!enteredNid || enteredNid.length < 8) {
+  if (caseDraft ? !/^\d{10,11}$/.test(enteredNid) : (!enteredNid || enteredNid.length < 8)) {
     alert("لطفاً کد ملی ۱۰ رقمی یا شناسه ملی ۱۱ رقمی معتبر وارد نمایید.");
     document.getElementById("c-nid").focus();
     return;
+  }
+
+  var key = caseCodeKey(enteredCode);
+  // A second tab may have committed this code since this tab loaded the directory.
+  var storedRows;
+  try {
+    if (!caseStorageMatches() || (caseDraft && draftStorageConflict)) {
+      alert(caseConflictMessage);
+      return false;
+    }
+    storedRows = JSON.parse(localStorage.getItem("nezam636_unified_cases") || "[]");
+    if (!Array.isArray(storedRows) || storedRows.some(row => !row || !row.id)) throw new Error();
+  } catch (error) {
+    alert("خواندن پرونده‌های ذخیره‌شده ممکن نیست. پیش از ذخیره، وضعیت حافظه را بررسی کنید.");
+    return false;
+  }
+  if (!key || ((caseDraft || key !== caseCodeKey(c.code)) && casesDB.concat(storedRows).some(function(other) {
+    return other.id !== c.id && caseCodeKey(other.code) === key;
+  }))) {
+    alert("کلاسه پرونده باید تکمیل و یکتا باشد.");
+    document.getElementById("c-code").focus();
+    return false;
   }
 
   // جلوگیری از ثبت پرونده تکراری بر اساس کد ملی یا کلاسه پرونده
@@ -1193,7 +1288,38 @@ function saveActiveCaseChanges(goToLetters) {
   }
 
   logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
-  saveAllDB();
+  if (caseDraft) {
+    // Only the canonical cases key commits a creation. Reserve the offline dirty
+    // marker first so a concurrent startup read cannot treat the new row as clean.
+    var dirtyKey = "__gdrive_local_change_ts";
+    var previousDirty;
+    var reservedDirty;
+    try {
+      previousDirty = localStorage.getItem(dirtyKey);
+      reservedDirty = String(Math.max(Date.now(), Number(previousDirty || 0) + 1,
+        Number(localStorage.getItem("__gdrive_sync_ts") || 0) + 1));
+      var nextCases = [c].concat(casesDB);
+      var serialized = JSON.stringify(nextCases);
+      localStorage.setItem(dirtyKey, reservedDirty);
+      try {
+        writeObservedCases(serialized);
+      } catch (writeError) {
+        if (localStorage.getItem(dirtyKey) === reservedDirty) {
+          if (previousDirty === null) localStorage.removeItem(dirtyKey);
+          else localStorage.setItem(dirtyKey, previousDirty);
+        }
+        throw writeError;
+      }
+    } catch (storageError) {
+      showToastMsg(storageError.message === caseConflictMessage ? caseConflictMessage : "ذخیره در حافظه دستگاه انجام نشد؛ پیش‌نویس برای تلاش دوباره باز است.", true);
+      return false;
+    }
+    casesDB = nextCases;
+    activeCaseId = c.id;
+    caseDraft = null;
+    setCaseControlHidden("cancel-case-draft", true);
+    refreshAllViews();
+  } else if (saveAllDB() === false) return false;
   if (typeof syncLetterEditorWithActiveCase === "function") syncLetterEditorWithActiveCase();
 
   if (goToLetters) {
@@ -1202,6 +1328,7 @@ function saveActiveCaseChanges(goToLetters) {
   } else {
     showToastMsg("تغییرات پرونده «" + c.name + "» با موفقیت ذخیره شد.");
   }
+  return true;
 }
 
 function deleteActiveCase() {
@@ -2589,7 +2716,7 @@ window.flushInMemoryStateToLocalStorage = function() {
   try {
     applyNezamDeletionManifestToState();
     window.__gdriveInternalFlush = true;
-    localStorage.setItem("nezam636_unified_cases", JSON.stringify(casesDB));
+    writeObservedCases(JSON.stringify(casesDB));
     localStorage.setItem("nezam636_letters", JSON.stringify(lettersDB));
     localStorage.setItem(NEZAM_DELETION_MANIFEST_KEY, JSON.stringify(readNezamDeletionManifest()));
     localStorage.setItem("nezam636_tasks", JSON.stringify(tasksDB));
@@ -2625,7 +2752,12 @@ window.reloadAllStateFromLocalStorage = function() {
     if (rawCases !== null) {
       var loadedCases = JSON.parse(rawCases);
       if (Array.isArray(loadedCases)) casesDB = loadedCases;
+      else throw new Error("فهرست پرونده‌ها معتبر نیست.");
+    } else {
+      casesDB = [];
     }
+    if (caseDraft && rawCases !== observedCasesRaw) draftStorageConflict = true;
+    observedCasesRaw = rawCases;
     var rawLetters = localStorage.getItem("nezam636_letters");
     if (rawLetters !== null) {
       var loadedLetters = JSON.parse(rawLetters);

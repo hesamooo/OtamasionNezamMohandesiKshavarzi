@@ -356,13 +356,18 @@
         (queryText ? 'فیلترها را تغییر دهید یا آن‌ها را پاک کنید.' : 'از دکمه‌های بالای صفحه برای تشکیل نخستین پرونده استفاده کنید.') + '</span></div>';
       return;
     }
+    var codeCounts = new Map();
+    all.forEach(function(c) {
+      var key = window.caseCodeKey(c.code);
+      if (key) codeCounts.set(key, (codeCounts.get(key) || 0) + 1);
+    });
     grid.innerHTML = matches.map(function (c) {
       var selected = String(c.id) === String(window.activeCaseId || '');
       var st = statusMeta(c);
       var next = suggestedStep(c);
       var nextName = (STEPS.find(function (s) { return s.id === next; }) || STEPS[1]).title;
       return '<article class="cc3-case-card ' + (selected ? 'is-selected' : '') + '" data-case-card="' + esc(c.id) + '">' +
-        '<div class="cc3-card-top"><div class="cc3-card-name"><span class="cc3-case-code">کلاسه ' + esc(fa(c.code || '—')) + '</span><h5>' + esc(c.name || 'متقاضی جدید') + '</h5>' +
+        '<div class="cc3-card-top"><div class="cc3-card-name"><span class="cc3-case-code">کلاسه ' + esc(fa(c.code || '—')) + (codeCounts.get(window.caseCodeKey(c.code)) > 1 ? ' · کلاسه تکراری' : '') + '</span><h5>' + esc(c.name || 'متقاضی جدید') + '</h5>' +
           '<small>' + esc(entityLabel(c)) + ' · شناسه ' + esc(fa(c.nid || 'ثبت نشده')) + '</small></div>' +
           '<span class="cc3-status cc3-status-' + st[1] + '">' + esc(st[0]) + '</span></div>' +
         '<div class="cc3-card-data">' +
@@ -481,6 +486,7 @@
 
   function go(id) {
     if (!STEPS.some(function (step) { return step.id === id; })) return;
+    if (id !== 'sub-info' && window.caseDraft && !window.confirmCaseDraftExit()) return;
     var currentCase = activeCase();
     if (currentCase) {
       var navigationBlock = getExistingOperationNavigationBlock(currentCase, id);
@@ -490,7 +496,7 @@
         return;
       }
     }
-    if (id !== 'sub-list' && id !== 'sub-matrix' && !activeCase()) {
+    if (id !== 'sub-list' && id !== 'sub-matrix' && !(window.caseDraft && id === 'sub-info') && !activeCase()) {
       if (typeof window.requireActiveCase === 'function') {
         window.requireActiveCase('ورود به ' + (STEPS.find(function (s) { return s.id === id; }) || {}).title, function () { go(id); });
       }
@@ -520,7 +526,7 @@
         var record = caseList().find(function (item) { return String(item.id) === String(cardAction.dataset.caseId); });
         if (!record || typeof window.selectActiveCase !== 'function') return;
         var action = cardAction.dataset.caseAction;
-        window.selectActiveCase(record.id);
+        if (window.selectActiveCase(record.id) === false) return;
         if (action === 'map') window.switchMainPane('pane-croquis');
         else if (action === 'letter') window.switchMainPane('pane-letters');
         else if (action === 'continue') go(suggestedStep(record));

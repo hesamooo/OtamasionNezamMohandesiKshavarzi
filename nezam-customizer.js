@@ -3243,19 +3243,15 @@ function makeSynthetic10HectareGreenhouseMap() {
 }
 
 function loadSample10HectareGreenhouseMap() {
-  var c = requireActiveCase("بارگذاری الگوی زمین ۱۰ هکتاری و طرح ۱ هکتاری");
-  if (!c) return;
-  var sampleMap = makeSynthetic10HectareGreenhouseMap();
-  sampleMap.id = "MAP-10HA-" + new Date().getTime();
-  sampleMap.title = "نمونه آموزشی کروکی ۱۰ هکتاری و گلخانه ۱ هکتاری (" + c.name + ")";
-  sampleMap.date = todayShamsi();
-  c.croquisMaps.unshift(sampleMap);
-  activeCroquisMapId = sampleMap.id;
-  activeCroquisLayerId = sampleMap.layers[0].id;
-  logCaseAction(c, "ایجاد کروکی نمونه چندلایه (۱۰ هکتار عرصه کل + ۱ هکتار محل اجرای طرح)");
-  saveAllDB();
-  window.initCroquisWorkspaceForActiveCase();
-  showToastMsg("کروکی نمونه ۵ لایه (۱۰ هکتار زمین + ۱ هکتار گلخانه + تأسیسات + راه + چاه) بارگذاری شد.");
+  var sample = makeSynthetic10HectareGreenhouseMap();
+  var preview = document.getElementById("educational-map-preview");
+  var drawing = preview && preview.querySelector(".educational-map-drawing");
+  if (!drawing || typeof preview.showModal !== "function") {
+    showToastMsg("برای نمایش الگوی آموزشی صفحه را به‌روز کنید.", true);
+    return;
+  }
+  drawing.innerHTML = buildMultiLayerSvgMarkup(sample, 760, 440, true);
+  preview.showModal();
 }
 
 function editCurrentCroquisMapMeta() {
