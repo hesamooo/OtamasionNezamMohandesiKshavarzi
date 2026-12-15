@@ -7,7 +7,7 @@ const files = file => new URL('../'+file,import.meta.url);
 const read = file => readFileSync(files(file),'utf8');
 const key='K'.repeat(32), owner='owner@example.invalid', staff='staff@example.invalid', token='a'.repeat(64), line=30000000001111;
 const hash = v => createHash('sha256').update(v).digest('hex');
-const message={receiveReturnId:1,number:line,mobile:9000000001,receivedDateTime:1797350000,messageText:'مدرک ندارم',privateExtra:'must not leak'};
+const message={number:line,mobile:9000000001,receivedDateTime:1797350000,messageText:'مدرک ندارم',privateExtra:'must not leak'};
 function fixture(data=[message]) {
   let email=owner, hits=0;
   const props={NEZAM636_ALLOWED_EMAILS:owner+','+staff,SMS_INBOX_OWNERS:owner,SMS_INBOX_ENABLED:'true',SMS_INBOX_LINE:String(line),SMS_INBOX_API_KEY:key};
@@ -16,7 +16,7 @@ function fixture(data=[message]) {
     CacheService:{getScriptCache:()=>({get:k=>k==='NEZAM636_SESSION_'+hash(token)?email:null})},
     UrlFetchApp:{fetch(url,o) {
       hits++;
-      assert.equal(url,'https://api.sms.ir/v1/receive/latest?count=25');
+      assert.equal(url,'https://api.sms.ir/v1/receive/live?pageNumber=1&pageSize=25&sortByNewest=true');
       assert.equal(o.method,'get');assert.equal(o.headers['x-api-key'],key);assert.equal(o.followRedirects,false);
       return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({status:1,data})};
     }},
@@ -27,8 +27,8 @@ function fixture(data=[message]) {
     action:'sync',healthCheck:true,officeSmsInbox:'latest',sessionToken:token,...extra})}})};
 }
 test('the route reads one bounded batch for an authenticated allowlisted owner and discloses only projected office-line rows',()=>{
-  const f=fixture([message,{...message,receiveReturnId:2,number:line+1},{...message},null]);
-  assert.deepEqual(f.request().officeSmsInbox?.messages,[{id:'1',mobile:'09000000001',receivedAt:1797350000,text:'مدرک ندارم'}]);
+  const f=fixture([message,{...message,number:line+1},{...message},null]);
+  assert.deepEqual(f.request().officeSmsInbox?.messages,[{mobile:'09000000001',receivedAt:1797350000,text:'مدرک ندارم'}]);
   assert.equal(f.hits(),1);
 });
 test('no provider call for staff, missing token, disabled config or unsupported inputs',()=>{
