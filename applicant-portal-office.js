@@ -3,6 +3,9 @@
   const labels={lease:"اجاره‌نامهٔ محل فعالیت",ownership:"مدرک مالکیت",map:"نقشه یا کروکی محل",
     permit:"مجوز یا پروانه",inquiry:"پاسخ استعلام",receipt:"رسید پرداخت",
     identity:"مدرک هویتی درخواستی",other:"مدرک تکمیلی درخواستی"};
+  const reasons={blank:"برگه سفید یا بدون محتوا",unreadable:"تصویر ناخوانا",
+    wrong_person:"متعلق به شخص یا پروندهٔ دیگر",wrong_document:"نوع مدرک اشتباه",
+    incomplete:"ناقص یا صفحه جاافتاده",expired:"نامعتبر از نظر تاریخ",suspect:"نیازمند بررسی بیشتر یا استعلام"};
   function e(tag,text,cls) {
     const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;
   }
@@ -42,6 +45,37 @@
         const list=e('ul',null,'small');
         result.slots.forEach(s=>{if(Object.hasOwn(labels,s.id)&&Number.isInteger(s.count))list.append(e('li',labels[s.id]+'؛ '+s.count+' فایل دریافت‌شده'));});
         detail.append(list);
+      }
+      if(Array.isArray(result.files)&&result.files.length){
+        const list=e('ul',null,'list-group mb-3');
+        detail.append(e('h4','مدارک رسیده برای بررسی','h6'),
+          e('p','اول فایل را باز کنید. خوانایی، کامل بودن، نوع مدرک و تطابق با پرونده را بررسی کنید. این بخش اصالت رسمی مدرک را تأیید نمی‌کند.','small text-muted'),list);
+        result.files.forEach((f,index)=>{
+          if(!f||!/^[\w-]{10,150}$/.test(f.id||'')||!Object.hasOwn(labels,f.slot))return;
+          const state=f.review&&f.review.state||'pending', item=e('li',null,'list-group-item');
+          const preview=e('a','باز کردن فایل در Drive','btn btn-sm btn-outline-secondary');
+          preview.href='https://drive.google.com/open?id='+encodeURIComponent(f.id);
+          preview.target='_blank';preview.rel='noopener noreferrer';
+          const desc=state==='visual_ok'?'بررسی اولیه: قابل قبول؛ اصالت رسمی تأیید نشده':
+            state==='replace'?'نیازمند اصلاح: '+(reasons[f.review.reason]||'نیاز به بررسی'):'در انتظار بررسی';
+          const label=labels[f.slot]+' · فایل '+String(index+1);
+          item.append(e('strong',label),e('p',desc,'small mt-1 mb-2'),preview);
+          const actions=e('div',null,'d-flex flex-wrap align-items-center gap-2 mt-2');
+          const choice=e('select',null,'form-select form-select-sm w-auto');
+          choice.setAttribute('aria-label','علت اصلاح '+label);
+          const first=e('option','علت اصلاح را انتخاب کنید');first.value='';choice.append(first);
+          Object.entries(reasons).forEach(([id,value])=>{const o=e('option',value);o.value=id;choice.append(o);});
+          const missing=e('p',null,'small text-danger');
+          actions.append(button('ثبت بررسی اولیه',()=>{
+            if(active()&&root.confirm('خوانایی، نوع مدرک، کامل بودن و تطابق آن با پرونده را بررسی کرده‌اید؟ این تأیید اصالت رسمی نیست.'))
+              read('review',c,{fileId:f.id,decision:'visual_ok'});
+          }),choice,button('ثبت نیاز به اصلاح',()=>{
+            if(!active())return;
+            if(!choice.value){missing.textContent='علت اصلاح را مشخص کنید.';return;}
+            read('review',c,{fileId:f.id,decision:'replace',reason:choice.value});
+          }));
+          item.append(actions,missing);list.append(item);
+        });
       }
       if(result.state==='open'){
         const expires=Number.isSafeInteger(result.expiresAt)?new Intl.DateTimeFormat('fa-IR',

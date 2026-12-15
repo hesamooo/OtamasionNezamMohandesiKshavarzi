@@ -572,6 +572,10 @@
     if (!getAccessKey()) throw new Error();
     const payload={action:'sync',healthCheck:true,applicantPortalOffice:op,caseId:caseId};
     if(op==='issue')payload.slots=slots;
+    if(op==='review'&&slots){
+      payload.fileId=slots.fileId;payload.decision=slots.decision;
+      if(slots.reason)payload.reason=slots.reason;
+    }
     const result=await fetchJsonWithTimeout(payload,30000,'timeout');
     if(result.status!=='success'||!result.data)throw new Error();
     return result.data;

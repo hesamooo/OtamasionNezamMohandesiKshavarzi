@@ -5,6 +5,9 @@ const APPLICANT_PORTAL_SLOTS_ = Object.freeze({
   permit: "مجوز یا پروانه", inquiry: "پاسخ استعلام", receipt: "رسید پرداخت",
   identity: "مدرک هویتی درخواستی", other: "مدرک تکمیلی درخواستی"
 });
+const APPLICANT_PORTAL_REVIEW_REASONS_ = [
+  "blank","unreadable","wrong_person","wrong_document","incomplete","expired","suspect"
+];
 const APPLICANT_PORTAL_FILE_LIMIT_ = 10 * 1024 * 1024;
 const APPLICANT_PORTAL_MAX_PER_SLOT_ = 4;
 const APPLICANT_PORTAL_MAX_TOTAL_ = 16;
@@ -80,11 +83,25 @@ function applicantPortalCounts_(folder,slots) {
   return {slots:slots.map(id=>({id,label:APPLICANT_PORTAL_SLOTS_[id],count:counts[id]})),total};
 }
 
+function applicantPortalReviewFiles_(folder,grantKey,props) {
+  const files=[],it=folder.getFiles();
+  while(it.hasNext()) {
+    const file=it.next(),m=/^DOC-([a-z]+)-[a-f0-9]{64}\.(pdf|jpg|png|webp)$/.exec(file.getName());
+    const id=file.getId();
+    if(!m||!/^[\w-]{10,150}$/.test(id)||files.length>=APPLICANT_PORTAL_MAX_TOTAL_)throw new Error();
+    const key="APPLPORT_REVIEW_"+hashText_(grantKey+":"+id);
+    const review=JSON.parse(props.getProperty(key)||'{"state":"pending"}');
+    if(!review||!["pending","visual_ok","replace"].includes(review.state))throw new Error();
+    files.push({id,slot:m[1],kind:m[2],review,key});
+  }
+  return files;
+}
+
 function applicantPortalOffice_(p) {
   const email=normalizeEmail_(requireDocumentAccess_(p)), op=p.applicantPortalOffice;
-  const fields=["action","healthCheck","sessionToken","applicantPortalOffice","caseId"].concat(op==="issue"?["slots"]:[]);
+  const fields=["action","healthCheck","sessionToken","applicantPortalOffice","caseId"].concat(op==="issue"?["slots"]:op==="review"?["fileId","decision","reason"]:[]);
   applicantPortalFields_(p,fields);
-  if(!["issue","status","close"].includes(op)||typeof p.caseId!=="string"||!/^[-\w]{1,100}$/.test(p.caseId))throw new Error();
+  if(!["issue","status","close","review"].includes(op)||typeof p.caseId!=="string"||!/^[-\w]{1,100}$/.test(p.caseId))throw new Error();
   const cfg=applicantPortalSettings_(), owners=(cfg.props.getProperty("APPLICANT_PORTAL_OWNERS")||"").split(",").map(normalizeEmail_);
   if(!email||!owners.includes(email))throw new Error();
   const index="APPLPORT_CASE_"+hashText_(p.caseId);
@@ -99,9 +116,22 @@ function applicantPortalOffice_(p) {
       if(!JSON.parse(cfg.props.getProperty(oldKey)).closed)throw new Error();
     }
     if(op!=="issue"){
-      if(!old)return {state:"none"};
+      if(!old){if(op==="review")throw new Error();return {state:"none"};}
       const folder=applicantPortalFolder_(cfg,old);
-      return Object.assign({state:old.closed?"closed":old.until<=Date.now()?"expired":"open",
+      let files=applicantPortalReviewFiles_(folder,oldKey,cfg.props);
+      if(op==="review"){
+        if(typeof p.fileId!=="string"||!/^[\w-]{10,150}$/.test(p.fileId)||
+          !["visual_ok","replace"].includes(p.decision)||
+          (p.decision==="replace"?!APPLICANT_PORTAL_REVIEW_REASONS_.includes(p.reason):p.reason!=null))throw new Error();
+        const targeted=files.filter(f=>f.id===p.fileId);
+        if(targeted.length!==1)throw new Error();
+        const value=JSON.stringify({state:p.decision,reason:p.reason||null,checkedAt:Date.now()});
+        cfg.props.setProperty(targeted[0].key,value);
+        if(cfg.props.getProperty(targeted[0].key)!==value)throw new Error();
+        files=applicantPortalReviewFiles_(folder,oldKey,cfg.props);
+      }
+      const reviewFiles=files.map(f=>({id:f.id,slot:f.slot,kind:f.kind,review:f.review}));
+      return Object.assign({files:reviewFiles,state:old.closed?"closed":old.until<=Date.now()?"expired":"open",
         expiresAt:old.until,reviewUrl:"https://drive.google.com/drive/folders/"+folder.getId()},applicantPortalCounts_(folder,old.slots));
     }
     if(old && !old.closed && old.until>Date.now())throw new Error();

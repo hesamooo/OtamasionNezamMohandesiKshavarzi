@@ -57,11 +57,27 @@
       if(/\.(jpe?g|png|webp)$/i.test(file.name)){
         const img=element("img");img.alt="پیش‌نمایش عکس انتخاب‌شده";
         job.url=URL.createObjectURL(file);
+        job.state="checking";
+        mark.textContent="در حال بررسی خوانایی عکس…";
         img.addEventListener("load",()=>{
+          let clearlyBlank=false;
+          try{
+            const canvas=document.createElement("canvas");
+            canvas.width=128;canvas.height=128;
+            const ctx=canvas.getContext("2d",{willReadFrequently:true});
+            ctx.fillStyle="#fff";ctx.fillRect(0,0,128,128);ctx.drawImage(img,0,0,128,128);
+            clearlyBlank=window.NezamUploadImageCheck.isClearlyBlank(ctx.getImageData(0,0,128,128).data);
+          }catch(_){/* If local preview cannot be read, leave the file for office review. */}
+          job.state=clearlyBlank?"blank":"pending";
+          job.mark.textContent=clearlyBlank?"این عکس تقریباً یکدست و خالی است؛ عکس تازه بگیر.":"آمادهٔ ارسال";
+          if(clearlyBlank)job.mark.className="error";
+          updateSend();
           if(Math.min(img.naturalWidth,img.naturalHeight)<650)
             row.append(element("small","عکس کم‌وضوح به نظر می‌رسد؛ قبل از ارسال خوانایی نوشته‌ها را بررسی کن.","error"));
         },{once:true});
-        img.addEventListener("error",()=>{img.hidden=true;},{once:true});
+        img.addEventListener("error",()=>{img.hidden=true;job.state="blank";
+          job.mark.textContent="این عکس باز نمی‌شود؛ یک عکس تازه یا فایل PDF انتخاب کن.";job.mark.className="error";updateSend();
+        },{once:true});
         img.src=job.url;row.append(img);
       }
       slot.jobs.push(job);slot.list.append(row);

@@ -16,7 +16,7 @@ function fixture(){
       createFolder(){return fold('mock-'+randomUUID(),api);},
       getFiles(){const it=Array.from(files.values());let n=0;return {hasNext:()=>n<it.length,next:()=>it[n++]};},
       getFilesByName(name){return {hasNext:()=>files.has(name)};},
-      createFile(blob){const f={getName:()=>blob.name};files.set(blob.name,f);fileBag.set(id,files);return f;}
+      createFile(blob){const fid="mock-"+randomUUID();const f={getName:()=>blob.name,getId:()=>fid};files.set(blob.name,f);fileBag.set(id,files);return f;}
     };folds.set(id,api);return api;
   }
   const mydrive=fold('MOCKMYDRIVE');fold('mockroot123456789',mydrive);
@@ -73,4 +73,28 @@ test('no staff or disabled capability, no outgoing SMS, no second active link by
   f.s.email='owner@example.invalid';const a=f.office('issue',{slots:['lease']});
   assert.equal(a.status,'success');assert.equal(f.office('issue',{slots:['map']}).status,'error');
   f.properties.set('APPLICANT_PORTAL_ENABLED','false');assert.equal(f.guest('view',a.data.token,'2345').status,'error');
+});
+
+test('office records screening without calling it issuer verification or exposing it to the applicant',()=>{
+ const f=fixture(), a=f.office('issue',{slots:['lease']}).data;
+ f.guest('upload',a.token,'2345',{slot:'lease',base64:valid});
+ const file=f.office('status').data.files[0];
+ assert.equal(file.review.state,'pending');
+ assert.equal(f.office('review',{fileId:file.id,decision:'replace',reason:'wrong_person'}).status,'success');
+ assert.deepEqual(f.office('status').data.files[0].review.state,'replace');
+ assert.equal(f.office('review',{fileId:file.id,decision:'verified',reason:'issuer'}).status,'error');
+ const b=f.office('issue',{caseId:'B',slots:['map']}).data;
+ assert.ok(b.token);
+ assert.equal(f.office('review',{caseId:'B',fileId:file.id,decision:'visual_ok'}).status,'error');
+ assert.doesNotMatch(JSON.stringify(f.guest('view',a.token,'2345').data),/wrong_person|mock-/);
+});
+test('clearly blank photos are identified but a faint marking is not automatically rejected',()=>{
+ const f=new URL('../applicant-image-check.js',import.meta.url);
+ assert.ok(existsSync(f),'local photo checker exists');
+ const w={};
+ vm.runInNewContext(readFileSync(f,'utf8'),{window:w});
+ const canvas=new Uint8ClampedArray(64*64*4).fill(255);
+ assert.equal(w.NezamUploadImageCheck.isClearlyBlank(canvas),true);
+ canvas[9*4]=238;canvas[9*4+1]=238;canvas[9*4+2]=238;
+ assert.equal(w.NezamUploadImageCheck.isClearlyBlank(canvas),false);
 });
