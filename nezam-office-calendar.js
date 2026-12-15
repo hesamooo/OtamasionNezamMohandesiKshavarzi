@@ -1,4 +1,4 @@
-/* Office 636: view of existing task and letter deadlines. No network or SMS send path. */
+/* Office 636: existing task and letter deadlines; explicit single-SMS approval when enabled. */
 (function (root) {
   'use strict';
   var DAY = 86400000;
@@ -131,6 +131,53 @@
     });
     control.append(allBtn,doneBtn,addBtn);
     wrap.append(head,info,top,grid,control,calNotice,agenda,previewBox);
+    function appendSmsAction(entry,r) {
+      var docs=root.NezamDriveDocuments;
+      if(!docs||typeof docs.officeSmsRequest!=='function')return;
+      var note=dom('div','small mt-2');note.setAttribute('role','status');
+      var review=button('بررسی ارسال تکی',async function(){
+        var token=docs.getAccessKey();if(!token)return;
+        var taskId=r.id.slice(5);
+        review.disabled=true;note.replaceChildren();note.textContent='در حال تطبیق پرونده با نسخهٔ ذخیره‌شده…';
+        function active(){return note.isConnected&&docs.getAccessKey()===token;}
+        function outcome(state){
+          if(!active())return;
+          note.replaceChildren();
+          note.textContent=state==='accepted'?'پنل پیام را پذیرفت؛ تحویل به گوشی هنوز تأیید نشده است.':
+            'نتیجهٔ ارسال نامشخص است؛ گزارش پنل را بررسی کنید و دوباره نفرستید.';
+        }
+        try{
+          var q=await docs.officeSmsRequest('preview',taskId);
+          if(!active())return;
+          if(q.state==='accepted'||q.state==='uncertain'){outcome(q.state);return;}
+          if(q.state!=='ready'||!/^\d{4}$/.test(q.last4)||!/^[a-f0-9]{64}$/.test(q.quote)||
+              typeof q.text!=='string'||!q.text.startsWith(SMS_PREFIX+'\n'))throw new Error();
+          var exact=dom('pre','mb-2',q.text);
+          exact.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:inherit';
+          var send=button('تأیید و ارسال یک پیامک',async function(){
+            if(!active()||send.disabled)return;
+            if(!root.confirm('همین پیامک به شماره پایان‌یافته به '+fa(q.last4)+' ارسال شود؟'))return;
+            send.disabled=true;
+            try{
+              var result=await docs.officeSmsRequest('send',taskId,q.quote);
+              // Keep this completed control disabled while showing the status.
+              if(active()){
+                var resultText=dom('p','small mt-2',result.state==='accepted'?
+                  'پنل پیام را پذیرفت؛ تحویل به گوشی هنوز تأیید نشده است.':
+                  'نتیجهٔ ارسال نامشخص است؛ گزارش پنل را بررسی کنید و دوباره نفرستید.');
+                note.append(resultText);
+              }
+            }catch(_){
+              if(active())note.append(dom('p','small mt-2','ارسال تأیید نشد؛ پیش از هر اقدام، گزارش پنل را بررسی کنید.'));
+            }
+          });
+          note.replaceChildren(dom('p','small','گیرندهٔ ثبت‌شده در پرونده: …'+fa(q.last4)),exact,send);
+        }catch(_){
+          if(active())note.textContent='ارسال تکی فعال نیست یا شماره، مهلت و وضعیت پرونده در نسخهٔ ذخیره‌شده تأیید نشد.';
+        }finally{if(active())review.disabled=false;}
+      });
+      entry.append(review,note);
+    }
     function draw() {
       var m=month(view.year,view.month), prefix=view.year+'/'+pad(view.month)+'/', byDay=new Map();
       monthName.textContent=MONTHS[view.month-1]+' '+fa(view.year);
@@ -167,7 +214,10 @@
           entry.append(button('باز کردن پرونده',function(){root.selectActiveCase(r.caseId);root.switchMainPane('pane-cases');}));
         }
         var draft=preview(r,c);
-        if(draft) entry.append(button('پیش‌نمایش پیامک',function(){previewBox.value=draft;previewBox.hidden=false;previewBox.focus();previewBox.select();}));
+        if(draft) {
+          entry.append(button('پیش‌نمایش پیامک',function(){previewBox.value=draft;previewBox.hidden=false;previewBox.focus();previewBox.select();}));
+          appendSmsAction(entry,r);
+        }
         list.append(entry);
       });
       agenda.append(list);
