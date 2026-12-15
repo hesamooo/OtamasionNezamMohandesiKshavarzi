@@ -568,6 +568,19 @@
   }
   document.addEventListener('DOMContentLoaded', bindOwnerSmsTest);
 
+  async function applicantPortalOffice(op, caseId, slots) {
+    if (!getAccessKey()) throw new Error();
+    const payload={action:'sync',healthCheck:true,applicantPortalOffice:op,caseId:caseId};
+    if(op==='issue')payload.slots=slots;
+    if(op==='review'&&slots){
+      payload.fileId=slots.fileId;payload.decision=slots.decision;
+      if(slots.reason)payload.reason=slots.reason;
+    }
+    const result=await fetchJsonWithTimeout(payload,30000,'timeout');
+    if(result.status!=='success'||!result.data)throw new Error();
+    return result.data;
+  }
+
   async function readSmsInbox() {
     if (!getAccessKey()) throw new Error();
     var result = await fetchJsonWithTimeout({action:'sync',healthCheck:true,officeSmsInbox:'latest'},20000,'timeout');
@@ -576,7 +589,7 @@
   }
 
   window.NezamDriveDocuments={
-    list:list,readDatabase:readDatabase,readSmsInbox:readSmsInbox,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,activateVersion:activateVersion,
+    list:list,readDatabase:readDatabase,readSmsInbox:readSmsInbox,applicantPortalOffice:applicantPortalOffice,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,activateVersion:activateVersion,
     getCaseContext:getCaseContext,getFileContent:getFileContent,getAccessKey:function(){return getAccessKey(false);},ensureReady:ensureReady,
     clearAccessKey:clearSession,
     maxFileBytes:MAX_FILE_BYTES

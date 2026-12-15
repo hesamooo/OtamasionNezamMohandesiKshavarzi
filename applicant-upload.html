@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>ارسال مدارک | دفتر خدمات کشاورزی خفر ۶۳۶</title>
+<link rel="stylesheet" href="./applicant-upload.css?v=1">
+<script src="./applicant-image-check.js?v=1" defer></script>
+<script src="./applicant-upload.js?v=2" defer></script>
+</head>
+<body>
+<main>
+  <header><p class="office">دفتر خدمات کشاورزی و منابع طبیعی شهرستان خفر ۶۳۶</p><h1>ارسال مدارک درخواستی</h1><p>عکس یا فایل هر مدرک را در جای خودش انتخاب کن. می‌تونی چند مدرک را یک‌جا بفرستی.</p></header>
+  <section id="gate" class="card" aria-labelledby="gate-title">
+    <h2 id="gate-title">تأیید لینک پیامکی</h2>
+    <form id="access-form">
+      <label for="pin">چهار رقم آخر شماره همراه</label>
+      <input id="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="مثلاً ۱۲۳۴" required>
+      <button type="submit" id="view-btn">نمایش مدارک درخواستی</button>
+    </form>
+    <p id="gate-status" role="status" aria-live="polite"></p>
+  </section>
+  <section id="workspace" hidden aria-labelledby="list-title">
+    <h2 id="list-title">فهرست مدارک</h2>
+    <p id="deadline" class="hint"></p>
+    <div class="hint tip"><strong>برای عکس خوانا:</strong> مدرک را روی سطح صاف بگذار. هر چهار گوشه داخل عکس باشد و نوشته‌ها تار یا زیر انعکاس نور نباشند. عکس با کیفیت اصلی ارسال می‌شود.</div>
+    <p class="hint">هر فایل حداکثر ۱۰ مگابایت؛ JPG، PNG، WebP یا PDF. حداکثر ۴ فایل برای هر مدرک و ۱۶ فایل در کل.</p>
+    <div id="slots"></div>
+    <div class="sendbar">
+      <p id="batch-status" role="status" aria-live="polite"></p>
+      <button id="batch-send" type="button" disabled>ارسال همهٔ فایل‌های انتخاب‌شده</button>
+      <p class="hint">رسید دریافت به معنی تأیید مدرک نیست. دفتر بعد از بررسی نتیجه را اعلام می‌کند.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
