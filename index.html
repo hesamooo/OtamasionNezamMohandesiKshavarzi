@@ -3380,12 +3380,12 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=office-r4"></script>
+  <script src="./nezam-core.js?v=case-draft-r2"></script>
   <script src="./nezam-regulatory-case.js?v=20261212-operation-order-r1"></script>
   <script src="./nezam-drive-documents.js?v=drive-check-r3"></script>
   <script src="./nezam-beneficiary-information.js?v=print-r5"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
-  <script src="./nezam-customizer.js?v=print-r5"></script>
+  <script src="./nezam-customizer.js?v=case-draft-r2"></script>
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
   <script src="./nezam-croquis-print-declaration.js?v=20261125-layer-print-selection-r1"></script>
   <script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>
@@ -3455,8 +3455,8 @@
       saveBtn.innerHTML = '☁️ گوگل درایو: آماده';
       saveBtn.title = 'ذخیره کامل تمام پرونده‌ها، نقشه‌های کروکی، نامه‌ها و مدارک در گوگل درایو';
       saveBtn.onclick = async function() {
-        await saveApplicantFolderToDrive(true);
-        await syncAllDataToDrive(true);
+        const saved = getActiveCase();
+        if (await syncAllDataToDrive(true) && saved && getActiveCase() === saved) await saveApplicantFolderToDrive(true);
       };
 
       headerRight.prepend(restoreBtn);
@@ -3584,13 +3584,46 @@
       return false;
     }
 
+    function readDriveRecordList(storage, key) {
+      if (!storage || typeof storage[key] !== 'string') throw new Error('نسخه مبنای درایو خواندنی نیست.');
+      const rows = JSON.parse(storage[key]);
+      if (!Array.isArray(rows) || rows.some(row => !row || !row.id ||
+          (key === 'nezam636_unified_cases' && row.code != null && !['string', 'number'].includes(typeof row.code)))) {
+        throw new Error('ساختار رکورد در نسخه پشتیبان معتبر نیست.');
+      }
+      return rows;
+    }
+
     function requireCompleteDriveSnapshot(remote, next) {
-      if (!remote) return;
+      if (!remote || !remote.storage) throw new Error('نسخه مبنای درایو خواندنی نیست.');
+
       const manifest = JSON.parse(next.nezam636_deletion_manifest_v1 || '{}');
       for (const [key, group] of [['nezam636_unified_cases','cases'],['nezam636_letters','letters']]) {
-        const previous = JSON.parse(remote.storage[key]);
-        const proposed = JSON.parse(next[key]);
-        if (!Array.isArray(previous) || !Array.isArray(proposed)) throw new Error('ساختار نسخه پشتیبان معتبر نیست.');
+        const previous = readDriveRecordList(remote.storage, key);
+        const proposed = readDriveRecordList(next, key);
+        if (group === 'cases') {
+          // Older Apps Script deployments enforce the revision, but do not check case codes.
+          const members = rows => {
+            const groups = new Map();
+            for (const row of rows) {
+              const code = caseCodeKey(row.code);
+              if (!code) continue;
+              if (!groups.has(code)) groups.set(code, []);
+              groups.get(code).push(row.id);
+            }
+            return groups;
+          };
+          const existing = members(previous);
+          for (const [code, ids] of members(proposed)) {
+            if (ids.length < 2) continue;
+            const allowed = existing.get(code) || [];
+            for (const id of ids) {
+              const index = allowed.indexOf(id);
+              if (index < 0) throw new Error('کلاسه تکراری است؛ پرونده جدید را بررسی کنید.');
+              allowed.splice(index, 1);
+            }
+          }
+        }
         const ids = new Set(proposed.map(item => String(item.id)));
         const deleted = new Set((manifest[group] || []).map(item => String(item.id)));
         const missing = previous.filter(item => !item.id || (!ids.has(String(item.id)) && !deleted.has(String(item.id))));
@@ -3657,7 +3690,9 @@
         }
 
         try {
-          requireCompleteDriveSnapshot(beforeWriteRecord, snapshot.storage);
+          const freshDatabase = baselineTs === 0 && Array.isArray(beforeWriteRaw) && beforeWriteRaw.length === 0;
+          const baseline = freshDatabase ? { storage: { nezam636_unified_cases: '[]', nezam636_letters: '[]' } } : beforeWriteRecord;
+          requireCompleteDriveSnapshot(baseline, snapshot.storage);
         } catch (error) {
           syncConflictDetected = true;
           throw error;
@@ -4058,8 +4093,13 @@
           throw new Error('هنگام دریافت از درایو اطلاعات دستگاه تغییر کرد. تغییرات حفظ شد. بازخوانی را دوباره انجام دهید.');
         }
         const { bestSyncRecord, recoveredCases, recoveredLetters } = parseCloudResponse(rawData);
-        if (!bestSyncRecord) syncConflictDetected = true;
-        cloudReadSucceeded = !!bestSyncRecord;
+        const freshDatabase = Array.isArray(rawData) && rawData.length === 0;
+        if (bestSyncRecord) {
+          readDriveRecordList(bestSyncRecord.storage, 'nezam636_unified_cases');
+          readDriveRecordList(bestSyncRecord.storage, 'nezam636_letters');
+        }
+        if (!bestSyncRecord && !freshDatabase) syncConflictDetected = true;
+        cloudReadSucceeded = !!bestSyncRecord || freshDatabase;
 
         const cloudTs = bestSyncRecord ? Number(bestSyncRecord.updatedAt || 0) : 0;
         lastKnownCloudTs = cloudTs;
@@ -4117,7 +4157,9 @@
         if (!manualForce && hasPendingLocalChanges) {
           if (cloudAdvancedSinceLocalBase || cloudSnapshotMissing || cloudSnapshotRolledBack) {
             syncConflictDetected = true;
-          } else {
+          } else if (cloudReadSucceeded) {
+            syncConflictDetected = false;
+            syncConflictNotified = false;
             // Drive هنوز از آخرین نسخه تأییدشده جلوتر نیست؛ تغییرات محلی آفلاین را به صف ارسال می‌کنیم.
             syncAfterRestore = true;
           }
@@ -4338,6 +4380,11 @@
     };
     window.saveApplicantFolderToDrive = saveApplicantFolderToDrive;
     window.loadFromDriveOnStartup = loadFromDriveOnStartup;
+    window.addEventListener('online', function() {
+      if (getLocalChangeTimestamp() > Number(localStorage.getItem('__gdrive_sync_ts') || 0)) {
+        loadFromDriveOnStartup(false);
+      }
+    });
 
     window.addEventListener('load', function() {
       createCloudStatusUI();
@@ -4360,8 +4407,9 @@
       // اتصال به دکمه ساخت پوشه متقاضی در تب مدارک
       if (typeof window.syncActiveCaseFolderToDrive === 'function') {
         window.syncActiveCaseFolderToDrive = async function() {
-          const folderSaved = await saveApplicantFolderToDrive(true);
+          const saved = getActiveCase();
           const dataSaved = await syncAllDataToDrive(true);
+          const folderSaved = dataSaved && saved && getActiveCase() === saved && await saveApplicantFolderToDrive(true);
           if (folderSaved && dataSaved) {
             showToastMsg('پوشه و مشخصات پرونده در Google Drive به‌روزرسانی شد.');
             return true;
@@ -5556,7 +5604,7 @@
 </style>
 
   <script defer src="./nezam-operations.js?v=20261108-drive-only-r3"></script>
-  <script defer src="./nezam-agent-engine.js?v=20261205-legal-rag-r5"></script>
+  <script defer src="./nezam-agent-engine.js?v=case-draft-r2"></script>
   <script defer src="./nezam-agent-knowledge.js?v=20261205-legal-import-r2"></script>
   <script defer src="./nezam-rule-advisor.js?v=20261101-rule-advisor-r2"></script>
   <script defer src="./nezam-agent-field-guide.js?v=20261102-field-guide-r3"></script>
@@ -6563,7 +6611,7 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <link rel="stylesheet" media="screen" href="./office-workspace.css?v=965119f-1">
-<script src="./nezam-case-center.js?v=20261212-operation-order-r1"></script>
+<script src="./nezam-case-center.js?v=case-draft-r2"></script>
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
 (function () {
