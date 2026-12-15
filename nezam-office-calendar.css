@@ -1,0 +1,16 @@
+#office-management-calendar[hidden]{display:none!important}
+.office-cal-toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.65rem}
+.office-cal-month{min-width:8rem;text-align:center}
+.office-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;margin-bottom:.75rem;max-width:52rem}
+.office-cal-weekday{text-align:center;font-size:clamp(.65rem,1.6vw,.85rem);color:#475569;padding-block:.2rem}
+.office-cal-day{appearance:none;min-width:0;min-height:2.65rem;border:1px solid #cbd5e1;border-radius:.35rem;background:white;color:#172554;font-weight:600}
+.office-cal-day[aria-current=date]{border-color:#1d4ed8}
+.office-cal-day[aria-pressed=true]{background:#1d4ed8;color:white;border-color:#1d4ed8}
+.office-cal-day:focus-visible{outline:2px solid #0f172a;outline-offset:1px}
+.office-cal-count{display:inline-block;margin-inline-start:.25rem;font-size:.72rem;background:#e0ecff;color:#143578;padding:0 .25rem;border-radius:.3rem}
+.office-cal-list{margin:.3rem 0 .6rem;padding:0;list-style:none}
+.office-cal-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem .75rem;border-bottom:1px solid #e2e8f0;padding:.45rem .15rem}
+.office-cal-item>div{flex:1 1 12rem;overflow-wrap:anywhere}
+.office-cal-item small{display:block}
+.office-cal-preview{margin-top:.45rem}
+.office-cal-preview[hidden]{display:none!important}
