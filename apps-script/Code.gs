@@ -861,6 +861,32 @@ function writeMasterSyncRecord_(payload, syncObj, rootFolder) {
   }
 
   const normalized = validateMasterSyncRecord_(syncObj);
+  // Permit historical collisions only for their original records, under the sync lock.
+  function codeGroups(record) {
+    const groups = new Map();
+    const rows = JSON.parse(record.storage.nezam636_unified_cases);
+    rows.forEach(function(row) {
+      const key = String(row.code || "").normalize("NFKC")
+        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+        .replace(/[\s\u200c\u200e\u200f]/g, "").toLowerCase();
+      if (!key) return;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row.id);
+    });
+    return groups;
+  }
+  const prior = current.record ? codeGroups(current.record) : new Map();
+  for (const [key, ids] of codeGroups(normalized)) {
+    if (ids.length < 2) continue;
+    const existing = (prior.get(key) || []).slice();
+    for (const id of ids) {
+      const index = existing.indexOf(id);
+      if (index < 0) return { status: "error", success: false, ok: false, code: "CASE_CODE_CONFLICT",
+        message: "کلاسه تکراری است؛ کلاسه پرونده جدید را بررسی و دوباره ذخیره کنید." };
+      existing.splice(index, 1);
+    }
+  }
   const clientTimestamp = Number(normalized.updatedAt || payload.updatedAt || 0);
   normalized.baseUpdatedAt = expectedUpdatedAt;
   normalized.updatedAt = Math.max(Date.now(), expectedUpdatedAt + 1, Number.isFinite(clientTimestamp) ? clientTimestamp : 0);
