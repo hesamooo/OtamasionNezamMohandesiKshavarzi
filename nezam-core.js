@@ -643,6 +643,7 @@ function saveAllDB() {
    هیچ فرایند اداری بدون ثبت و فراخوانی متقاضی در سامانه آغاز یا اجرا نمی‌شود
    ========================================================================= */
 var caseDraft = null;
+var displayedDraftId = null;
 
 function getActiveCase() {
   if (caseDraft) return null;
@@ -740,7 +741,7 @@ function confirmSelectApplicantFromGuard(caseId) {
 }
 
 function clearActiveApplicantSelection() {
-  discardCaseDraft();
+  if (!confirmCaseDraftExit()) return false;
   activeCaseId = "";
   saveAllDB();
   updateActiveApplicantBarUI();
@@ -801,7 +802,7 @@ function switchMainPane(paneId) {
     return;
   }
 
-  if (paneId !== "pane-cases") discardCaseDraft();
+  if (paneId !== "pane-cases" && !confirmCaseDraftExit()) return false;
   var panes = document.querySelectorAll(".sec-pane");
   for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
   var target = document.getElementById(paneId);
@@ -834,7 +835,7 @@ function switchCaseSubTab(subId) {
     "sub-docs": "بایگانی مدارک و چک‌لیست پرونده متقاضی",
     "sub-history": "مشاهده و ثبت سوابق اقدامات پرونده"
   };
-  if (subId !== "sub-info") discardCaseDraft();
+  if (subId !== "sub-info" && !confirmCaseDraftExit()) return false;
   if (guardedSubs[subId] && !(caseDraft && subId === "sub-info") && !getActiveCase()) {
     requireActiveCase(guardedSubs[subId], function() {
       switchCaseSubTab(subId);
@@ -877,7 +878,7 @@ function populateGlobalCaseSelector() {
   updateActiveApplicantBarUI();
 }
 function selectActiveCase(caseId) {
-  discardCaseDraft();
+  if (!confirmCaseDraftExit()) return false;
   if (!caseId) {
     clearActiveApplicantSelection();
     return;
@@ -964,6 +965,8 @@ function addNewActivitySubgroupPrompt() {
 }
 
 function loadActiveCaseIntoForm() {
+  if (caseDraft && displayedDraftId === caseDraft.id) return;
+  displayedDraftId = caseDraft && caseDraft.id;
   var c = caseDraft || getActiveCase();
   if (!c) return;
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
@@ -987,8 +990,8 @@ function loadActiveCaseIntoForm() {
     return !!caseCodeKey(c.code) && other.id !== c.id && caseCodeKey(other.code) === caseCodeKey(c.code);
   });
   codeInput.readOnly = repeated && !caseDraft;
-  document.getElementById("case-code-warning").hidden = !codeInput.readOnly;
-  document.getElementById("cancel-case-draft").hidden = !caseDraft;
+  setCaseControlHidden("case-code-warning", !codeInput.readOnly);
+  setCaseControlHidden("cancel-case-draft", !caseDraft);
   document.getElementById("c-name").value = c.name || "";
   document.getElementById("c-nid").value = toFa(c.nid || "");
   document.getElementById("c-mobile").value = toFa(c.mobile || "");
@@ -1097,14 +1100,34 @@ function caseCodeKey(value) {
   return toEn(value).normalize("NFKC").replace(/[\s\u200c\u200e\u200f]/g, "").toLowerCase();
 }
 
+function setCaseControlHidden(id, hidden) {
+  var element = document.getElementById(id);
+  if (element) element.hidden = hidden;
+}
+
+function confirmCaseDraftExit() {
+  if (!caseDraft) return true;
+  if (!confirm("پیش‌نویس ذخیره نشده است. از آن صرف‌نظر می‌کنید؟")) return false;
+  discardCaseDraft();
+  return true;
+}
+
+window.addEventListener("beforeunload", function(event) {
+  if (caseDraft) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
 function discardCaseDraft() {
   if (!caseDraft) return;
   caseDraft = null;
-  document.getElementById("cancel-case-draft").hidden = true;
+  setCaseControlHidden("cancel-case-draft", true);
   loadActiveCaseIntoForm();
 }
 
 function startNewCaseWizard(presetGroup) {
+  if (!confirmCaseDraftExit()) return false;
   var grp = presetGroup || "GREENHOUSE_MUSHROOM";
   var defaultAct = grp === "GREENHOUSE_MUSHROOM" ? "greenhouse_veg" : (grp === "CLINIC_PHARMACY" ? "pharmacy" : "sheep_high");
   var sp = ACT_SPECS[defaultAct] || ACT_SPECS.greenhouse_veg;
@@ -1158,7 +1181,7 @@ function startNewCaseWizard(presetGroup) {
 }
 
 function saveActiveCaseChanges(goToLetters) {
-  var c = caseDraft || getActiveCase();
+  var c = caseDraft ? JSON.parse(JSON.stringify(caseDraft)) : getActiveCase();
   if (!c) {
     requireActiveCase("ذخیره تغییرات پرونده");
     return;
@@ -1184,7 +1207,7 @@ function saveActiveCaseChanges(goToLetters) {
   var storedRows;
   try {
     storedRows = JSON.parse(localStorage.getItem("nezam636_unified_cases") || "[]");
-    if (!Array.isArray(storedRows)) throw new Error();
+    if (!Array.isArray(storedRows) || storedRows.some(row => !row || !row.id)) throw new Error();
   } catch (error) {
     alert("خواندن پرونده‌های ذخیره‌شده ممکن نیست. پیش از ذخیره، وضعیت حافظه را بررسی کنید.");
     return false;
@@ -1234,14 +1257,44 @@ function saveActiveCaseChanges(goToLetters) {
     if (regulatoryProfile) c.regulatoryProfile = regulatoryProfile;
   }
 
+  logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
   if (caseDraft) {
-    casesDB.unshift(c);
+    // Only the canonical cases key commits a creation. Reserve the offline dirty
+    // marker first so a concurrent startup read cannot treat the new row as clean.
+    var dirtyKey = "__gdrive_local_change_ts";
+    var previousDirty;
+    var reservedDirty;
+    try {
+      previousDirty = localStorage.getItem(dirtyKey);
+      reservedDirty = String(Math.max(Date.now(), Number(previousDirty || 0) + 1,
+        Number(localStorage.getItem("__gdrive_sync_ts") || 0) + 1));
+      var nextCases = [c].concat(casesDB);
+      var knownIds = new Set(casesDB.map(row => row.id));
+      if (storedRows.some(row => !knownIds.has(row.id))) {
+        alert("فهرست پرونده‌ها در پنجره دیگری تغییر کرده است. پیش از ثبت، نسخه جدید را بررسی کنید.");
+        return false;
+      }
+      var serialized = JSON.stringify(nextCases);
+      localStorage.setItem(dirtyKey, reservedDirty);
+      try {
+        localStorage.setItem("nezam636_unified_cases", serialized);
+      } catch (writeError) {
+        if (localStorage.getItem(dirtyKey) === reservedDirty) {
+          if (previousDirty === null) localStorage.removeItem(dirtyKey);
+          else localStorage.setItem(dirtyKey, previousDirty);
+        }
+        throw writeError;
+      }
+    } catch (storageError) {
+      showToastMsg("ذخیره در حافظه دستگاه انجام نشد؛ پیش‌نویس برای تلاش دوباره باز است.", true);
+      return false;
+    }
+    casesDB = nextCases;
     activeCaseId = c.id;
     caseDraft = null;
-    document.getElementById("cancel-case-draft").hidden = true;
-  }
-  logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
-  if (saveAllDB() === false) return false;
+    setCaseControlHidden("cancel-case-draft", true);
+    refreshAllViews();
+  } else if (saveAllDB() === false) return false;
   if (typeof syncLetterEditorWithActiveCase === "function") syncLetterEditorWithActiveCase();
 
   if (goToLetters) {
