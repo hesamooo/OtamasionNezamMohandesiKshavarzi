@@ -2535,6 +2535,7 @@ function refreshAllViews() {
 
   renderSecretariatTable();
   renderUnifiedCasesMatrix();
+  window.dispatchEvent(new Event("nezam-office-data-ready"));
 }
 function exportFullSystemBackup() {
   var data = {

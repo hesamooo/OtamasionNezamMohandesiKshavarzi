@@ -1287,7 +1287,9 @@
  #dash-cases-summary-tbody td:last-child{position:sticky;left:0;background:#fff}
  #dash-cases-summary-tbody td:last-child>div{flex-direction:column}
 }
-</style></head>
+</style>
+  <link rel="stylesheet" href="./nezam-office-calendar.css?v=1">
+</head>
 <body>
 
   <!-- ۱. نوار هدر سازمانی مرکز خدمات ۶۳۶ شهرستان خفر (مطابق صفحه اول راهنمای PDF) -->
@@ -2953,6 +2955,7 @@
          PANE 6: مدیریت اطلاعات ابری Google Drive و تنظیمات (مطابق صفحه ۱۳ راهنمای PDF)
          ===================================================================== -->
     <section id="pane-office" class="sec-pane">
+      <section id="office-management-calendar" class="card-clean mb-3" aria-label="تقویم مدیریتی"></section>
       <div class="row">
         <!-- ستون راست: کارتابل وظایف و مدیریت پایگاه مرکزی Google Drive -->
         <div class="col-md-6 mb-3">
@@ -2967,6 +2970,7 @@
                   <option value="پیگیری استعلام ادارات">پیگیری استعلام ادارات</option>
                   <option value="بازدید میدانی و برداشت UTM">بازدید میدانی و برداشت UTM</option>
                   <option value="کمیسیون صدور پروانه">کمیسیون صدور پروانه</option>
+                  <option value="یادآوری به متقاضی">یادآوری به متقاضی</option>
                 </select>
               </div>
               <div class="col-md-2">
@@ -3383,6 +3387,7 @@
   <script src="./nezam-core.js?v=case-draft-r3"></script>
   <script src="./nezam-regulatory-case.js?v=20261212-operation-order-r1"></script>
   <script src="./nezam-drive-documents.js?v=owner-sms-test-r1"></script>
+  <script src="./nezam-office-calendar.js?v=1"></script>
   <script src="./nezam-beneficiary-information.js?v=print-r5"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
   <script src="./nezam-customizer.js?v=case-draft-r2"></script>
