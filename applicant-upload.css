@@ -1,0 +1,33 @@
+* {box-sizing:border-box}
+:root {font-family:Tahoma,system-ui,sans-serif;color:#183b33;background:#f2f7f4;line-height:1.7;color-scheme:light}
+body {margin:0}
+[hidden] {display:none !important}
+main {width:min(720px,100%);margin:auto;padding:20px 15px 36px}
+header {background:#174e40;color:#fff;border-radius:18px;padding:20px;margin-bottom:18px}
+header p {margin:0}
+.office {font-size:.85rem;color:#d6efdf}
+h1 {font-size:1.55rem;margin:8px 0}
+h2 {font-size:1.12rem;margin:0 0 9px}
+.card {padding:16px;border-radius:14px;border:1px solid #b9cfc4;background:#fff;margin:12px 0}
+.tip {background:#e1f0e7;padding:10px 13px;border-radius:10px}
+.hint {font-size:.88rem;color:#425c54}
+input,button,.pick {font:inherit}
+button,.pick {cursor:pointer;min-height:44px;border-radius:9px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center}
+button {background:#15624d;color:white;border:1px solid transparent}
+button:disabled {opacity:.55;cursor:not-allowed}
+button:focus-visible,.pick:focus-within,input:focus-visible {outline:3px solid #c17013;outline-offset:3px}
+#access-form {display:grid;gap:10px;max-width:400px}
+#pin {min-width:0;min-height:44px;border:1px solid #77998a;border-radius:8px;padding:8px;direction:ltr;text-align:right}
+.picks {display:flex;flex-wrap:wrap;gap:8px}
+.pick {position:relative;color:#174e40;background:#ecf5ef;border:1px solid #759b87;flex:1 0 auto}
+.pick input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.files {list-style:none;padding:0;margin:12px 0 0}
+.file {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;border-top:1px solid #e0ebe5;padding:9px 0;overflow-wrap:anywhere}
+.file img {grid-column:1/-1;max-width:100%;height:auto;max-height:260px;object-fit:contain;border:1px solid #e0ebe5;border-radius:7px;background:#f3f7f5}
+.file small {grid-column:1/-1}
+.file button {min-height:38px;color:#174e40;background:#edf5ef;border:1px solid #a0b9ab}
+.error {color:#891d18}
+.ok {color:#176044}
+.sendbar {background:#e2f1e8;border-radius:12px;padding:12px;margin-top:15px}
+.sendbar button {width:100%}
+#batch-status,#gate-status {margin:6px 0;min-height:1em}

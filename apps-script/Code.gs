@@ -934,6 +934,16 @@ function doPost(e) {
     return jsonError_("ساختار درخواست معتبر نیست: " + String(parseError && parseError.message ? parseError.message : parseError), "INVALID_REQUEST");
   }
 
+  if (action === "applicantPortal") {
+    try { return createJsonOutput({status:"success",data:applicantPortalGuest_(payload)}); }
+    catch (err) { return jsonError_("لینک یا کد تأیید معتبر نیست، یا بارگذاری در حال حاضر ممکن نیست.", "APPLICANT_UPLOAD_UNAVAILABLE"); }
+  }
+  if (action === "sync" && payload.healthCheck === true &&
+      Object.prototype.hasOwnProperty.call(payload,"applicantPortalOffice")) {
+    try { return createJsonOutput({status:"success",data:applicantPortalOffice_(payload)}); }
+    catch (err) { return jsonError_("دسترسی، شمارهٔ پرونده یا بایگانی خصوصی تأیید نشد؛ یا لینک فعالی از قبل وجود دارد.", "APPLICANT_PORTAL_UNAVAILABLE"); }
+  }
+
   // صدور و تأیید OTP هر دو تغییرات مشترک Cache را انجام می‌دهند؛ هر دو باید سریالی باشند.
   if (action === "requestLoginCode") {
     const requestLock = LockService.getScriptLock();

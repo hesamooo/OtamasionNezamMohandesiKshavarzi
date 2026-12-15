@@ -906,9 +906,11 @@ function selectActiveCase(caseId) {
   if (!confirmCaseDraftExit()) return false;
   if (!caseId) {
     clearActiveApplicantSelection();
+    window.dispatchEvent(new Event('nezam-applicant-portal-case-change'));
     return;
   }
   activeCaseId = caseId;
+  window.dispatchEvent(new Event('nezam-applicant-portal-case-change'));
   try { localStorage.setItem("nezam636_active_case_id", activeCaseId); } catch (e) {}
 
   // پاک‌سازی وضعیت ویرایش قبلی تا اطلاعات پرونده قبلی ناخواسته در عملیات جدید استفاده نشوند
