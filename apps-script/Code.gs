@@ -957,6 +957,11 @@ function doPost(e) {
   // درخواست سلامت، بازخوانی دیتابیس و مشاهده/دریافت فایل‌ها فقط خواندنی‌اند.
   // آن‌ها نباید پشت قفل عملیات نوشتن یا بارگذاری فایل منتظر بمانند.
   try {
+    if (Object.prototype.hasOwnProperty.call(payload, "officeSmsInbox")) {
+      if (action !== "sync" || payload.healthCheck !== true) return jsonError_("درخواست نامعتبر است.");
+      try { return createJsonOutput({ status: "success", officeSmsInbox: officeSmsInbox_(payload) }); }
+      catch (error) { return jsonError_("صندوق پیامک در دسترس نیست یا دسترسی آن فعال نشده است.", "SMS_INBOX_UNAVAILABLE"); }
+    }
     if (Object.prototype.hasOwnProperty.call(payload, "ownerSmsTest")) {
       if (action !== "sync" || payload.healthCheck !== true) return jsonError_("درخواست نامعتبر است.");
       try { return createJsonOutput({ status: "success", smsTest: ownerSmsTest_(payload) }); }
