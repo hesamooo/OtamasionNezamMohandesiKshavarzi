@@ -642,7 +642,10 @@ function saveAllDB() {
    بخش سوم: قانون اجباری انتخاب متقاضی در سطح منطق اصلی برنامه
    هیچ فرایند اداری بدون ثبت و فراخوانی متقاضی در سامانه آغاز یا اجرا نمی‌شود
    ========================================================================= */
+var caseDraft = null;
+
 function getActiveCase() {
+  if (caseDraft) return null;
   if (!activeCaseId) return null;
   for (var i = 0; i < casesDB.length; i++) {
     if (casesDB[i].id === activeCaseId) return casesDB[i];
@@ -737,6 +740,7 @@ function confirmSelectApplicantFromGuard(caseId) {
 }
 
 function clearActiveApplicantSelection() {
+  discardCaseDraft();
   activeCaseId = "";
   saveAllDB();
   updateActiveApplicantBarUI();
@@ -797,6 +801,7 @@ function switchMainPane(paneId) {
     return;
   }
 
+  if (paneId !== "pane-cases") discardCaseDraft();
   var panes = document.querySelectorAll(".sec-pane");
   for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
   var target = document.getElementById(paneId);
@@ -829,7 +834,8 @@ function switchCaseSubTab(subId) {
     "sub-docs": "بایگانی مدارک و چک‌لیست پرونده متقاضی",
     "sub-history": "مشاهده و ثبت سوابق اقدامات پرونده"
   };
-  if (guardedSubs[subId] && !getActiveCase()) {
+  if (subId !== "sub-info") discardCaseDraft();
+  if (guardedSubs[subId] && !(caseDraft && subId === "sub-info") && !getActiveCase()) {
     requireActiveCase(guardedSubs[subId], function() {
       switchCaseSubTab(subId);
     });
@@ -871,6 +877,7 @@ function populateGlobalCaseSelector() {
   updateActiveApplicantBarUI();
 }
 function selectActiveCase(caseId) {
+  discardCaseDraft();
   if (!caseId) {
     clearActiveApplicantSelection();
     return;
@@ -957,7 +964,7 @@ function addNewActivitySubgroupPrompt() {
 }
 
 function loadActiveCaseIntoForm() {
-  var c = getActiveCase();
+  var c = caseDraft || getActiveCase();
   if (!c) return;
   var sp = ACT_SPECS[c.actType] || ACT_SPECS.sheep_high;
   var mainGrp = c.mainGroup || sp.mainGroup || "LIVESTOCK_POULTRY_FISHERIES";
@@ -974,7 +981,14 @@ function loadActiveCaseIntoForm() {
   if (stEl) stEl.value = c.caseStatus || "ACTIVE";
 
   document.getElementById("c-count").value = (c.count != null && Number(c.count) > 0) ? toEn(c.count) : "";
-  document.getElementById("c-code").value = c.code || "الف-۱۰۱/۶۳۶";
+  var codeInput = document.getElementById("c-code");
+  codeInput.value = c.code || "";
+  var repeated = casesDB.some(function(other) {
+    return !!caseCodeKey(c.code) && other.id !== c.id && caseCodeKey(other.code) === caseCodeKey(c.code);
+  });
+  codeInput.readOnly = repeated && !caseDraft;
+  document.getElementById("case-code-warning").hidden = !codeInput.readOnly;
+  document.getElementById("cancel-case-draft").hidden = !caseDraft;
   document.getElementById("c-name").value = c.name || "";
   document.getElementById("c-nid").value = toFa(c.nid || "");
   document.getElementById("c-mobile").value = toFa(c.mobile || "");
@@ -1079,21 +1093,33 @@ function recalcCaseSpecsFromHeadcount() {
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
 
+function caseCodeKey(value) {
+  return toEn(value).normalize("NFKC").replace(/[\s\u200c\u200e\u200f]/g, "").toLowerCase();
+}
+
+function discardCaseDraft() {
+  if (!caseDraft) return;
+  caseDraft = null;
+  document.getElementById("cancel-case-draft").hidden = true;
+  loadActiveCaseIntoForm();
+}
+
 function startNewCaseWizard(presetGroup) {
   var grp = presetGroup || "GREENHOUSE_MUSHROOM";
   var defaultAct = grp === "GREENHOUSE_MUSHROOM" ? "greenhouse_veg" : (grp === "CLINIC_PHARMACY" ? "pharmacy" : "sheep_high");
   var sp = ACT_SPECS[defaultAct] || ACT_SPECS.greenhouse_veg;
   var prefix = grp === "GREENHOUSE_MUSHROOM" ? "گ-" : (grp === "CLINIC_PHARMACY" ? "د-" : "دام-");
-  var newId = "CASE-" + new Date().getTime();
+  var newId = "CASE-" + Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
   var nextNum = casesDB.length + 101;
 
-  var newCase = {
+  while (casesDB.some(function(c) { return caseCodeKey(c.code) === caseCodeKey(prefix + nextNum + "/۶۳۶"); })) nextNum++;
+  caseDraft = {
     id: newId,
     code: prefix + toFa(nextNum) + "/۶۳۶",
     entityType: "INDIVIDUAL",
     mainGroup: grp,
     actType: defaultAct,
-    name: "متقاضی جدید",
+    name: "",
     nid: "",
     regNo: "",
     repName: "",
@@ -1107,7 +1133,7 @@ function startNewCaseWizard(presetGroup) {
     subarea: "",
     loc: "فارس/ خفر/ مرکزی / خفر",
     utmZone: "39R",
-    utm: "715183,3205094\n715219,3205068\n715204,3205048\n715169,3205075",
+    utm: "",
     issueDate: todayShamsi(),
     expDate: "",
     caseStatus: "ACTIVE",
@@ -1121,20 +1147,18 @@ function startNewCaseWizard(presetGroup) {
     croquisMaps: []
   };
 
-  casesDB.unshift(newCase);
-  activeCaseId = newId;
-  saveAllDB();
+
   loadActiveCaseIntoForm();
   closeMandatoryApplicantModal();
   switchMainPane("pane-cases");
   switchCaseSubTab("sub-info");
   var nameInput = document.getElementById("c-name");
   if (nameInput) { nameInput.focus(); nameInput.select(); }
-  showToastMsg("پرونده جدید تشکیل شد؛ مشخصات متقاضی و کد ملی را وارد و ذخیره نمایید.");
+  showToastMsg("پیش‌نویس پرونده باز شد؛ مشخصات متقاضی و کد ملی را وارد و ذخیره نمایید.");
 }
 
 function saveActiveCaseChanges(goToLetters) {
-  var c = getActiveCase();
+  var c = caseDraft || getActiveCase();
   if (!c) {
     requireActiveCase("ذخیره تغییرات پرونده");
     return;
@@ -1149,10 +1173,28 @@ function saveActiveCaseChanges(goToLetters) {
     document.getElementById("c-name").focus();
     return;
   }
-  if (!enteredNid || enteredNid.length < 8) {
+  if (caseDraft ? !/^\d{10,11}$/.test(enteredNid) : (!enteredNid || enteredNid.length < 8)) {
     alert("لطفاً کد ملی ۱۰ رقمی یا شناسه ملی ۱۱ رقمی معتبر وارد نمایید.");
     document.getElementById("c-nid").focus();
     return;
+  }
+
+  var key = caseCodeKey(enteredCode);
+  // A second tab may have committed this code since this tab loaded the directory.
+  var storedRows;
+  try {
+    storedRows = JSON.parse(localStorage.getItem("nezam636_unified_cases") || "[]");
+    if (!Array.isArray(storedRows)) throw new Error();
+  } catch (error) {
+    alert("خواندن پرونده‌های ذخیره‌شده ممکن نیست. پیش از ذخیره، وضعیت حافظه را بررسی کنید.");
+    return false;
+  }
+  if (!key || ((caseDraft || key !== caseCodeKey(c.code)) && casesDB.concat(storedRows).some(function(other) {
+    return other.id !== c.id && caseCodeKey(other.code) === key;
+  }))) {
+    alert("کلاسه پرونده باید تکمیل و یکتا باشد.");
+    document.getElementById("c-code").focus();
+    return false;
   }
 
   // جلوگیری از ثبت پرونده تکراری بر اساس کد ملی یا کلاسه پرونده
@@ -1192,8 +1234,14 @@ function saveActiveCaseChanges(goToLetters) {
     if (regulatoryProfile) c.regulatoryProfile = regulatoryProfile;
   }
 
+  if (caseDraft) {
+    casesDB.unshift(c);
+    activeCaseId = c.id;
+    caseDraft = null;
+    document.getElementById("cancel-case-draft").hidden = true;
+  }
   logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
-  saveAllDB();
+  if (saveAllDB() === false) return false;
   if (typeof syncLetterEditorWithActiveCase === "function") syncLetterEditorWithActiveCase();
 
   if (goToLetters) {
@@ -1202,6 +1250,7 @@ function saveActiveCaseChanges(goToLetters) {
   } else {
     showToastMsg("تغییرات پرونده «" + c.name + "» با موفقیت ذخیره شد.");
   }
+  return true;
 }
 
 function deleteActiveCase() {
