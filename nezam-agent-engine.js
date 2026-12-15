@@ -1230,11 +1230,11 @@
         if (p.type === 'new_case') {
           if (typeof window.startNewCaseWizard !== 'function') throw new Error('فرم ایجاد پرونده جدید در دسترس نیست.');
           window.startNewCaseWizard(p.mainGroup);
-          c = activeCase();
+          c = window.caseDraft;
           if (!c) throw new Error('فرم اولیه پرونده باز شد، اما رکورد فعالی ایجاد نشد؛ ایجاد پرونده را از فرم سامانه ادامه بده.');
         }
         if (!c) throw new Error('پرونده دیگر در سامانه موجود نیست.');
-        if (typeof window.selectActiveCase === 'function') window.selectActiveCase(c.id);
+        if (p.type !== 'new_case' && typeof window.selectActiveCase === 'function') window.selectActiveCase(c.id);
         if (typeof window.switchMainPane === 'function') window.switchMainPane('pane-cases');
         if (typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab('sub-info');
         if (typeof window.loadActiveCaseIntoForm === 'function') window.loadActiveCaseIntoForm();
