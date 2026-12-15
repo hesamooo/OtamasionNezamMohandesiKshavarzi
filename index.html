@@ -1725,6 +1725,7 @@
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
             <strong class="text-success">۲. مشخصات متقاضی و اطلاعات طرح</strong>
             <div class="d-flex flex-wrap gap-2">
+              <button type="button" hidden id="cancel-case-draft" class="btn btn-sm btn-outline-secondary" onclick="discardCaseDraft(); switchCaseSubTab('sub-list')">انصراف از پیش‌نویس</button>
               <button type="button" class="btn btn-sm btn-success" onclick="saveActiveCaseChanges(false)">💾 ذخیره تغییرات پرونده</button>
               <button type="button" class="btn btn-sm btn-primary" onclick="saveActiveCaseChanges(true)">📨 ذخیره و انتقال به صدور نامه</button>
               <button type="button" class="btn btn-sm btn-outline-dark" onclick="addNewActivitySubgroupPrompt()">➕ افزودن زیرگروه فعالیت جدید</button>
@@ -1765,6 +1766,7 @@
 
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-code">شماره کلاسه پرونده:</label>
+              <small id="case-code-warning" hidden>این کلاسه در چند پرونده ثبت شده و فقط خواندنی است.</small>
               <input type="text" id="c-code" class="form-control form-control-sm fw-bold" />
             </div>
             <div class="col-md-4 mb-2">
@@ -2133,8 +2135,13 @@
           </div>
           <div class="d-flex flex-wrap gap-2 align-items-center">
             <button type="button" class="btn btn-sm btn-warning fw-bold" onclick="loadSample10HectareGreenhouseMap()">
-              🌱 الگوی استاندارد (زمین ۱۰ هکتاری + گلخانه + تأسیسات)
+              🌱 پیش‌نمایش آموزشی (زمین ۱۰ هکتاری + گلخانه + تأسیسات)
             </button>
+            <dialog id="educational-map-preview" aria-labelledby="educational-map-title" style="width:min(90vw,800px)">
+              <h3 id="educational-map-title">نمونه آموزشی با مختصات فرضی</h3>
+              <div class="educational-map-drawing"></div>
+              <form method="dialog"><button>بستن پیش‌نمایش</button></form>
+            </dialog>
             <div class="d-flex align-items-center gap-1 border rounded px-2 py-1 bg-light">
               <label class="small fw-bold text-success m-0" for="crq-print-mode-select">🛰️ حالت چاپ:</label>
               <select id="crq-print-mode-select" class="form-select form-select-sm fw-bold" style="width:165px;font-size:12px;" onchange="setCroquisPrintMapMode(this.value)">
@@ -3749,18 +3756,17 @@
 
     // ۴. ساخت پوشه اختصاصی متقاضی فعال    // ۴. ساخت پوشه اختصاصی متقاضی فعال در گوگل درایو به همراه تمام جزئیات پرونده، کروکی و نامه‌ها
     async function saveApplicantFolderToDrive(manualTrigger) {
-      if (isRestoring) return false;
+      if (isRestoring || window.caseDraft) return false;
 
       const activeCase = (typeof getActiveCase === 'function') ? getActiveCase() : null;
-      const val = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
-      const selText = id => {
+      if (!activeCase) return false;
+      const fullName = activeCase.name;
+      const nationalCode = activeCase.nid || activeCase.code;
+      const selText = (id, value) => {
         const el = document.getElementById(id);
-        return el && el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : '';
+        const option = el && Array.from(el.options || []).find(item => item.value === value);
+        return option ? option.text : value || '';
       };
-
-      const fullName = val('c-name') || (activeCase ? activeCase.name : '');
-      const nationalCode = val('c-nid') || (activeCase ? activeCase.nid : '') || val('c-code');
-      if (!fullName && !manualTrigger) return false;
 
       const folderKey = (fullName || 'متقاضی') + '_' + (nationalCode || '');
       const createdFolders = JSON.parse(localStorage.getItem('__gdrive_folders') || '{}');
@@ -3772,47 +3778,31 @@
         : [];
 
       // ساخت شیء کامل پرونده متقاضی
-      const completeCaseObject = activeCase ? JSON.parse(JSON.stringify(activeCase)) : {
-        id: 'CASE-' + Date.now(),
-        code: val('c-code'),
-        name: fullName || 'متقاضی',
-        nid: nationalCode,
-        mobile: val('c-mobile'),
-        project: val('c-project'),
-        cap: val('c-cap'),
-        land: val('c-land'),
-        landParcel: val('c-land-parcel'),
-        water: val('c-water'),
-        loc: val('c-loc'),
-        subarea: val('c-subarea'),
-        issueDate: val('c-issue-date'),
-        expDate: val('c-exp-date'),
-        utm: val('c-utm')
-      };
+      const completeCaseObject = JSON.parse(JSON.stringify(activeCase));
 
       // ساخت متن کامل و خوانا برای فیلد description در گوگل درایو + تگ JSON برای بازخوانی خودکار
       const readableSummary = [
         '=== مشخصات کامل پرونده متقاضی مرکز ۶۳۶ خفر ===',
         'نام متقاضی / شرکت: ' + (fullName || '---'),
         'کد ملی / شناسه ملی: ' + (nationalCode || '---'),
-        'شماره کلاسه پرونده: ' + (val('c-code') || completeCaseObject.code || '---'),
-        'شماره تماس: ' + (val('c-mobile') || completeCaseObject.mobile || '---'),
-        'نوع شخصیت: ' + (selText('c-entity-type') || completeCaseObject.entityType || '---'),
-        'گروه تخصصی: ' + (selText('c-main-group') || completeCaseObject.mainGroup || '---'),
-        'عنوان طرح: ' + (val('c-project') || completeCaseObject.project || '---'),
-        'ظرفیت: ' + (val('c-cap') || completeCaseObject.cap || '---'),
-        'مساحت زمین (مترمربع): ' + (val('c-land') || completeCaseObject.land || '---'),
-        'پلاک ثبتی زمین: ' + (val('c-land-parcel') || completeCaseObject.landParcel || '---'),
-        'نیاز آبی (لیتر/شبانه‌روز): ' + (val('c-water') || completeCaseObject.water || '---'),
-        'تفکیک عرصه: ' + (val('c-subarea') || completeCaseObject.subarea || '---'),
-        'موقعیت اراضی: ' + (val('c-loc') || completeCaseObject.loc || '---'),
-        'تاریخ تشکیل پرونده: ' + (val('c-issue-date') || completeCaseObject.issueDate || '---'),
-        'تاریخ اعتبار استعلام‌ها: ' + (val('c-exp-date') || completeCaseObject.expDate || '---'),
+        'شماره کلاسه پرونده: ' + (completeCaseObject.code || '---'),
+        'شماره تماس: ' + (completeCaseObject.mobile || '---'),
+        'نوع شخصیت: ' + (selText('c-entity-type', completeCaseObject.entityType) || completeCaseObject.entityType || '---'),
+        'گروه تخصصی: ' + (selText('c-main-group', completeCaseObject.mainGroup) || completeCaseObject.mainGroup || '---'),
+        'عنوان طرح: ' + (completeCaseObject.project || '---'),
+        'ظرفیت: ' + (completeCaseObject.cap || '---'),
+        'مساحت زمین (مترمربع): ' + (completeCaseObject.land || '---'),
+        'پلاک ثبتی زمین: ' + (completeCaseObject.landParcel || '---'),
+        'نیاز آبی (لیتر/شبانه‌روز): ' + (completeCaseObject.water || '---'),
+        'تفکیک عرصه: ' + (completeCaseObject.subarea || '---'),
+        'موقعیت اراضی: ' + (completeCaseObject.loc || '---'),
+        'تاریخ تشکیل پرونده: ' + (completeCaseObject.issueDate || '---'),
+        'تاریخ اعتبار استعلام‌ها: ' + (completeCaseObject.expDate || '---'),
         'وضعیت ۷ استعلام: ' + JSON.stringify(completeCaseObject.inquiries || {}),
         'تعداد نقشه‌های کروکی: ' + ((completeCaseObject.croquisMaps || []).length),
         'تعداد نامه‌های صادره/وارده: ' + caseLetters.length,
         '--- مختصات UTM ---',
-        (val('c-utm') || completeCaseObject.utm || '---'),
+        (completeCaseObject.utm || '---'),
         '/*NEZAM_CASE_JSON:' + JSON.stringify({ caseData: completeCaseObject, letters: caseLetters }) + ':END_NEZAM_CASE_JSON*/'
       ].join('\n');
 
@@ -3828,23 +3818,23 @@
         caseId: activeCase ? String(activeCase.id) : '',
         fullName: fullName || 'متقاضی',
         nationalCode: nationalCode || String(Date.now()),
-        caseCode: val('c-code') || completeCaseObject.code,
-        phone: val('c-mobile') || completeCaseObject.mobile,
+        caseCode: completeCaseObject.code,
+        phone: completeCaseObject.mobile,
         description: readableSummary,
-        entityType: selText('c-entity-type'),
-        mainGroup: selText('c-main-group'),
-        activityType: selText('c-act-type'),
-        status: selText('c-case-status'),
-        projectTitle: val('c-project') || completeCaseObject.project,
-        capacity: val('c-cap') || completeCaseObject.cap,
-        landArea: val('c-land') || completeCaseObject.land,
-        landParcel: val('c-land-parcel') || completeCaseObject.landParcel,
-        waterNeed: val('c-water') || completeCaseObject.water,
-        location: val('c-loc') || completeCaseObject.loc,
-        subArea: val('c-subarea') || completeCaseObject.subarea,
-        issueDate: val('c-issue-date') || completeCaseObject.issueDate,
-        expireDate: val('c-exp-date') || completeCaseObject.expDate,
-        utmCoordinates: val('c-utm') || completeCaseObject.utm,
+        entityType: selText('c-entity-type', completeCaseObject.entityType),
+        mainGroup: selText('c-main-group', completeCaseObject.mainGroup),
+        activityType: selText('c-act-type', completeCaseObject.actType),
+        status: selText('c-case-status', completeCaseObject.caseStatus),
+        projectTitle: completeCaseObject.project,
+        capacity: completeCaseObject.cap,
+        landArea: completeCaseObject.land,
+        landParcel: completeCaseObject.landParcel,
+        waterNeed: completeCaseObject.water,
+        location: completeCaseObject.loc,
+        subArea: completeCaseObject.subarea,
+        issueDate: completeCaseObject.issueDate,
+        expireDate: completeCaseObject.expDate,
+        utmCoordinates: completeCaseObject.utm,
         fullCaseData: completeCaseObject,
         caseLetters: caseLetters,
         fileName: 'پرونده_کامل_' + (fullName || 'متقاضی').replace(/\s+/g, '_') + '.json',
@@ -4358,9 +4348,10 @@
         const origSaveCase = window.saveActiveCaseChanges;
         window.saveActiveCaseChanges = function() {
           const result = origSaveCase.apply(this, arguments);
+          if (result !== true) return result;
           (async function() {
-            await saveApplicantFolderToDrive(true);
-            await syncAllDataToDrive(false);
+            const saved = getActiveCase();
+            if (await syncAllDataToDrive(false) && saved && getActiveCase() === saved) await saveApplicantFolderToDrive(true);
           })();
           return result;
         };
