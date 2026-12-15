@@ -957,6 +957,11 @@ function doPost(e) {
   // درخواست سلامت، بازخوانی دیتابیس و مشاهده/دریافت فایل‌ها فقط خواندنی‌اند.
   // آن‌ها نباید پشت قفل عملیات نوشتن یا بارگذاری فایل منتظر بمانند.
   try {
+    if (Object.prototype.hasOwnProperty.call(payload, "ownerSmsTest")) {
+      if (action !== "sync" || payload.healthCheck !== true) return jsonError_("درخواست نامعتبر است.");
+      try { return createJsonOutput({ status: "success", smsTest: ownerSmsTest_(payload) }); }
+      catch (error) { return jsonError_("آزمایش پیامک تأیید نشد. وضعیت را بررسی کنید.", "SMS_TEST_UNAVAILABLE"); }
+    }
     if (action === "sync" && payload.healthCheck === true) {
       requireDocumentAccess_(payload);
       return createJsonOutput({ status: "success", apiVersion: 2, message: "Nezam636 Drive API v2 ready" });

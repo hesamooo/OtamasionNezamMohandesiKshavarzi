@@ -19,6 +19,7 @@
     try { sessionStorage.removeItem(SESSION_STORAGE); } catch (e) {}
     try { localStorage.removeItem(LEGACY_KEY_STORAGE); } catch (e) {}
     readyPromise = null;
+    window.dispatchEvent(new Event('nezam-session-cleared'));
   }
 
   async function postPublic(payload, timeoutMs) {
@@ -502,6 +503,70 @@
     if(!c)throw new Error('ابتدا یک متقاضی را انتخاب کنید.');
     return {caseId:String(c.id||''),fullName:String(c.name||''),nationalCode:String(c.nid||c.code||'')};
   }
+
+  // Old deployments interpret this envelope as a read-only health check.
+  // Do not initiate OTP, retry a send, or surface provider/transport error details.
+  async function smsTest(command) {
+    if (!getAccessKey()) throw new Error();
+    var response = await fetchJsonWithTimeout({ action: 'sync', healthCheck: true, ownerSmsTest: command }, 30000, 'timeout');
+    if (response.status !== 'success' || !response.smsTest) throw new Error();
+    return response.smsTest;
+  }
+
+  function bindOwnerSmsTest() {
+    var nav = document.getElementById('nav-btn-office');
+    var office = document.getElementById('pane-office');
+    if (!nav || !office) return;
+    var panel;
+    var generation = 0;
+    function closePanel() {
+      generation++;
+      if (panel) panel.remove();
+      panel = null;
+    }
+    window.addEventListener('nezam-session-cleared', closePanel);
+    nav.addEventListener('click', async function() {
+      closePanel();
+      var version = generation;
+      var token = getAccessKey();
+      if (!token) return;
+      try {
+        var state = await smsTest('panel');
+        if (version !== generation || getAccessKey() !== token || typeof state.canSend !== 'boolean') return;
+        panel = document.createElement('section');
+        panel.className = 'card-clean mb-3';
+        panel.innerHTML = '<h3>آزمایش پیامک مدیر</h3><p>پیام ثابت به شماره آزمایشی تنظیم‌شده ارسال می‌شود. برای تأیید دریافت، فقط 636 را پاسخ دهید.</p>' +
+          '<button type="button" data-op="send">ارسال یک پیام آزمایشی</button> ' +
+          '<button type="button" data-op="delivery">بررسی وضعیت تحویل</button> ' +
+          '<button type="button" data-op="inbound">بررسی پاسخ آزمایشی</button><p role="status"></p>';
+        office.prepend(panel);
+        var busy = false;
+        panel.querySelector('[data-op="send"]').disabled = !state.canSend;
+        panel.addEventListener('click', async function(e) {
+          var button = e.target.closest('button[data-op]');
+          if (!button || button.disabled || busy) return;
+          if (getAccessKey() !== token) { closePanel(); return; }
+          var command = button.dataset.op;
+          if (command === 'send' && !confirm('یک پیامک آزمایشی به شماره تعیین‌شده ارسال شود؟')) return;
+          busy = true;
+          if (command === 'send') button.disabled = true;
+          try {
+            var result = await smsTest(command);
+            if (version !== generation) return;
+            panel.querySelector('[role="status"]').textContent = command === 'send' ? 'ارسال توسط سرویس پذیرفته شد.' :
+              command === 'delivery' ? (result.delivery == null ? 'وضعیت تحویل هنوز اعلام نشده است.' : 'کد وضعیت تحویل: ' + result.delivery) :
+              result.acknowledged ? 'پاسخ آزمایشی دریافت شد.' : 'پاسخ آزمایشی یافت نشد.';
+          } catch (error) {
+            if (version === generation) {
+              closePanel();
+              if (typeof window.showToastMsg === 'function') window.showToastMsg('نتیجه تأیید نشد؛ برای بررسی وضعیت دوباره کارتابل را باز کنید.', true);
+            }
+          } finally { busy = false; }
+        });
+      } catch (error) { /* Unavailable for anonymous, unauthorized and disabled installations. */ }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', bindOwnerSmsTest);
 
   window.NezamDriveDocuments={
     list:list,readDatabase:readDatabase,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,activateVersion:activateVersion,
