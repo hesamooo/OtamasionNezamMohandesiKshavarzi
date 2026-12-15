@@ -3245,7 +3245,12 @@ function makeSynthetic10HectareGreenhouseMap() {
 function loadSample10HectareGreenhouseMap() {
   var sample = makeSynthetic10HectareGreenhouseMap();
   var preview = document.getElementById("educational-map-preview");
-  preview.querySelector(".educational-map-drawing").innerHTML = buildMultiLayerSvgMarkup(sample, 760, 440, true);
+  var drawing = preview && preview.querySelector(".educational-map-drawing");
+  if (!drawing || typeof preview.showModal !== "function") {
+    showToastMsg("برای نمایش الگوی آموزشی صفحه را به‌روز کنید.", true);
+    return;
+  }
+  drawing.innerHTML = buildMultiLayerSvgMarkup(sample, 760, 440, true);
   preview.showModal();
 }
 
