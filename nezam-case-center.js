@@ -486,6 +486,7 @@
 
   function go(id) {
     if (!STEPS.some(function (step) { return step.id === id; })) return;
+    if (id !== 'sub-info' && window.caseDraft && !window.confirmCaseDraftExit()) return;
     var currentCase = activeCase();
     if (currentCase) {
       var navigationBlock = getExistingOperationNavigationBlock(currentCase, id);
@@ -525,7 +526,7 @@
         var record = caseList().find(function (item) { return String(item.id) === String(cardAction.dataset.caseId); });
         if (!record || typeof window.selectActiveCase !== 'function') return;
         var action = cardAction.dataset.caseAction;
-        window.selectActiveCase(record.id);
+        if (window.selectActiveCase(record.id) === false) return;
         if (action === 'map') window.switchMainPane('pane-croquis');
         else if (action === 'letter') window.switchMainPane('pane-letters');
         else if (action === 'continue') go(suggestedStep(record));
