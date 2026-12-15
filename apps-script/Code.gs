@@ -864,7 +864,12 @@ function writeMasterSyncRecord_(payload, syncObj, rootFolder) {
   // Permit historical collisions only for their original records, under the sync lock.
   function codeGroups(record) {
     const groups = new Map();
+    if (!record || !record.storage || typeof record.storage.nezam636_unified_cases !== "string")
+      throw new Error("نسخه پرونده‌ها خواندنی نیست؛ ذخیره متوقف شد.");
     const rows = JSON.parse(record.storage.nezam636_unified_cases);
+    if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== "object" || !row.id ||
+        (row.code != null && typeof row.code !== "string" && typeof row.code !== "number")))
+      throw new Error("ساختار رکورد پرونده معتبر نیست؛ ذخیره متوقف شد.");
     rows.forEach(function(row) {
       const key = String(row.code || "").normalize("NFKC")
         .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
@@ -876,7 +881,8 @@ function writeMasterSyncRecord_(payload, syncObj, rootFolder) {
     });
     return groups;
   }
-  const prior = current.record ? codeGroups(current.record) : new Map();
+  if (current.exists && !current.record) throw new Error("نسخه موجود خواندنی نیست.");
+  const prior = current.record ? codeGroups(validateMasterSyncRecord_(current.record)) : new Map();
   for (const [key, ids] of codeGroups(normalized)) {
     if (ids.length < 2) continue;
     const existing = (prior.get(key) || []).slice();
