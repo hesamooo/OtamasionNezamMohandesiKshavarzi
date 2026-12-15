@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
 try {
-  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
   const requests = [];
   let acceptSyntheticSync = false;
   let remoteSnapshot;
@@ -36,8 +37,10 @@ try {
     } catch { await route.abort(); }
   });
   let allowDiscard = true;
+  let lastAlert = '';
   let confirms = 0;
   page.on('dialog', dialog => {
+    if (dialog.type() === 'alert') lastAlert = dialog.message();
     if (dialog.type() === 'confirm') confirms++;
     return dialog.type() === 'confirm' && !allowDiscard ? dialog.dismiss() : dialog.accept();
   });
@@ -148,5 +151,61 @@ try {
   });
   assert.equal(await page.locator('#c-code').evaluate(el => el.readOnly), true);
   assert.equal(await page.locator('#case-code-warning').evaluate(el => el.hidden), false);
+  const otherTab = await page.context().newPage();
+  await otherTab.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<title>Synthetic second tab</title>' }));
+  await otherTab.goto('http://localhost:6360/other-tab');
+  const oldRow = { id: 'legacy', name: 'Synthetic legacy', code: 'LEGACY-1' };
+  const seed = JSON.stringify([oldRow]);
+  for (const [timing, change] of [
+    ['after', JSON.stringify([{ ...oldRow, name: 'Edited in the second tab' }])],
+    ['after', '[]'],
+    ['before', JSON.stringify([{ ...oldRow, name: 'Already newer when the draft opened' }])],
+    ['after', null]
+  ]) {
+    await otherTab.evaluate(([k, raw]) => localStorage.setItem(k, raw), [key, seed]);
+    await page.reload();
+    await click('#nav-btn-cases');
+    const changeDirectory = () => otherTab.evaluate(([k, raw]) => {
+      if (raw === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, raw);
+    }, [key, change]);
+    if (timing === 'before') await changeDirectory();
+    await click(create);
+    await set('#c-name', 'پیش‌نویس آزمایشی');
+    await set('#c-nid', '9876543210');
+    if (timing === 'after') await changeDirectory();
+    const beforeSave = await otherTab.evaluate(() => ({ ...localStorage }));
+    lastAlert = '';
+    await click(save);
+    assert.match(lastAlert, /کپی کنید، صفحه را تازه‌سازی کنید/);
+    assert.deepEqual(await otherTab.evaluate(() => ({ ...localStorage })), beforeSave);
+    assert.equal(await otherTab.evaluate(k => localStorage.getItem(k), key), change);
+    assert.equal(await page.locator('#c-name').inputValue(), 'پیش‌نویس آزمایشی');
+    assert.equal(await page.locator('#cancel-case-draft').evaluate(el => !el.hidden), true);
+    assert.equal((await rows()).length, 1);
+    await click('#cancel-case-draft');
+  }
+  // A loaded legacy row receives defaults in memory. Its unchanged raw storage
+  // remains a valid baseline even though JSON.stringify(casesDB) differs.
+  await otherTab.evaluate(([k, raw]) => localStorage.setItem(k, raw), [key, seed]);
+  await page.reload();
+  assert.notEqual(JSON.stringify(await rows()), seed);
+  await click('#nav-btn-cases');
+  await click(create);
+  await set('#c-name', 'متقاضی بعد از بازخوانی');
+  await set('#c-nid', '9876543210');
+  await click(save);
+  assert.deepEqual((await rows()).map(c => c.name), ['متقاضی بعد از بازخوانی', oldRow.name]);
+  await otherTab.evaluate(k => localStorage.removeItem(k), key);
+  await page.reload();
+  await click('#nav-btn-cases');
+  await click(create);
+  await set('#c-name', 'شروع با حافظه خالی');
+  await set('#c-nid', '1234567890');
+  assert.equal(await otherTab.evaluate(k => localStorage.getItem(k), key), null);
+  await click(save);
+  assert.deepEqual((await rows()).map(c => c.name), ['شروع با حافظه خالی']);
+  await otherTab.close();
+  console.log('Two-tab edit, deletion, removed key, stale opening, retained draft and normalized legacy retry passed.');
   console.log('Case Center draft, cancellation, creation, editing, educational preview and duplicate checks passed.');
 } finally { await browser.close(); }
