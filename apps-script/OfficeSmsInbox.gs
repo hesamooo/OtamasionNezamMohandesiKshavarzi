@@ -10,7 +10,9 @@ function officeSmsInbox_(payload) {
   if (!email || !owners.includes(email) || props.getProperty("SMS_INBOX_ENABLED") !== "true" ||
       !/^[1-9]\d{3,14}$/.test(line || "") || !/^[a-zA-Z0-9_-]{16,128}$/.test(key || "")) throw new Error();
 
-  const response = UrlFetchApp.fetch("https://api.sms.ir/v1/receive/latest?count=25", {
+  // Use the persistent report: the latest endpoint can drain the provider queue.
+  const url = "https://api.sms.ir/v1/receive/live?pageNumber=1&pageSize=25&sortByNewest=true";
+  const response = UrlFetchApp.fetch(url, {
     method: "get", headers: { "x-api-key": key }, followRedirects: false,
     muteHttpExceptions: true, validateHttpsCertificates: true
   });
@@ -21,8 +23,7 @@ function officeSmsInbox_(payload) {
   if (!result || result.status !== 1 || !Array.isArray(result.data)) throw new Error();
   const seen = new Set(), messages = [];
   result.data.slice(0, 25).forEach(row => {
-    if (!row || String(row.number) !== line || !Number.isSafeInteger(row.receiveReturnId) ||
-        row.receiveReturnId <= 0 || seen.has(row.receiveReturnId) ||
+    if (!row || String(row.number) !== line ||
         !Number.isSafeInteger(row.receivedDateTime) || row.receivedDateTime < 946684800 ||
         row.receivedDateTime > 4102444800 || typeof row.messageText !== "string") return;
     let mobile = String(row.mobile == null ? "" : row.mobile);
@@ -31,8 +32,10 @@ function officeSmsInbox_(payload) {
     if (!/^09\d{9}$/.test(mobile)) return;
     const text = row.messageText.slice(0, 1600).trim();
     if (!text) return;
-    seen.add(row.receiveReturnId);
-    messages.push({ id: String(row.receiveReturnId), mobile, receivedAt: row.receivedDateTime, text });
+    const fingerprint = JSON.stringify([mobile, row.receivedDateTime, text]);
+    if (seen.has(fingerprint)) return;
+    seen.add(fingerprint);
+    messages.push({ mobile, receivedAt: row.receivedDateTime, text });
   });
   messages.sort((a, b) => b.receivedAt - a.receivedAt);
   return { messages };
