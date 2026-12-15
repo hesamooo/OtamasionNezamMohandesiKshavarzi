@@ -491,17 +491,40 @@ function mergeSavedDocChecklists(savedDocs) {
   });
 }
 
+// Keep the bytes actually loaded, before schema normalization changes casesDB.
+var caseStorageKey = "nezam636_unified_cases";
+var observedCasesRaw;
+var draftStorageConflict = false;
+var caseConflictMessage = "فهرست پرونده‌ها در زبانه دیگری تغییر کرده است. مشخصات واردشده را کپی کنید، صفحه را تازه‌سازی کنید و پس از بررسی آخرین پرونده‌ها دوباره ذخیره کنید.";
+
+function caseStorageMatches() {
+  return localStorage.getItem(caseStorageKey) === observedCasesRaw;
+}
+
+function writeObservedCases(serialized) {
+  if (!caseStorageMatches()) throw new Error(caseConflictMessage);
+  localStorage.setItem(caseStorageKey, serialized);
+  observedCasesRaw = serialized;
+}
+
+window.addEventListener("storage", function(event) {
+  if (caseDraft && event.storageArea === localStorage && (event.key === caseStorageKey || event.key === null) &&
+      !caseStorageMatches()) draftStorageConflict = true;
+});
+
 /* بارگذاری و مهاجرت هوشمند داده‌های قبلی از LocalStorage */
 try {
   if (localStorage.getItem("nezam636_act_specs_v3")) {
     var savedSpecs = JSON.parse(localStorage.getItem("nezam636_act_specs_v3"));
     for (var sk in savedSpecs) ACT_SPECS[sk] = savedSpecs[sk];
   }
-var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
+  var initialCasesRaw = readCanonicalOrMigrateLegacy("nezam636_unified_cases", "nezam636_cases_v6");
   if (initialCasesRaw !== null) {
     var loadedCases = JSON.parse(initialCasesRaw);
-    if (Array.isArray(loadedCases)) casesDB = loadedCases;
+    if (!Array.isArray(loadedCases)) throw new Error("فهرست پرونده‌ها معتبر نیست.");
+    casesDB = loadedCases;
   }
+  observedCasesRaw = initialCasesRaw;
   var initialLettersRaw = readCanonicalOrMigrateLegacy("nezam636_letters", "nezam636_letters_v6");
   if (initialLettersRaw !== null) {
     var loadedLetters = JSON.parse(initialLettersRaw);
@@ -607,7 +630,9 @@ function saveAllDB() {
   // هر بخش جداگانه ذخیره می‌شود تا خطای یک کلید، ذخیره سایر اطلاعات را متوقف نکند.
   for (var i = 0; i < storageEntries.length; i++) {
     try {
-      localStorage.setItem(storageEntries[i][0], JSON.stringify(storageEntries[i][1]));
+      var serialized = JSON.stringify(storageEntries[i][1]);
+      if (storageEntries[i][0] === caseStorageKey) writeObservedCases(serialized);
+      else localStorage.setItem(storageEntries[i][0], serialized);
     } catch (storageError) {
       failedKeys.push(storageEntries[i][0]);
       console.error("Nezam636 storage write failed:", storageEntries[i][0], storageError);
@@ -1128,6 +1153,7 @@ function discardCaseDraft() {
 
 function startNewCaseWizard(presetGroup) {
   if (!confirmCaseDraftExit()) return false;
+  draftStorageConflict = !caseStorageMatches();
   var grp = presetGroup || "GREENHOUSE_MUSHROOM";
   var defaultAct = grp === "GREENHOUSE_MUSHROOM" ? "greenhouse_veg" : (grp === "CLINIC_PHARMACY" ? "pharmacy" : "sheep_high");
   var sp = ACT_SPECS[defaultAct] || ACT_SPECS.greenhouse_veg;
@@ -1206,6 +1232,10 @@ function saveActiveCaseChanges(goToLetters) {
   // A second tab may have committed this code since this tab loaded the directory.
   var storedRows;
   try {
+    if (!caseStorageMatches() || (caseDraft && draftStorageConflict)) {
+      alert(caseConflictMessage);
+      return false;
+    }
     storedRows = JSON.parse(localStorage.getItem("nezam636_unified_cases") || "[]");
     if (!Array.isArray(storedRows) || storedRows.some(row => !row || !row.id)) throw new Error();
   } catch (error) {
@@ -1269,15 +1299,10 @@ function saveActiveCaseChanges(goToLetters) {
       reservedDirty = String(Math.max(Date.now(), Number(previousDirty || 0) + 1,
         Number(localStorage.getItem("__gdrive_sync_ts") || 0) + 1));
       var nextCases = [c].concat(casesDB);
-      var knownIds = new Set(casesDB.map(row => row.id));
-      if (storedRows.some(row => !knownIds.has(row.id))) {
-        alert("فهرست پرونده‌ها در پنجره دیگری تغییر کرده است. پیش از ثبت، نسخه جدید را بررسی کنید.");
-        return false;
-      }
       var serialized = JSON.stringify(nextCases);
       localStorage.setItem(dirtyKey, reservedDirty);
       try {
-        localStorage.setItem("nezam636_unified_cases", serialized);
+        writeObservedCases(serialized);
       } catch (writeError) {
         if (localStorage.getItem(dirtyKey) === reservedDirty) {
           if (previousDirty === null) localStorage.removeItem(dirtyKey);
@@ -1286,7 +1311,7 @@ function saveActiveCaseChanges(goToLetters) {
         throw writeError;
       }
     } catch (storageError) {
-      showToastMsg("ذخیره در حافظه دستگاه انجام نشد؛ پیش‌نویس برای تلاش دوباره باز است.", true);
+      showToastMsg(storageError.message === caseConflictMessage ? caseConflictMessage : "ذخیره در حافظه دستگاه انجام نشد؛ پیش‌نویس برای تلاش دوباره باز است.", true);
       return false;
     }
     casesDB = nextCases;
@@ -2691,7 +2716,7 @@ window.flushInMemoryStateToLocalStorage = function() {
   try {
     applyNezamDeletionManifestToState();
     window.__gdriveInternalFlush = true;
-    localStorage.setItem("nezam636_unified_cases", JSON.stringify(casesDB));
+    writeObservedCases(JSON.stringify(casesDB));
     localStorage.setItem("nezam636_letters", JSON.stringify(lettersDB));
     localStorage.setItem(NEZAM_DELETION_MANIFEST_KEY, JSON.stringify(readNezamDeletionManifest()));
     localStorage.setItem("nezam636_tasks", JSON.stringify(tasksDB));
@@ -2727,7 +2752,12 @@ window.reloadAllStateFromLocalStorage = function() {
     if (rawCases !== null) {
       var loadedCases = JSON.parse(rawCases);
       if (Array.isArray(loadedCases)) casesDB = loadedCases;
+      else throw new Error("فهرست پرونده‌ها معتبر نیست.");
+    } else {
+      casesDB = [];
     }
+    if (caseDraft && rawCases !== observedCasesRaw) draftStorageConflict = true;
+    observedCasesRaw = rawCases;
     var rawLetters = localStorage.getItem("nezam636_letters");
     if (rawLetters !== null) {
       var loadedLetters = JSON.parse(rawLetters);
