@@ -424,6 +424,7 @@ function setUtmFieldValueAndSync(field,value){
 (function(root){
   'use strict';
   const $=id=>document.getElementById('dots-'+id);
+  if (!$('mode')) return; // Dashboard retired; retain local coordinate and document helpers above.
   const context=()=>root.NezamRegulatoryRules.activeSummary();
   const current=()=>String(root.getActiveCase()?.id||'');
   const say=text=>{$('status').textContent=text;};

@@ -4,7 +4,7 @@
 .desk-grid>*{min-width:0}
 .desk-head,.desk-links{display:flex;align-items:center;flex-wrap:wrap}
 .desk-head{justify-content:space-between;margin-bottom:16px;border-bottom:1px solid #d5e5dd;padding:12px 0}
-.desk-head h2,#pane-ai h3,#sms-composer h3{font-weight:800;color:#164c3e;line-height:1.75;font-size:1.1rem;margin:0 0 6px}
+.desk-head h2,#pane-technical h3,#sms-composer h3{font-weight:800;color:#164c3e;line-height:1.75;font-size:1.1rem;margin:0 0 6px}
 .desk-head h2{font-size:1.32rem}
 .desk-head p,.desk-note,.desk-status,#sms-history{font-size:.84rem;line-height:1.9;margin:6px 0;color:#455f57}
 .desk-status:not(:empty){border-inline-start:3px solid #30825b;padding:6px 12px;background:#eef8f3;border-radius:6px;color:#164c3e}

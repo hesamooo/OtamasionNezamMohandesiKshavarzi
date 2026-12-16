@@ -51,34 +51,17 @@ try {
   await field('c-mobile','09000000001');
   await select('c-act-type','cow');
   await field('c-count','99');
-  assert.equal(await value('c-water'),'۱۳،۸۶۰');
+  assert.match(await page.locator('#case-technical-result [data-nrc-metric=water]').textContent(),/۱۳،۸۶۰/);
   accept=true;
   await click(save);
   assert.equal((await rows()).length,1,validation);
   const saved=(await rows())[0];
-  await click('#nav-btn-ai');
-  await click('#dots-build');
-  const prompt=await value('dots-prompt');
-  assert.match(prompt,/۱۳۹۶/);
-  assert.doesNotMatch(prompt,/09000000001|1234567890|آزمون جدول دام/);
-  assert.ok(await page.locator('#dots-answer').isVisible());
-  await shot('dots');
-  await field('dots-answer','نام متقاضی: جایگزین\nمساحت زمین: ۲۴۵۰ مترمربع\nظرفیت: ۱۰۰ رأس');
-  await click('#dots-preview');
-  assert.equal(await page.locator('#dots-options input:enabled').count(),1);
-  assert.equal(await value('c-actual-land'),'');
-  await page.locator('#dots-options input:enabled').check();
-  await click('#dots-apply');
-  assert.match(await value('c-actual-land'),/2450|۲۴۵۰/);
-  assert.equal(await value('c-land'),'۱۰،۰۰۰');
-  assert.equal(await value('c-name'),'آزمون جدول دام');
+  await click('#nav-btn-technical');
+  assert.ok(await page.locator('#pane-technical #technical474-kind').isVisible());
+  assert.equal(await page.locator('#dots-answer').count(),0);
   assert.deepEqual((await rows())[0],saved);
-  await click('#nav-btn-ai');
-  await field('dots-answer','پیگیری آزمایشی');
-  await click('#dots-task');
-  assert.equal(await value('tsk-title'),'پیگیری آزمایشی');
-  await click('#nav-btn-ai');
-  await click('#dots-sms');
+  await page.evaluate(id=>window.NezamSms.open(id,'پیگیری آزمایشی'),saved.id);
+  await field('sms-text','پیگیری آزمایشی');
   assert.equal(await value('sms-case'),String(saved.id));
   assert.equal(await value('sms-text'),'پیگیری آزمایشی');
   assert.equal(operations.length,0);
@@ -109,17 +92,16 @@ try {
   assert.equal(operations[2].mobile,'09000000001');
   assert.equal(operations[3].requestId,operations[2].requestId);
   await page.setViewportSize({width:390,height:844});
-  await click('#nav-btn-ai');
+  await click('#nav-btn-technical');
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.waitForTimeout(400);
-  await shot('dots-small');
-  for(const name of ['ai','office','dashboard','cases','letters','guide']){
+  await shot('technical-small');
+  for(const name of ['technical','office','dashboard','cases','letters','guide']){
     await click('#nav-btn-'+name);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+3),name+' mobile overflow');
   }
   await page.evaluate(()=>window.NezamDriveDocuments.clearAccessKey());
-  assert.equal(await value('dots-answer'),'');
   assert.equal(await value('sms-case'),'');
   assert.deepEqual(errors,[]);
-  console.log('Dots, form preview, task draft, SMS checks, delivery, mobile and logout passed. All external traffic intercepted.');
+  console.log('Technical menu, SMS checks, delivery, mobile and logout passed. All external traffic intercepted.');
 } finally { await browser.close(); }

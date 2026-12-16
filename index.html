@@ -1348,7 +1348,7 @@
     <button type="button" id="nav-btn-letters" class="nav-link" onclick="switchMainPane('pane-letters')">✉️ دبیرخانه</button>
     <button type="button" id="nav-btn-print" class="nav-link" onclick="switchMainPane('pane-print')">🖨️ چاپ و فرم‌ها</button>
     <button type="button" id="nav-btn-office" class="nav-link" onclick="switchMainPane('pane-office')">💼 کارتابل</button>
-    <button type="button" id="nav-btn-ai" class="nav-link" onclick="switchMainPane('pane-ai')">دستیار Dots</button>
+    <button type="button" id="nav-btn-technical" class="nav-link" onclick="switchMainPane('pane-technical')">محاسبات فنی</button>
     <button type="button" id="nav-btn-guide" class="nav-link" onclick="switchMainPane('pane-guide')">📘 راهنما</button>
   </nav>
 
@@ -1737,20 +1737,7 @@
               </details>
               <small id="case-auto-calculation-note" class="text-muted d-block my-2" role="status"></small>
               <div id="case-technical-result" class="row g-2 small" aria-label="نتیجهٔ محاسبات فنی"></div>
-              <details id="technical-ai-panel" class="mt-3 border rounded p-2">
-                <summary class="fw-bold">بررسی ضابطه با ChatGPT</summary>
-                <p class="small text-muted">برای موارد «نیازمند بررسی»: مخزن را جست‌وجو کنید، بخش غیرمحرمانهٔ سند را انتخاب کنید و درخواست را در ChatGPT بفرستید. این مسیر دستی است و کلید API نیاز ندارد.</p>
-                <button id="technical-ai-search" type="button" class="btn btn-sm btn-outline-success">یافتن منبع در مخزن</button>
-                <div id="technical-ai-sources"></div>
-                <button id="technical-ai-build" type="button" class="btn btn-sm btn-success">ساخت درخواست فنی</button>
-                <button id="technical-ai-copy" type="button" class="btn btn-sm btn-outline-success" disabled>کپی درخواست</button>
-                <a class="btn btn-sm btn-outline-success" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">باز کردن ChatGPT ↗</a>
-                <textarea id="technical-ai-prompt" class="form-control form-control-sm mt-2" rows="3" readonly aria-label="درخواست فنی بدون مشخصات هویتی"></textarea>
-                <label for="technical-ai-reply" class="small mt-2">پاسخ ChatGPT یا بلوک JSON آن</label>
-                <textarea id="technical-ai-reply" class="form-control form-control-sm" rows="3"></textarea>
-                <button id="technical-ai-check" type="button" class="btn btn-sm btn-outline-success mt-2">تطبیق استناد و محاسبهٔ آزمایشی</button>
-                <p id="technical-ai-status" role="status" class="small mt-2"></p><div id="technical-ai-result"></div>
-              </details>
+              <button type="button" class="btn btn-sm btn-outline-success mt-3" id="case-open-technical" onclick="NezamTechnical474.openFromCase()">باز کردن محاسبات فنی مرحله‌ای</button>
             </fieldset>
 
             <!-- جدول بخش‌بندی‌شده ورود مختصات پایه (صفحه ۵ راهنمای PDF) -->
@@ -2998,54 +2985,34 @@
       </div>
     </section>
 
-      <section id="pane-ai" class="sec-pane">
+      <section id="pane-technical" class="sec-pane">
         <header class="desk-head">
-          <div><h2>دستیار دفتر <bdi dir="ltr">Dots · Keshavarzi</bdi></h2>
-          <p id="dots-context" role="status"></p></div>
-          <div class="desk-links"><button type="button" class="btn btn-outline-success" id="dots-library">مخزن قوانین</button>
-          <button type="button" class="btn btn-outline-secondary" id="dots-clear">پاک کردن میز کار</button></div>
+          <div><h2>محاسبات فنی</h2><p class="small text-muted">نوع طرح، رابطه، ورودی‌ها و نتیجه؛ بدون نیاز به انتخاب متقاضی</p></div>
+          <div class="desk-links"><button type="button" class="btn btn-outline-success" onclick="Nezaam636Knowledge.open()">مخزن قوانین</button></div>
         </header>
-        <div class="desk-grid">
-          <section class="card-clean">
-            <h3>۱. آماده‌سازی درخواست</h3>
-            <label for="dots-mode">موضوع</label>
-            <select id="dots-mode" class="form-select">
-              <option value="review">بررسی مدارک و مرحله مجوز</option>
-              <option value="rules">تطبیق برآوردها با ضوابط</option>
-              <option value="letter">پیش‌نویس مکاتبه اداری</option>
-              <option value="sms">پاسخ کوتاه به متقاضی</option>
-              <option value="tasks">اولویت‌بندی پیگیری‌های دفتر</option>
-              <option value="fields">خواندن سند و پیشنهاد فیلدها</option>
-            </select>
-            <div class="desk-links"><button id="dots-build" class="btn btn-success">ساخت درخواست</button>
-            <button id="dots-docs" class="btn btn-outline-success">مشاهده چک‌لیست</button></div>
-            <label for="dots-prompt">متن قابل ویرایش برای Dots</label>
-            <textarea id="dots-prompt" class="form-control" rows="8" placeholder="موضوع را انتخاب کنید و درخواست بسازید."></textarea>
-            <p class="desk-note">پیش از انتقال، متن را بررسی کنید. اطلاعات هویتی و اسناد خصوصی را وارد نکنید. انتقال و دریافت پاسخ دستی است.</p>
-            <div class="desk-links"><button class="btn btn-success" id="dots-copy">کپی درخواست</button>
-              <a class="btn btn-outline-success" href="https://chatgpt.com/dots" target="_blank" rel="noopener noreferrer">باز کردن Dots ↗</a></div>
-            <details><summary>تنظیم Dotmail برای این نشست</summary>
-              <label for="dots-address">نشانی تأییدشدهٔ Keshavarzi در Dots</label>
-              <input id="dots-address" type="email" dir="ltr" autocomplete="off" class="form-control" placeholder="…@dotmail.com">
-              <button id="dots-compose" class="btn btn-outline-success mt-2">پیش‌نویس در برنامه ایمیل</button>
-            </details>
-            <p class="desk-status" id="dots-status" role="status"></p>
-          </section>
-          <section class="card-clean">
-            <h3>۲. بازبینی و استفاده از پاسخ</h3>
-            <label for="dots-answer">پاسخ Dots یا متن سند</label>
-            <textarea class="form-control" rows="7" id="dots-answer" placeholder="نام متقاضی، کد ملی، تلفن همراه، مساحت زمین به مترمربع یا ظرفیت را با برچسب جداگانه وارد کنید."></textarea>
-            <label for="dots-file">خواندن محلی متن یا نقشه</label>
-            <input id="dots-file" class="form-control" type="file" accept=".txt,.json,.kml,.kmz,.gpx,.dxf">
-            <p class="desk-note">برای عکس یا PDF متن خوانده‌شده را وارد کنید. مختصات بدون زون را با زون ۳۹ تطبیق دهید.</p>
-            <div class="desk-links"><button class="btn btn-success" id="dots-preview">پیشنهاد فیلدها</button>
-              <button class="btn btn-outline-success" id="dots-task">پیش‌نویس پیگیری</button>
-              <button class="btn btn-outline-success" id="dots-sms">پیش‌نویس پیامک</button></div>
-            <div id="dots-options"></div>
-            <button class="btn btn-success mt-2" id="dots-apply" hidden>درج موارد انتخابی در فرم</button>
-            <p class="desk-status" id="dots-result" role="status"></p>
-          </section>
-        </div>
+              <div id="technical474-root" class="card-clean mt-3 border rounded p-3">
+                <p class="small text-muted">نوع طرح، دسته و گام را انتخاب کنید. اعداد را با واحد مشخص وارد کنید. خروجی برآورد طراحی است، نه ضابطهٔ جاری، تأیید مجوز یا حقابه. محاسبه در مرورگر انجام می‌شود و چیزی در پرونده ذخیره نمی‌شود.</p>
+                <div class="row g-2">
+                  <label class="col-md-3 small fw-bold">نوع طرح<select id="technical474-kind" class="form-select form-select-sm"><option value="greenhouse">گلخانه</option><option value="mushroom">قارچ خوراکی</option><option value="livestock">دام</option><option value="poultry">طیور</option><option value="fish">شیلات</option><option value="bee">زنبور عسل</option><option value="wildlife">حیات‌وحش در نگهداری مجاز</option></select></label>
+                  <label class="col-md-3 small fw-bold">دسته<select id="technical474-category" class="form-select form-select-sm"></select></label>
+                  <label class="col-md-6 small fw-bold">انتخاب مستقیم گام<select id="technical474-jump" class="form-select form-select-sm"></select></label>
+                </div>
+                <div class="border rounded p-2 mt-2">
+                  <p id="technical474-progress" class="small text-muted mb-1"></p>
+                  <h4 id="technical474-title" class="fs-6 fw-bold"></h4>
+                  <p id="technical474-expression" dir="auto" class="small fw-bold"></p>
+                  <p id="technical474-note" class="small text-muted"></p>
+                  <div id="technical474-source" class="small mb-2"></div>
+                  <div id="technical474-form"><div id="technical474-fields" class="row g-2"></div></div>
+                  <div class="d-flex flex-wrap gap-2 my-2">
+                    <button id="technical474-back" type="button" class="btn btn-sm btn-outline-secondary">گام قبل</button>
+                    <button id="technical474-calculate" type="button" class="btn btn-sm btn-success">محاسبه همین گام</button>
+                    <button id="technical474-next" type="button" class="btn btn-sm btn-outline-success">گام بعد</button>
+                    <button id="technical474-reset" type="button" class="btn btn-sm btn-outline-secondary">پاک‌کردن ورودی‌ها</button>
+                  </div>
+                  <div id="technical474-result" class="small"></div><p id="technical474-status" role="status" class="small mb-0"></p>
+                </div>
+              </div>
       </section>
 
     <!-- =====================================================================
@@ -3119,10 +3086,10 @@
           <!-- کارت ۵ -->
           <div class="col-md-6">
             <div class="guide-card h-100" style="border-right-color:#52796f;">
-                <h6 class="fw-bold text-success mb-2">۵. دستیار Dots و پیامک دفتر</h6>
+                <h6 class="fw-bold text-success mb-2">۵. محاسبات فنی و پیامک دفتر</h6>
                 <ul class="small pe-3 mb-0" style="line-height:1.9;">
-                  <li>برای بررسی مدارک، پرونده را انتخاب و موضوع درخواست را در دستیار مشخص کنید. متن را بازبینی و به Keshavarzi منتقل کنید.</li>
-                  <li>متن پاسخ یا نقشه را بررسی کنید. فقط فیلدهای خالی انتخاب‌شده به فرم منتقل می‌شوند. ذخیره با کاربر است.</li>
+                  <li>از منوی «محاسبات فنی»، طرح و مرحله را انتخاب کنید. واحد و مبنای هر عدد در همان گام مشخص است.</li>
+                  <li>نتیجهٔ محاسبه پیش‌نمایش فنی است و خودکار در پرونده ثبت نمی‌شود.</li>
                   <li>در کارتابل، برای پرونده همگام‌شده اتصال پیامک را بررسی کنید. ارسال هزینه دارد و پس از تأیید انجام می‌شود.</li>
               </ul>
             </div>
@@ -3199,9 +3166,9 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=unified-technical-1"></script>
+  <script src="./nezam-core.js?v=technical-desk-1"></script>
   <script src="./nezam-regulatory-case.js?v=technical-ai-1"></script>
-  <script defer src="./nezam-openai-technical-review.js?v=technical-ai-1"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-1"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
@@ -5426,9 +5393,9 @@
 }
 </style>
 
-  <script defer src="./nezam-operations.js?v=office-dots-3"></script>
+  <script defer src="./nezam-operations.js?v=technical-desk-1"></script>
   <script defer src="./nezam-agent-knowledge.js?v=office-dots-3"></script>
-    <script defer src="./nezam-ai-assistant.js?v=office-dots-3"></script>
+    <script defer src="./nezam-ai-assistant.js?v=technical-desk-1"></script>
 <style id="nezam-ui-modern-2026-r1">
 /* Modern office workspace — visual-only layer. Print and application logic remain unchanged. */
 @media screen {
@@ -6432,8 +6399,8 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <link rel="stylesheet" media="screen" href="./office-workspace.css?v=office-dots-3">
-<script src="./nezam-case-center.js?v=unified-technical-1"></script>
-    <link rel="stylesheet" media="screen" href="./office-desk.css?v=office-dots-3">
+<script src="./nezam-case-center.js?v=technical-desk-1"></script>
+    <link rel="stylesheet" media="screen" href="./office-desk.css?v=technical-desk-1">
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
 (function () {

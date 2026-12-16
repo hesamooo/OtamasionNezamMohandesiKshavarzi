@@ -94,7 +94,7 @@
     html += '</div><div class="desk-links">' +
       '<button type="button" class="btn btn-success" onclick="switchMainPane(\'pane-office\')">تقویم و پیگیری‌ها</button>' +
       '<button type="button" class="btn btn-outline-success" onclick="NezamSms.open()">پیامک دفتر</button>' +
-      '<button type="button" class="btn btn-outline-success" onclick="switchMainPane(\'pane-ai\')">بررسی با Dots</button></div>';
+      '<button type="button" class="btn btn-outline-success" onclick="switchMainPane(\'pane-technical\')">محاسبات فنی</button></div>';
     host.innerHTML = html;
   }
 

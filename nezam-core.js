@@ -814,7 +814,7 @@ function updateActiveApplicantBarUI() {
 function switchMainPane(paneId) {
   if (paneId === "pane-compose") paneId = "pane-cases";
   if (paneId === "pane-preview") paneId = "pane-print";
-  if (paneId === "pane-ai-center") paneId = "pane-ai";
+  if (paneId === "pane-ai-center" || paneId === "pane-ai") paneId = "pane-technical";
 
   // ورود به دبیرخانه آزاد است؛ فقط عملیات پرونده‌محور همچنان به انتخاب متقاضی نیاز دارند.
   var guardedPanes = {
@@ -830,7 +830,7 @@ function switchMainPane(paneId) {
     return;
   }
 
-  if (paneId !== "pane-cases" && !confirmCaseDraftExit()) return false;
+  if (paneId !== "pane-cases" && paneId !== "pane-technical" && !confirmCaseDraftExit()) return false;
     if (!document.getElementById(paneId)) return false;
   var panes = document.querySelectorAll(".sec-pane");
   for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
@@ -844,7 +844,7 @@ function switchMainPane(paneId) {
     "pane-letters": "nav-btn-letters",
     "pane-print": "nav-btn-print",
     "pane-office": "nav-btn-office",
-    "pane-ai": "nav-btn-ai",
+    "pane-technical": "nav-btn-technical",
     "pane-guide": "nav-btn-guide"
   };
   var navLinks = document.querySelectorAll(".app-navbar .nav-link");
