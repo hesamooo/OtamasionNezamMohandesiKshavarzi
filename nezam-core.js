@@ -1044,6 +1044,10 @@ function loadActiveCaseIntoForm() {
 
   renderCustomFieldsSummary();
   if (typeof window.readNezamTechnicalFactsIntoForm === "function") window.readNezamTechnicalFactsIntoForm(c);
+  var note = document.getElementById("case-auto-calculation-note");
+  if (note) note.textContent = c.count > 0
+    ? "ارقام ذخیره‌شدهٔ پرونده نمایش داده می‌شوند. برای به‌روزرسانی، محاسبهٔ مجدد را بزنید و پس از بررسی پرونده را ذخیره کنید."
+    : "برای برآورد زمین، آب و زیربنا نوع فعالیت و ظرفیت را وارد کنید.";
   if (typeof window.renderNezamRegulatoryCasePanel === "function") window.renderNezamRegulatoryCasePanel(c);
 }
 
@@ -1091,7 +1095,7 @@ function recalcCaseSpecsFromHeadcount() {
   }
 
   function displayNumber(value) {
-    var rounded = Math.round(Number(value) || 0);
+    var rounded = Math.round((Number(value) || 0) * 100) / 100;
     return toFa(rounded.toLocaleString("en-US").replace(/,/g, "،"));
   }
 
@@ -1117,11 +1121,12 @@ function recalcCaseSpecsFromHeadcount() {
         "طرح: " + (calculation.title || spec.title || "فعالیت انتخاب‌شده"),
         "ظرفیت: " + toFa(count) + " " + unit,
         "زمین: " + (basis.land || "ضریب داخلی ACT_SPECS")
-          + (Number(calculation.minimumLand || 0) > 0 ? "؛ حداقل عرصه جدول: " + displayNumber(calculation.minimumLand) + " مترمربع" : ""),
+          + (Number(calculation.minimumLand || 0) > 0 ? "، کف محاسبه " + displayNumber(calculation.minimumLand) + " مترمربع" : ""),
         "آب: " + (basis.water || "ضریب داخلی ACT_SPECS"),
         "مسقف: " + (basis.covered || "ضریب داخلی ACT_SPECS"),
         "غیرمسقف: " + (basis.open || "ضریب داخلی ACT_SPECS")
       ];
+      if (calculation.reference) parts.push(calculation.reference);
       calculationNote.textContent = parts.join(" | ") +
         " — ارقام داخلی برآورد اولیه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.";
     }

@@ -45,30 +45,94 @@
     ]
   };
 
-  /* ضرایب دارای پشتوانه مشخص در «نظام دامپروری کشور، جلد اول، مرداد ۱۳۸۶».
-     سایر ضرایب از جدول ACT_SPECS اتوماسیون گرفته می‌شوند و برآورد داخلی‌اند. */
+  // Minimum total land is a fixed threshold, not an area per animal.
+  // Water is in L/day/head. Covered and uncovered areas are in m²/head.
   var LEGAL_COEFFICIENTS = {
     sheep_high: {
       water: 10, roof: 2.3, open: 2.65,
-      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و راهنمای پرورش گوسفند و بز، جدول زیربنا (صفحه PDF ۱۱۱)'
+      source: 'نظام دامپروری کشور، جلد اول، صفحهٔ ۲۱ و راهنمای پرورش گوسفند و بز، صفحهٔ ۱۱۱',
+      variants: {
+        ewe: { row: 'میش مادر', minCount: 100, minLand: 1100, water: 10, roof: 2.3, open: 2.65 }
+      }
     },
-    lamb: {
-      water: 10, roof: 1.31, open: 1.60,
-      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای پرواربندی بره (صفحه PDF ۸۷)'
+    lamb: { row: 'پرواربندی بره', minCount: 200, minLand: 1300, water: 10, roof: 1.4, open: 1.6 },
+    goat: { row: 'بز مولد', minCount: 50, minLand: 430, water: 9.5, roof: 1.55, open: 2.31 },
+    cow: { row: 'گاو شیری، بر مبنای گاو مولد', minCount: 100, minLand: 10000, water: 140, roof: 19, open: 24.65 },
+    calf: {
+      variants: {
+        pure: { row: 'پرواربندی گوساله اصیل', minCount: 50, minLand: 1200, water: 70, roof: 4.5, open: 6.3 },
+        cross: { row: 'پرواربندی گوساله آمیخته', minCount: 50, minLand: 800, water: 66, roof: 3, open: 4.2 }
+      }
     },
-    goat: {
-      water: 9.5, roof: 1.55, open: 2.31,
-      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای بز داشتی (صفحه PDF ۴۶)'
-    },
-    cow: {
-      water: 125, roof: 18.98, open: 24.65,
-      source: 'نظام دامپروری کشور، جلد اول: جدول آب (صفحه PDF ۲۱) و جدول زیربنای گاو شیری صنعتی اصیل (صفحه PDF ۳۱–۳۲)'
+    camel: {
+      variants: {
+        breeding: { row: 'شتر داشتی ماده، پرورش مزرعه‌ای', minCount: 20, water: 40, roof: 9.9, open: 17.8 }
+      }
     },
     poultry_broiler: {
       water: 0.6,
       source: 'نظام دامپروری کشور، جلد اول، جدول آب مصرفی مرغداری صنعتی'
     }
   };
+
+  function selectedRow(c, key) {
+    var variants = (LEGAL_COEFFICIENTS[key] || {}).variants;
+    var value = guideState(c).livestockRow;
+    return variants && Object.prototype.hasOwnProperty.call(variants, value) ? value : '';
+  }
+
+  function renderRowSelector(c) {
+    var select = byId('c-table-row'), wrap = byId('c-table-row-wrap');
+    if (!select || !wrap) return;
+    var key = getActivity(c).key;
+    var variants = (LEGAL_COEFFICIENTS[key] || {}).variants;
+    wrap.hidden = !variants;
+    select.innerHTML = '<option value="">تعیین نشده یا خارج از جدول</option>' +
+      Object.keys(variants || {}).map(function (id) {
+        return '<option value="' + id + '">' + esc(variants[id].row) + '</option>';
+      }).join('');
+    select.value = selectedRow(c, key);
+    select.onchange = function () {
+      var current = formCase();
+      if (!current) return;
+      guideState(current).livestockRow = select.value;
+      window.recalcCaseSpecsFromHeadcount();
+    };
+  }
+
+  function metricDetails(result) {
+    var law = result.law || {}, manual = result.overrides;
+    var source = law.row ? 'جدول اطلاعات تخصصی جهت پرورش دام، ۱۳۹۶/۴/۳۱، صفحهٔ ۲ فایل، ردیف «' + law.row + '»' : law.source;
+    var note = source || '';
+    if (law.minCount) {
+      note += '، حداقل ظرفیت در جدول ' + fmt(law.minCount) + ' رأس';
+      if (result.capacity > 0 && result.capacity < law.minCount) note += ' (ظرفیت واردشده کمتر است)';
+      if (result.capacity % 1) note += '، تعداد رأس را به صورت عدد صحیح وارد کنید';
+      if (law.minLand) note += '، حداقل زمین در جدول ' + fmt(law.minLand) + ' مترمربع';
+      if (result.activity.key === 'calf') note += '. پاورقی جدول دربارهٔ محدودیت احداث واحد جدید است. سیاست سال جاری را استعلام کنید';
+    } else if (law.variants) {
+      note += ' برای استفاده از جدول سال ۱۳۹۶ ردیف متناسب را در مشخصات پرونده انتخاب کنید.';
+    }
+    if (result.activity.key.indexOf('greenhouse_') === 0 && result.capacity > 0 && result.capacity < 300) {
+      note = 'اگر سطح سازه کمتر از ۳۰۰ مترمربع است، محل سکونت، نقشهٔ تیپ و نوع تسهیلات را برای تشخیص مسیر کوچک‌مقیاس بررسی کنید. دستورالعمل گلخانه‌های کوچک‌مقیاس داخل محدوده، صفحات ۹ تا ۱۱ فایل.';
+    }
+    if (note) note += ' | اعتبار فعلی ضابطه با مرجع صدور بررسی شود.';
+    function basis(key, coefficient) {
+      if (manual[key] != null && manual[key] !== '') return 'مقدار ثبت‌شده در راهنما';
+      if (key === 'land') return law.minLand ? 'بیشترِ کف جدول و برآورد سرانهٔ داخلی' : 'برآورد داخلی';
+      if (coefficient == null) return 'برآورد داخلی';
+      return 'طبق منبع، ' + fmt(coefficient) + (key === 'water' ? ' لیتر در روز' : ' مترمربع') + ' برای هر ' + (result.activity.unit || 'واحد');
+    }
+    return {
+      reference: note.trim(), minimumLand: law.minLand || Number(result.activity.spec.minL || 0),
+      basis: { land: basis('land'), water: basis('water', law.water), covered: basis('covered', law.roof), open: basis('open', law.open) }
+    };
+  }
+
+  function metricExplanation(result) {
+    var details = metricDetails(result), b = details.basis;
+    return ['زمین ' + b.land, 'آب ' + b.water, 'مسقف ' + b.covered, 'غیرمسقف ' + b.open, details.reference].filter(Boolean).join(' | ');
+  }
 
   var PLANT_UNIT_BY_ACTIVITY = {
     pharmacy: 'داروخانه گیاه‌پزشکی',
@@ -187,6 +251,10 @@
   function getCase() {
     return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null;
   }
+  // Drafts have no active case. Only form previews and collection can use them.
+  function formCase() {
+    return window.caseDraft || getCase();
+  }
   function getGroup(c) {
     c = c || getCase() || {};
     return String((byId('c-main-group') || {}).value || c.mainGroup || 'GREENHOUSE_MUSHROOM');
@@ -197,7 +265,7 @@
     var specs = window.ACT_SPECS || {};
     var spec = specs[key] || {};
     var unit = PLANT_UNIT_BY_ACTIVITY[key] || '';
-    return { key: key, spec: spec, title: unit || spec.title || c.project || 'فعالیت انتخاب‌شده', unit: spec.unit || '' };
+    return { key: key, row: selectedRow(c, key), spec: spec, title: unit || spec.title || c.project || 'فعالیت انتخاب‌شده', unit: spec.unit || '' };
   }
   function getCapacity(c) {
     c = c || getCase() || {};
@@ -255,7 +323,7 @@
   }
   function currentSignature(c) {
     var activity = getActivity(c);
-    return getGroup(c) + '|' + activity.key + '|' + String(getCapacity(c));
+    return getGroup(c) + '|' + activity.key + '|' + String(getCapacity(c)) + (activity.row ? '|' + activity.row : '');
   }
   function requestOptions(c) {
     var select = byId('nrc-request-type');
@@ -503,7 +571,7 @@
     c = c || getCase() || {};
     var activity = getActivity(c);
     var spec = activity.spec || {};
-    var capacity = getCapacity(c);
+    var capacity = Math.max(0, getCapacity(c));
     var base = {
       land: capacity > 0 ? Math.max(Number(spec.minL || 0), capacity * Number(spec.land || 0)) : 0,
       water: capacity > 0 ? capacity * Number(spec.water || 0) : 0,
@@ -511,7 +579,9 @@
       open: capacity > 0 ? capacity * Number(spec.open || 0) : 0
     };
     var law = LEGAL_COEFFICIENTS[activity.key];
+    if (law && law.variants && activity.row) law = law.variants[activity.row];
     if (law) {
+      if (law.minLand && capacity > 0) base.land = Math.max(law.minLand, capacity * Number(spec.land || 0));
       if (law.water != null) base.water = capacity * law.water;
       if (law.roof != null) base.covered = capacity * law.roof;
       if (law.open != null) base.open = capacity * law.open;
@@ -553,12 +623,12 @@
     var result = calculate(c, true);
     var values = result.values;
     var unit = activity.unit || spec.unit || 'واحد';
-    var basis = result.law ? result.law.source : 'ضریب جدول داخلی ACT_SPECS؛ برآورد اولیه و غیرمستقل از بررسی کارشناس';
+    var basis = metricDetails(result).basis;
     byId('nrc-metrics').innerHTML =
-      metricField('land', 'مساحت زمین / عرصه طرح', values.land, 'مترمربع', 'کف محاسبات داخلی: ' + fmt(spec.minL || 0, 0)) +
-      metricField('water', 'نیاز آب محاسباتی', values.water, 'لیتر در شبانه‌روز', result.law && result.law.water != null ? 'سرانه مستند' : 'ضریب داخلی برای ' + unit) +
-      metricField('covered', 'مساحت مسقف', values.covered, 'مترمربع', result.law && result.law.roof != null ? 'سرانه مستند' : 'ضریب داخلی') +
-      metricField('open', 'مساحت غیرمسقف', values.open, 'مترمربع', result.law && result.law.open != null ? 'سرانه مستند' : 'ضریب داخلی');
+      metricField('land', 'مساحت زمین / عرصه طرح', values.land, 'مترمربع', basis.land) +
+      metricField('water', 'نیاز آب محاسباتی', values.water, 'لیتر در شبانه‌روز', basis.water) +
+      metricField('covered', 'مساحت مسقف', values.covered, 'مترمربع', basis.covered) +
+      metricField('open', 'مساحت غیرمسقف', values.open, 'مترمربع', basis.open);
 
     var forageBox = byId('nrc-forage-result');
     if (forageBox) {
@@ -568,10 +638,7 @@
     var note = byId('nrc-metric-basis');
     if (note) {
       var text = 'طرح انتخاب‌شده: ' + activity.title + ' | ظرفیت/مبنای محاسبه: ' + fmt(capacity, 2) + ' ' + unit + '. ';
-      text += 'مساحت زمین/عرصه: برآورد داخلی ACT_SPECS. ';
-      text += 'آب: ' + (result.law && result.law.water != null ? 'سرانه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
-      text += 'مسقف: ' + (result.law && result.law.roof != null ? 'ضابطه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
-      text += 'غیرمسقف: ' + (result.law && result.law.open != null ? 'ضابطه مستند در ' + result.law.source : 'برآورد داخلی ACT_SPECS') + '. ';
+      text += metricExplanation(result) + ' ';
       text += 'ارقام داخلی به‌تنهایی حدنصاب قانونی یا تأییدیه نهایی طراحی نیستند. ';
       if (activity.key.indexOf('greenhouse') === 0 || activity.key.indexOf('mushroom') === 0) {
         text += 'برای گلخانه و قارچ، مقدار قطعی آب باید بر اساس طراحی و برآورد مهندس مشاور و شرایط اقلیمی و تجهیزات تعیین و تأیید شود.';
@@ -613,8 +680,6 @@
       if (action === 'issue') {
         if (group === 'GREENHOUSE_MUSHROOM') {
           add('NATURAL_RESOURCES_LAND_ALLOCATION', 'مدارک مربوط به درخواست واگذاری زمین از منابع طبیعی؛ فقط در صورت درخواست واگذاری', 'موافقت اصولی', false);
-        } else {
-          add('APPROVAL_DETAILS_PENDING', 'مدارک اختصاصی صدور موافقت اصولی دام، طیور و شیلات باید مطابق ضوابط مرجع صادرکننده تکمیل شود؛ جزئیات هنوز در اطلاعات دفتر تعیین نشده است.', 'موافقت اصولی', false);
         }
       } else if (action === 'cancel') {
         add('WRITTEN_CANCEL_REQUEST', 'درخواست کتبی متقاضی برای ابطال موافقت اصولی', 'موافقت اصولی', true);
@@ -797,7 +862,7 @@
     if (stage === 'approval' && action === 'issue' && group === 'GREENHOUSE_MUSHROOM') {
       step('بررسی نیاز به موافقت اصولی', 'برای گلخانه و قارچ، موافقت اصولی فقط زمانی مطرح است که متقاضی درخواست واگذاری زمین از منابع طبیعی داشته باشد.', 'منابع طبیعی شهرستان و مرجع صدور مربوط', 'احراز اینکه درخواست واگذاری زمین مطرح است یا خیر', 'تعیین نیاز یا عدم نیاز به موافقت اصولی', 'درخواست واگذاری زمین مطرح نشده باشد، موافقت اصولی در این مسیر موضوعیت ندارد.', docs.map(function(d){return d.title;}));
     } else if (stage === 'approval' && action === 'issue') {
-      step('پیگیری صدور موافقت اصولی الزامی', 'برای دام، طیور و شیلات، ابتدا موافقت اصولی را از مسیر مرجع صادرکننده پیگیری کنید. مدارک اختصاصی و جزئیات این مرحله در اطلاعات دفتر هنوز تعیین نشده است.', 'مرجع صادرکننده مجوز مربوط', 'کنترل دریافت موافقت اصولی پیش از ورود به مرحله تأسیس', 'موافقت اصولی برای ادامه فرایند', 'مدارک و گردش‌کار جزئی این مرحله باید از دستورالعمل مربوط تکمیل شود.', docs.map(function(d){return d.title;}));
+      step('پیگیری صدور موافقت اصولی الزامی', 'برای دام، طیور و شیلات، ابتدا موافقت اصولی را از مسیر مرجع صادرکننده پیگیری کنید. فرم درخواست و نقشه محل را آماده و وضعیت پروانه بهداشتی را بررسی کنید.', 'مرجع صادرکننده مجوز مربوط', 'کنترل دریافت موافقت اصولی پیش از ورود به مرحله تأسیس', 'موافقت اصولی برای ادامه فرایند', 'تطبیق مدارک با آخرین شرایط مرجع صادرکننده لازم است.', docs.map(function(d){return d.title;}));
     } else if (stage === 'approval' && action === 'cancel') {
       step('درخواست ابطال موافقت اصولی', 'درخواست کتبی ابطال را همراه نسخه موافقت اصولی قبلی ارائه کنید تا مشخصات آن استخراج شود.', 'دفتر خدمات کشاورزی و مرجع صادرکننده', 'کنترل درخواست کتبی و تطبیق مشخصات موافقت اصولی قبلی', 'ثبت و پیگیری درخواست ابطال', 'نبود نسخه موافقت اصولی قبلی یا ناقص بودن درخواست کتبی', docs.map(function(d){return d.title;}));
     } else if (stage === 'establishment' && action === 'issue') {
@@ -835,6 +900,124 @@
     return common.concat(specific);
   }
 
+  // Merge by stable document code so local office requirements keep their status.
+  // Additional source checks are advisory until the issuing authority confirms applicability.
+  function instructionDocuments(c, request, documents) {
+    var group = getGroup(c), key = getActivity(c).key;
+    var entity = (byId('c-entity-type') || {}).value || c.entityType || 'INDIVIDUAL';
+    var corporate = entity === 'LEGAL' || entity === 'ORG';
+    var action = request.value, stage = request.stage;
+    var rows = documents.slice();
+    var reference, section;
+    function check(code, title, ref) {
+      var i = rows.findIndex(function (d) { return d.code === code; });
+      var item = { code: code, title: title, legalRef: ref || reference };
+      if (i < 0) rows.push(Object.assign(item, { stage: section, mandatory: false }));
+      else rows[i] = Object.assign({}, rows[i], item);
+    }
+    if (group === 'LIVESTOCK_POULTRY_FISHERIES' && action === 'issue') {
+      section = 'تطبیق مدارک ' + request.stageLabel;
+      reference = 'دستورالعمل اجرایی ماده ۵ قانون نظام جامع دامپروری، ۱۳۹۱، ماده ۲۱، صفحات ۲۰ و ۲۱ فایل';
+      if (stage === 'approval') {
+        check('ID_THREE_VOLUME', corporate ? 'تصویر اساسنامه، آگهی تأسیس یا آخرین تغییرات و کارت ملی مدیرعامل' : 'تصویر شناسنامه و کارت ملی متقاضی');
+        check('LP_SERVICE', 'تصویر کارت پایان خدمت یا معافیت برای آقایان مشمول');
+        check('LP_PHOTO', 'دو قطعه عکس ۳×۴ متقاضی یا مدیرعامل');
+        check('LP_APPROVAL_FORM', 'فرم تکمیل‌شده درخواست موافقت اصولی');
+        check('LP_APPROVAL_HEALTH', 'پروانه بهداشتی موافقت اصولی از نظام دامپزشکی');
+        check('LP_SITE', 'نقشه محل اجرای طرح با مهر مهندس ناظر');
+      } else if (stage === 'establishment') {
+        check('APPROVAL_IF_REQUIRED', 'اصل موافقت اصولی');
+        check('LP_EST_FORM', 'فرم تکمیل‌شده درخواست پروانه تأسیس');
+        check('LP_EST_HEALTH', 'پروانه بهداشتی تأسیس از نظام دامپزشکی');
+        check('LAND_MAP', 'نقشه موقعیت زمین و محل اجرای پروژه');
+        check('JUSTIFICATION_PLAN', 'طرح توجیهی و فنی');
+        check('LP_LAND', 'تطبیق نوع تصرف با سند، اجاره‌نامه، وکالت شرکا، تأیید تصرف یا قرارداد واگذاری متناسب با وضعیت زمین',
+          'دستورالعمل اجرایی ماده ۵ قانون نظام جامع دامپروری، ۱۳۹۱، ماده ۱۹، صفحهٔ ۲۰ فایل');
+      } else if (stage === 'operation') {
+        check('LP_APPROVAL_ORIGINAL', 'اصل موافقت اصولی');
+        check('LP_OP_FORM', 'فرم تکمیل‌شده درخواست پروانه بهره‌برداری');
+        check('LP_COMPLETION', 'فرم مهندس ناظر برای اتمام ساختمان و نصب تأسیسات و تجهیزات');
+        check('LP_BUILDING', 'فرم تکمیل‌شده پایان کار ساختمان');
+        check('LP_OP_HEALTH', 'اصل پروانه‌های بهداشتی موافقت اصولی و بهره‌برداری');
+        check('LP_MANAGER', 'معرفی مسئول فنی تولید');
+      }
+    }
+    if (group === 'LIVESTOCK_POULTRY_FISHERIES' && key === 'fish_trout' && stage === 'establishment' && action === 'issue') {
+      check('TROUT_WATER', 'تطبیق آزمایش آب مزرعه قزل‌آلا با جدول مشخصات فیزیکی و شیمیایی، از جمله دما، اکسیژن و pH',
+        'نرماتیوهای مورد نیاز مزارع تکثیر و پرورش آبزیان، صفحات ۵ و ۶ فایل');
+    }
+    if (group === 'GREENHOUSE_MUSHROOM' && (action === 'issue' || action === 'expansion')) {
+      reference = 'نظام صدور پروانه‌های واحدهای گلخانه‌ای و قارچ خوراکی، ماده ۶، صفحات ۱۷ و ۱۸ فایل';
+      section = 'تطبیق مدارک ' + request.stageLabel;
+      var establishment = stage === 'establishment';
+      if (establishment || (stage === 'operation' && action === 'issue')) {
+        if (corporate) check('GH_COMPANY', 'اصل و تصویر اساسنامه و تأییدیه ثبت شرکت');
+        else {
+          check('GH_PHOTO', 'یک قطعه عکس ۳×۴ و تصویر آخرین مدرک تحصیلی');
+          check('GH_SERVICE', 'تصویر پایان خدمت یا معافیت برای مشمولان');
+        }
+        check('GH_APPLICATION', 'فرم تکمیل‌شده درخواست ' + (action === 'expansion' ? 'توسعه' : request.stageLabel));
+      }
+      if (establishment) {
+        check('LAND_MAP', 'کروکی یا پلان نقشه با مختصات جغرافیایی و نقاط UTM');
+        check('WATER_DOCS', 'مدرک پروانه چاه، حقابه یا مستند تأمین آب');
+        check('JUSTIFICATION_PLAN', 'طرح توجیهی فنی، اقتصادی و مالی از مهندس مشاور دارای صلاحیت');
+        check('GH_WATER_TEST', 'نتیجه آزمایش آب');
+        if (key.indexOf('greenhouse_') === 0) check('GH_SOIL_TEST', 'نتیجه آزمایش خاک فقط برای کشت خاکی');
+        if (key === 'mushroom_oyster') {
+          check('GH_TRAINING', 'گواهی قبولی آموزش نظری و عملی قارچ صدفی یا شاه‌صدف');
+          check('GH_SUBSTRATE', 'مدرک خرید بستر کشت از مرکز معتبر (توصیه‌شده)');
+        }
+        check('GH_ENV', 'تعهد رعایت ضوابط زیست‌محیطی', 'نظام صدور پروانه‌های گلخانه و قارچ، ماده ۷، صفحهٔ ۱۹ فایل');
+      } else if (stage === 'operation' && action === 'issue') {
+        check('GH_COMPLETION', 'گواهی پایان کار تأییدشده توسط مهندس ناظر بر اساس نقشه‌های اجرایی');
+        check('GH_MANAGER', 'معرفی مسئول فنی واجد شرایط یا گواهی مسئول فنی تجربی تولید، با کنترل استثناهای ماده ۱۶',
+          'نظام صدور پروانه‌های گلخانه و قارچ، مواد ۷ و ۱۶، صفحات ۲۰ و ۲۲ فایل');
+      }
+    }
+    if (group === 'CLINIC_PHARMACY') {
+      var stagePattern = { new: /تأسیس/, operation: /بهره‌برداری/, renewal: /تمدید/, change: /توسعه|اصلاح/, cancel: /ابطال|لغو/ }[action];
+      rows = rows.filter(function (d) {
+        var label = d.stage || '';
+        if (key === 'pharmacy' && d.code === 'PLANT_FORM1') return false;
+        return !stagePattern || !/تأسیس|بهره‌برداری|تمدید|توسعه|اصلاح|ابطال|لغو/.test(label) || stagePattern.test(label);
+      });
+      section = 'تطبیق مدارک ' + request.label;
+      reference = 'نظام صدور مجوز و پروانه‌های واحدهای گیاه‌پزشکی، ماده ۱۰، صفحات ۱۴ و ۱۵ فایل';
+      if (key === 'pharmacy' && action !== 'cancel') {
+        check('PH_APPLICANT', 'تعهد محضری متقاضی داروخانه با مشخصات هویتی، نشانی و امضا',
+          'تعهد محضری متقاضی داروخانه گیاه‌پزشکی، صفحهٔ ۱ فایل');
+        check('PH_CONTRACT', 'قرارداد همکاری مسئول فنی با شماره و اعتبار پروانه‌ها، تاریخ شروع، محل اشتغال و امضای طرفین',
+          'قرارداد همکاری مسئول فنی داروخانه گیاه‌پزشکی و مسئول داروخانه، صفحهٔ ۱ فایل');
+      }
+      if (action === 'new' || action === 'operation') {
+        check('PL_SERVICE', 'مدرک وضعیت خدمت متقاضی یا صاحبان امضای مجاز مشمول');
+        check('PL_EMPLOYMENT', 'تعهد محضری عدم اشتغال دولتی یا عمومی متقاضی یا صاحبان امضا');
+        check('PL_RECORD', 'گواهی‌های مربوط به پیشینه کیفری و محکومیت انتظامی متقاضی یا صاحبان امضا');
+      }
+      if (action === 'new') {
+        check('PL_SITE', 'مدرک مالکیت محل یا اجاره‌نامه رسمی برای مدت اعتبار مجوز');
+        check('PL_MANAGER', 'معرفی‌نامه مسئول فنی واجد شرایط');
+        if (corporate) check('PL_COMPANY', 'آگهی آخرین تغییرات یا ثبت و اساسنامه با موضوع فعالیت واحد');
+        if (key === 'clinic_plant' || key === 'insectarium') check('PL_PLAN', 'طرح توجیه فنی و اقتصادی');
+      } else if (action === 'operation') {
+        check('PL_EST', 'تصویر مجوز تأسیس');
+        if (!rows.some(function (d) { return /_FORM2$|_FORM1[789]$|_FORM2[01]$/.test(d.code); }))
+          check('PL_REQUEST', 'فرم تکمیل‌شده درخواست پروانه بهره‌برداری');
+        if (!rows.some(function (d) { return /_FORM4$/.test(d.code); }))
+          check('PL_VISIT', 'گزارش بازدید کارشناسی از فضا و تجهیزات');
+      }
+      if (key === 'pharmacy' && (action === 'operation' || action === 'renewal')) {
+        reference = 'فرم نظارت بر داروخانه‌های گیاه‌پزشکی فارس، صفحهٔ ۱ فایل';
+        section = 'کنترل هنگام بازدید داروخانه';
+        check('PH_LICENSES', 'اعتبار و نصب پروانه‌های تأسیس، مسئول فنی و مرکز خدمات در معرض دید');
+        check('PH_VISIT', 'حضور مسئول فنی، تابلو استاندارد و برچسب قیمت');
+        check('PH_SALES', 'فاکتور خرید و فروش، ثبت در سامانه مانیتورینگ و نسخه الکترونیکی');
+      }
+    }
+    return rows;
+  }
+
   function docListForCase(c) {
     c = c || getCase() || {};
     var activity = getActivity(c);
@@ -846,7 +1029,7 @@
       list = (Array.isArray(all.PLANT_COMMON) ? all.PLANT_COMMON : []).concat(list);
     }
     var unitType = PLANT_UNIT_BY_ACTIVITY[activity.key] || '';
-    var entityType = String(c.entityType || 'INDIVIDUAL');
+    var entityType = String((byId('c-entity-type') || {}).value || c.entityType || 'INDIVIDUAL');
     var request = currentRequest(c);
     if (request.isExistingOperation) {
       var routeDocs = permitRuleDocuments(c);
@@ -866,13 +1049,13 @@
         return true;
       }));
     }
-    if (getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES') return permitRuleDocuments(c);
-    return list.filter(function (doc) {
+    if (getGroup(c) === 'GREENHOUSE_MUSHROOM' || getGroup(c) === 'LIVESTOCK_POULTRY_FISHERIES') return instructionDocuments(c, request, permitRuleDocuments(c));
+    return instructionDocuments(c, request, list.filter(function (doc) {
       if (!doc) return false;
       if (Array.isArray(doc.unitTypes) && doc.unitTypes.length && doc.unitTypes.indexOf(unitType) < 0) return false;
       if (Array.isArray(doc.entityTypes) && doc.entityTypes.length && doc.entityTypes.indexOf(entityType) < 0) return false;
       return true;
-    });
+    }));
   }
 
   function renderDocuments(c) {
@@ -1308,13 +1491,7 @@
     }).join('');
     var forageText = metrics.forage.text || 'برای این طرح، زمین زراعی علوفه در این فرم محاسبه نشده است.';
     var forageAreaText = metrics.forage.area != null ? fmt(metrics.forage.area, 0) + ' مترمربع' : 'طبق روش تأمین علوفه و ضابطه مربوط تعیین شود';
-    var lawSource = metrics.law ? metrics.law.source : '';
-    var metricBasis = [
-      'مساحت زمین/عرصه: برآورد داخلی ACT_SPECS با کف محاسبات داخلی؛ حدنصاب مستقل باید از مرجع صادرکننده استعلام شود.',
-      'آب: ' + (metrics.law && metrics.law.water != null ? 'سرانه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ تأییدیه مرجع آب/مشاور ملاک نهایی است.'),
-      'مسقف: ' + (metrics.law && metrics.law.roof != null ? 'ضابطه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ با نقشه فنی تطبیق شود.'),
-      'غیرمسقف: ' + (metrics.law && metrics.law.open != null ? 'ضابطه مستند در ' + lawSource : 'برآورد داخلی ACT_SPECS؛ با نقشه فنی تطبیق شود.')
-    ].join(' | ');
+    var metricBasis = metricExplanation(metrics);
     var applicantMessage = makeApplicantMessage(c, request, metrics, docs, guide);
     var refValidity = 'اعتبار جاری دستورالعمل‌ها، اصلاحات بعدی، عنوان دقیق ردیف مجوز و رویه مرجع صادرکننده باید هنگام ثبت درخواست کنترل شود. برخی اسناد بارگذاری‌شده قدیمی‌اند.';
     var question = (byId('nrc-case-question') || {}).value || '';
@@ -1400,10 +1577,10 @@
     }
     var activity = metrics.activity;
     var values = metrics.values;
-    var land = fa(Math.round(values.land));
-    var water = fa(Math.round(values.water));
-    var covered = fa(Math.round(values.covered));
-    var open = fa(Math.round(values.open));
+    var land = fmt(values.land, 2);
+    var water = fmt(values.water, 2);
+    var covered = fmt(values.covered, 2);
+    var open = fmt(values.open, 2);
     if (byId('c-land')) byId('c-land').value = land;
     if (byId('c-water')) byId('c-water').value = water;
     if (byId('c-subarea')) byId('c-subarea').value = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
@@ -1413,7 +1590,8 @@
     c.cap = fa(metrics.capacity) + ' ' + (activity.unit || 'واحد');
     var state = guideState(c);
     state.metricSignature = metrics.signature;
-    state.metricOverrides = Object.assign({}, values);
+    state.metricOverrides = Object.assign({}, metrics.overrides);
+    state.metricBasis = metricExplanation(metrics);
     state.forageMode = metrics.forageMode;
     state.metricsAppliedAt = new Date().toISOString();
     logCase(c, 'ارقام محاسباتی طرح در مشخصات اصلی پرونده درج شد؛ مبنای هر عدد در فرم راهنما ثبت است.');
@@ -1614,7 +1792,8 @@
       state.activityTitle = metrics.activity.title;
       state.capacity = metrics.capacity;
       state.metricSignature = metrics.signature;
-      state.metricOverrides = Object.assign({}, metrics.values);
+      state.metricOverrides = Object.assign({}, metrics.overrides);
+      state.metricBasis = metricExplanation(metrics);
       state.forageMode = metrics.forageMode;
       state.generatedAt = new Date().toISOString();
       state.formFileId = savedFile.fileId || savedFile.id || '';
@@ -1784,14 +1963,19 @@
       var el = byId(id);
       if (el && el.dataset.nrcPermitBound !== '1') {
         el.dataset.nrcPermitBound = '1';
-        el.addEventListener('change', function () { render(getCase()); });
+        el.addEventListener('change', function () { render(formCase()); });
       }
     });
+    var entity = byId('c-entity-type');
+    if (entity && entity.dataset.nrcPermitBound !== '1') {
+      entity.dataset.nrcPermitBound = '1';
+      entity.addEventListener('change', function () { renderDocuments(formCase()); });
+    }
     var count = byId('c-count');
     if (count && count.dataset.nrcPermitBound !== '1') {
       count.dataset.nrcPermitBound = '1';
       count.addEventListener('input', function () {
-        var c = getCase();
+        var c = formCase();
         var state = guideState(c);
         if (state.metricSignature && state.metricSignature !== currentSignature(c)) state.metricOverrides = {};
         renderTechnical(c);
@@ -1827,6 +2011,7 @@
       panel = byId(PANEL_ID);
       if (!panel) return;
     }
+    renderRowSelector(c);
     requestOptions(c);
     var label = byId('nrc-case-context');
     if (label) label.textContent = context(c);
@@ -1849,7 +2034,7 @@
   }
 
   function collect() {
-    var c = getCase();
+    var c = formCase();
     var old = Object.assign({}, ensureProfile(c));
     var state = Object.assign({}, old.permitGuide || {});
     if (byId('nrc-request-type')) state.requestType = byId('nrc-request-type').value || state.requestType || 'new';
@@ -1857,6 +2042,7 @@
     if (byId('nrc-land-use-change-status')) state.landUseChangeStatus = byId('nrc-land-use-change-status').value || 'NONE';
     if (byId('nrc-land-use-change-reference')) state.landUseChangeReference = byId('nrc-land-use-change-reference').value.trim();
     if (byId('nrc-expansion-area')) state.expansionArea = byId('nrc-expansion-area').value || '';
+    state.livestockRow = selectedRow(c, getActivity(c).key);
     state.requestGroup = getGroup(c);
     var selectedRequest = currentRequest(c);
     state.isExistingOperation = !!selectedRequest.isExistingOperation;
@@ -1881,24 +2067,20 @@
   };
   window.renderNezamRegulatoryCasePanel = function (c) { render(c); };
   window.collectNezamRegulatoryProfileFromForm = collect;
-  window.updateNezamRegulatoryCaseEstimate = function () { renderTechnical(getCase()); };
+  window.updateNezamRegulatoryCaseEstimate = function () { renderTechnical(formCase()); };
   window.calculateNezamRegulatoryBaseMetrics = function (c) {
-    var result = calculate(c || getCase(), false);
+    var result = calculate(c || formCase(), false);
     var spec = result.activity.spec || {};
-    var law = result.law || {};
+    var details = metricDetails(result);
     return {
       activityKey: result.activity.key,
       title: result.activity.title,
       unit: result.activity.unit || spec.unit || 'واحد',
       capacity: result.capacity,
       values: Object.assign({}, result.values),
-      basis: {
-        land: 'ضریب مساحت و حداقل عرصه از جدول داخلی ACT_SPECS؛ حدنصاب قانونی محسوب نمی‌شود',
-        water: law.water != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه',
-        covered: law.roof != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه',
-        open: law.open != null ? law.source : 'ضریب داخلی ACT_SPECS؛ برآورد اولیه'
-      },
-      minimumLand: Number(spec.minL || 0)
+      basis: details.basis,
+      reference: details.reference,
+      minimumLand: details.minimumLand
     };
   };
 

@@ -1798,6 +1798,10 @@
             </div>
           </div>
 
+          <div id="c-table-row-wrap" class="mb-2" hidden>
+            <label class="small fw-bold" for="c-table-row">ردیف جدول تخصصی دام برای برآورد</label>
+            <select id="c-table-row" class="form-select form-select-sm" aria-describedby="case-auto-calculation-note"></select>
+          </div>
           <div class="row">
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-count">مقدار پایه ظرفیت (عدد):</label>
@@ -1851,7 +1855,8 @@
               </div>
             </fieldset>
             <div class="col-md-12 mb-2">
-              <small id="case-auto-calculation-note" class="text-muted d-block rounded px-2 py-1" style="background:#f5f8f5;border-right:3px solid #82a58a;line-height:1.9;">
+              <button type="button" class="btn btn-sm btn-outline-success mb-1" id="c-refresh-estimate" onclick="recalcCaseSpecsFromHeadcount()">محاسبهٔ مجدد برآورد با ظرفیت فعلی</button>
+              <small id="case-auto-calculation-note" aria-live="polite" class="text-muted d-block rounded px-2 py-1" style="background:#f5f8f5;border-right:3px solid #82a58a;line-height:1.9;">
                 با تغییر مقدار پایه ظرفیت یا نوع فعالیت، ظرفیت با واحد، مساحت زمین، نیاز آب و تفکیک مسقف/غیرمسقف خودکار محاسبه می‌شوند. در موارد دارای ضریب مستند، همان ضریب اولویت دارد؛ سایر ارقام برآورد اولیه جدول فعالیت‌های سامانه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.
               </small>
             </div>
@@ -3396,8 +3401,8 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=technical-facts-r1"></script>
-  <script src="./nezam-regulatory-case.js?v=technical-facts-r1"></script>
+  <script src="./nezam-core.js?v=permit-sources-r1"></script>
+  <script src="./nezam-regulatory-case.js?v=permit-sources-r1"></script>
   <script src="./nezam-drive-documents.js?v=applicant-portal-r2"></script>
   <script src="./nezam-office-calendar.js?v=1"></script>
   <script src="./nezam-office-sms-inbox.js?v=1"></script>
