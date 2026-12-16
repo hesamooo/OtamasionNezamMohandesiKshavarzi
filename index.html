@@ -1737,6 +1737,20 @@
               </details>
               <small id="case-auto-calculation-note" class="text-muted d-block my-2" role="status"></small>
               <div id="case-technical-result" class="row g-2 small" aria-label="نتیجهٔ محاسبات فنی"></div>
+              <details id="technical-ai-panel" class="mt-3 border rounded p-2">
+                <summary class="fw-bold">بررسی ضابطه با ChatGPT</summary>
+                <p class="small text-muted">برای موارد «نیازمند بررسی»: مخزن را جست‌وجو کنید، بخش غیرمحرمانهٔ سند را انتخاب کنید و درخواست را در ChatGPT بفرستید. این مسیر دستی است و کلید API نیاز ندارد.</p>
+                <button id="technical-ai-search" type="button" class="btn btn-sm btn-outline-success">یافتن منبع در مخزن</button>
+                <div id="technical-ai-sources"></div>
+                <button id="technical-ai-build" type="button" class="btn btn-sm btn-success">ساخت درخواست فنی</button>
+                <button id="technical-ai-copy" type="button" class="btn btn-sm btn-outline-success" disabled>کپی درخواست</button>
+                <a class="btn btn-sm btn-outline-success" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">باز کردن ChatGPT ↗</a>
+                <textarea id="technical-ai-prompt" class="form-control form-control-sm mt-2" rows="3" readonly aria-label="درخواست فنی بدون مشخصات هویتی"></textarea>
+                <label for="technical-ai-reply" class="small mt-2">پاسخ ChatGPT یا بلوک JSON آن</label>
+                <textarea id="technical-ai-reply" class="form-control form-control-sm" rows="3"></textarea>
+                <button id="technical-ai-check" type="button" class="btn btn-sm btn-outline-success mt-2">تطبیق استناد و محاسبهٔ آزمایشی</button>
+                <p id="technical-ai-status" role="status" class="small mt-2"></p><div id="technical-ai-result"></div>
+              </details>
             </fieldset>
 
             <!-- جدول بخش‌بندی‌شده ورود مختصات پایه (صفحه ۵ راهنمای PDF) -->
@@ -3186,7 +3200,8 @@
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=unified-technical-1"></script>
-  <script src="./nezam-regulatory-case.js?v=unified-technical-1"></script>
+  <script src="./nezam-regulatory-case.js?v=technical-ai-1"></script>
+  <script defer src="./nezam-openai-technical-review.js?v=technical-ai-1"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
