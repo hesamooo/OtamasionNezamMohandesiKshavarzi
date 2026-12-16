@@ -256,7 +256,18 @@
     return {days:values[0].value,net:values[1].value,litres:values[2].value,daily:values[3].value,
       stages:parsePhases(phases).map(([d,pet,kc,loss])=>({d,pet,kc,loss,litres:basis*d*pet*kc*(1+loss/100)}))};
   }
-  root.NezamTechnical474={groups,models,numeric,run,quickGreenhouse,cropIrrigation};
+  function quickFromProduct(land, product, options={}){
+    const geometry=quickGreenhouse(land,{cover:options.cover});
+    const selected=Object.hasOwn(crops,product);
+    const wantsOffice=selected&&String(options.cropShare??'').trim()==='';
+    const usingOfficeCrop=wantsOffice&&geometry.footprint>=geometry.land*0.6;
+    const scenario=usingOfficeCrop?{cropShare:60,cropBasis:'land'}:options;
+    const result=quickGreenhouse(land,{cover:options.cover,cropShare:scenario.cropShare,cropBasis:scenario.cropBasis});
+    const comparison=result.crop!==null&&selected&&crops[product].peak?
+      cropIrrigation({crop:product,basis:result.crop,mode:'reference'}):null;
+    return {...result,comparison,usingOfficeCrop,officeConflict:wantsOffice&&!usingOfficeCrop};
+  }
+  root.NezamTechnical474={groups,models,numeric,run,quickGreenhouse,cropIrrigation,quickFromProduct};
   if(typeof document==='undefined')return;
   const $=s=>document.getElementById('technical474-'+s);
   const labelNum=n=>n.toLocaleString('fa-IR',{maximumFractionDigits:5});
@@ -355,7 +366,7 @@
     }
     const rows=Array.from($('crop-phases').children,row=>Array.from(row.querySelectorAll('input'),input=>input.value.trim()));
     const phases=rows.flatMap((row,i)=>row.every(value=>value==='')&&i===0&&rows.length===1?[]:[row.join('؛')]).join('\n');
-    if(!phases){hint.textContent='گام ۴: داده‌های معتبر هر مرحلهٔ '+name+' را وارد کنید: تعداد روز، PET روزانهٔ داخل گلخانه، ضریب محصول همان مرحله (Kc) و درصد اتلاف.';return;}
+    if(!phases){hint.textContent='میانگین معتبر خفر از مساحت و محصول به‌تنهایی به دست نمی‌آید. فقط اگر دادهٔ طرح را دارید، روزهای هر مرحله، PET داخل گلخانه، Kc و اتلاف را وارد کنید.';return;}
     try{
       const data=cropIrrigation({crop,basis:q.crop,mode:current,phases});
       data.stages.forEach(({d,pet,kc,loss,litres},i)=>appendEquation(out,'آب مرحلهٔ '+n(i+1),
@@ -365,17 +376,26 @@
     }catch(e){hint.textContent=e.message;}
   }
   function renderQuick(){
-    const output=$('quick-result'), status=$('quick-status');
-    output.replaceChildren();
+    const output=$('quick-result'), status=$('quick-status'), preview=$('quick-preview');
+    output.replaceChildren();preview.replaceChildren();
     $('quick-assumption').textContent='نسبت سازه: '+($('quick-cover').value.trim()||labelNum(defaultCover))+'٪، فرض قابل تغییر طرح؛ نه ضابطهٔ مجوز.';
     if(!$('quick-land').value.trim()){status.textContent='گام ۱: مساحت کل زمین را وارد کنید.';renderCrop(null);return;}
     try{
-      const q=quickGreenhouse($('quick-land').value,{cover:$('quick-cover').value,cropShare:$('quick-crop').value,cropBasis:$('quick-crop-basis').value});
+      const q=quickFromProduct($('quick-land').value,$('crop-product').value,{cover:$('quick-cover').value,cropShare:$('quick-crop').value,cropBasis:$('quick-crop-basis').value});
       const n=labelNum;
       appendEquation(output,'سطح برآوردی سازه',n(q.land)+' × '+n(q.cover)+' ÷ ۱۰۰ = '+n(q.footprint),'مترمربع');
       appendEquation(output,'باقیماندهٔ هندسی قطعه',n(q.land)+' − '+n(q.footprint)+' = '+n(q.remainder),'مترمربع');
       if(q.crop!==null)appendEquation(output,'سطح برآوردی زیر کشت ('+(q.cropBasis==='land'?'از کل زمین':'از کف سازه')+')',n(q.cropBasis==='land'?q.land:q.footprint)+' × '+n(q.cropShare)+' ÷ ۱۰۰ = '+n(q.crop),'مترمربع');
-      status.textContent='گام ۱ انجام شد؛ برای آب، از گام ۲ ادامه دهید.';
+      status.textContent=q.usingOfficeCrop?'سطح خالص خودکار از فرض دفتر (۶۰٪ کل زمین) محاسبه شد؛ این نسبت ضابطهٔ مجوز نیست.':
+        q.officeConflict?'فرض ۶۰٪ کل زمین از سطح سازه بیشتر است؛ نسبت یا سطح خالص طرح را مشخص کنید.':
+        'مساحت را وارد و محصول را انتخاب کنید؛ عدد دیگری برای برآورد اولیه لازم نیست.';
+      if(q.comparison){
+        appendEquation(preview,'مقایسهٔ اوجِ مرجع، نه نیاز متوسط خفر',n(q.crop)+' × '+n(q.comparison.rate)+' = '+n(q.comparison.litres),'لیتر در روز');
+        const src=make('a','نشریهٔ ۴۷۴، جدول اوج، نه ضریب محلی');
+        src.href=base+'#page=135';src.target='_blank';src.rel='noopener noreferrer';
+        const li=make('li');li.append(src);preview.append(li);
+      }else if($('crop-product').value)preview.append(make('li','برای اوج آب این محصول، عدد قابل استناد در این برگه موجود نیست.'));
+
       renderCrop(q);
     }catch(e){
       status.textContent=e.message;

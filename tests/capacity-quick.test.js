@@ -39,3 +39,23 @@ test('beekeeping: district census comparison and local custom yield use correct 
   assert.throws(()=>get('bee','khafr','۴٫۵'),/صحیح/);
   assert.throws(()=>get('bee','ross35',100),/نوع/);
 });
+
+test('from gross land, historical fixed minimum is not a per-head rate',()=>{
+  const plan=env.window.NezamCapacityQuick.calculatePlan;
+  const q=plan('livestock','sheep_high:ewe','land','۲٬۰۰۰');
+  assert.equal(value(q,'capBound'),404);
+  assert.equal(value(q,'minLand'),1100);
+  assert.equal(value(q,'water'),4040);
+  assert.equal(value(plan('livestock','sheep_high:ewe','land',1000),'capBound'),undefined);
+  assert.equal(value(plan('livestock','other','land',2000),'capBound'),undefined);
+  assert.equal(value(plan('livestock','other','land',2000,{land:8,water:10}),'capBound'),250);
+  assert.equal(value(plan('livestock','sheep_high:ewe','count',200),'occupied'),990);
+});
+test('poultry land-based model only estimates geometrical capacity; manual floor rate alone is not total land',()=>{
+  const plan=env.window.NezamCapacityQuick.calculatePlan;
+  const q=plan('poultry','ross35','land',1000);
+  assert.equal(value(q,'capBound'),6968);
+  assert.match(q.missing.join(' '),/کنترل ضعیف/);
+  assert.equal(value(plan('poultry','other','land',1000,{floor:0.1}),'capBound'),undefined);
+  assert.equal(value(plan('poultry','other','land',1000,{land:0.4}),'capBound'),2500);
+});

@@ -30,7 +30,9 @@ try {
   assert.match(await page.locator('#technical474-crop-hint').innerText(),/محصول را انتخاب/);
   const water=()=>page.locator('#technical474-crop-result').innerText();
   await page.locator('#technical474-crop-product').selectOption('tomato');
-  assert.match(await page.locator('#technical474-crop-hint').innerText(),/سهم زیر کشت/);
+  assert.match(await quick(),/از کل زمین[^\n]*۱٬۰۰۰ × ۶۰ ÷ ۱۰۰ = ۶۰۰/);
+  assert.match(await page.locator('#technical474-quick-preview').innerText(),/۶۰۰ × ۱۰٫۵ = ۶٬۳۰۰/);
+  assert.match(await page.locator('#technical474-crop-hint').innerText(),/میانگین معتبر خفر/);
   await page.locator('#technical474-quick-crop').fill('۸۰');
   assert.equal(await water(),'');
   await page.locator('#technical474-crop-mode').selectOption('reference');
@@ -122,6 +124,13 @@ try {
   assert.match(await capacityResult(),/۲۰۰ × ۱۰ = ۲٬۰۰۰/);
   assert.match(await capacityResult(),/۲۰۰ × ۲٫۳ = ۴۶۰/);
   assert.match(await capacityResult(),/زمین در جدول[^\n]*۱٬۱۰۰/);
+  await page.locator('#capacity-mode').selectOption('land');
+  assert.equal(await page.locator('#capacity-count').inputValue(),'');
+  await page.locator('#capacity-count').fill('۲٬۰۰۰');
+  assert.match(await capacityResult(),/⌊۲٬۰۰۰ ÷ \(۲٫۳ \+ ۲٫۶۵\)⌋ = ۴۰۴/);
+  assert.match(await capacityResult(),/۴۰۴ × ۱۰ = ۴٬۰۴۰/);
+  await page.locator('#capacity-count').fill('۱۰۰۰');
+  assert.doesNotMatch(await capacityResult(),/سقف فرضی/);
   await select('kind','poultry');
   assert.equal(await page.locator('#capacity-count').inputValue(),'');
   await page.locator('#capacity-profile').selectOption('ross35');
@@ -130,6 +139,9 @@ try {
   assert.match(await capacityResult(),/۲٬۲۹۶ ÷ ۱۶ = ۱۴۳٫۵/);
   await page.locator('#capacity-rate-land').fill('۰٫۴');
   assert.match(await capacityResult(),/زمین برآوردی[^\n]*۴۰۰/);
+  await page.locator('#capacity-mode').selectOption('land');
+  await page.locator('#capacity-count').fill('۱۰۰۰');
+  assert.match(await capacityResult(),/۲٬۵۰۰ قطعه/);
   await select('kind','bee');
   await page.locator('#capacity-profile').selectOption('khafr');
   await page.locator('#capacity-count').fill('۱۰۰');

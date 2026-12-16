@@ -102,3 +102,16 @@ test('office land scenario distinguishes crop area from roof and flow from volum
   assert.throws(()=>quickGreenhouse(2000,{waterRate:.7,waterUnit:'flow-total',hours:25}),/ساعت/);
   assert.equal(quickGreenhouse(2000,{cropShare:60,cropBasis:'land',waterRate:3,waterUnit:'daily-area',hours:8}).hourlyM3,null);
 });
+
+test('greenhouse: land and crop activate the office crop-area scenario but never infer average water or flow from an old peak',()=>{
+  const {quickFromProduct}=env.NezamTechnical474;
+  const q=quickFromProduct('۲٬۰۰۰','tomato');
+  assert.equal(q.footprint,1200);assert.equal(q.crop,1200);
+  assert.equal(q.cropBasis,'land');assert.equal(q.usingOfficeCrop,true);
+  assert.equal(q.comparison.litres,12600);
+  assert.equal(q.daily,null);assert.equal(q.flow,null);
+  assert.equal(quickFromProduct('2000','cucumber').comparison,null);
+  assert.equal(quickFromProduct('2000','').crop,null);
+  assert.equal(quickFromProduct('2000','tomato',{cropShare:'80',cropBasis:'footprint'}).crop,960);
+  assert.equal(quickFromProduct('2000','tomato',{cover:50}).crop,null);
+});

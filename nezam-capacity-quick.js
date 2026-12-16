@@ -105,9 +105,55 @@
     }
     return {rows,missing,sources};
   }
+  function calculatePlan(group,id,mode,raw,assumptions={}){
+    if(mode==='count'){
+      const data=calculate(group,id,raw,assumptions);
+      const roof=data.rows.find(r=>r.key==='roof'), open=data.rows.find(r=>r.key==='open');
+      if(roof&&open)data.rows.push({key:'occupied',name:'جمع مسقف و غیرمسقف؛ نه زمین کل',
+        value:roof.value+open.value,unit:'مترمربع',formula:fmt(roof.value)+' + '+fmt(open.value)});
+      return data;
+    }
+    if(mode!=='land'||!['livestock','poultry'].includes(group)||!profiles(group).some(([x])=>x===id))
+      throw Error('نوع طرح و مبنای ورود معتبر نیست.');
+    const area=n(raw), unit=group==='poultry'?'قطعه':'رأس';
+    if(!Number.isFinite(area)||area<=0||area>1e9)throw Error('مساحت کل زمین را به مترمربع با عدد مثبت وارد کنید.');
+    const d=group==='livestock'?registry().find(x=>x.id===id):null;
+    const minLand=d?.minLand;
+    const fixed=minLand==null?[]:[{key:'minLand',name:'حداقل کل زمین در جدول (ثابت)',value:minLand,unit:'مترمربع',formula:'حد نصاب ثابت'}];
+    const sourced=d?[{text:d.source+'؛ کاربرد امروز باید با مرجع صدور کنترل شود.'}]:[];
+    if(minLand!=null&&area<minLand)return {rows:fixed,sources:sourced,missing:['زمین از حداقل همین ردیف کمتر است؛ ظرفیت قابل استناد از این جدول به دست نمی‌آید']};
+    const manual=String(assumptions.land??'').trim();
+    let rate, reason, expression, house=assumptions.house;
+    if(manual){
+      rate=n(manual);
+      if(!Number.isFinite(rate)||rate<=0||rate>1e6)throw Error('نرخ زمین کل معتبر نیست؛ واحد باید مترمربع/رأس یا قطعه باشد.');
+      reason='برآورد عددی از نرخ خطی زمین کل که برای همین طرح وارد شده؛ تأیید مجوز نیست';
+      expression=fmt(area)+' ÷ '+fmt(rate);
+    }else if(d?.roof>0&&d?.open>0){
+      rate=d.roof+d.open;
+      reason='سقف هندسی با فرض استفاده از تمام زمین برای مسقف و غیرمسقف؛ حریم، راهرو، خدمات و مساحت مفید باید جدا بررسی شوند';
+      expression=fmt(area)+' ÷ ('+fmt(d.roof)+' + '+fmt(d.open)+')';
+    }else if(group==='poultry'&&ros(id)){
+      if(!Object.hasOwn(houses,house))house='hot';
+      const breed=performance[id], density=houses[house].rate;
+      rate=(breed.weight/1000)/density;
+      reason='سقف هندسی، با فرض اینکه تمام زمین کف سالن باشد؛ '+houses[house].label;
+      expression=fmt(area)+' × '+fmt(density)+' ÷ '+fmt(breed.weight/1000);
+    }else return {rows:fixed,sources:sourced,missing:['نرخ معتبر زمین کل به‌ازای هر '+unit+' یا سطح مفید و ضابطهٔ قابل اعمال برای همین طرح']};
+    const count=Math.floor(Number((area/rate).toPrecision(14)));
+    const cap={key:'capBound',name:manual?'برآورد ظرفیت از نرخ زمین کل':'سقف فرضی از مساحت؛ نه ظرفیت مجاز',
+      value:count,unit,formula:'⌊'+expression+'⌋'};
+    if(count<1||count>1e8)return {rows:fixed,sources:sourced,missing:['ظرفیت برآوردی در دامنهٔ این محاسبه نیست']};
+    if(d?.minCount&&count<d.minCount)return {rows:[cap,...fixed],sources:sourced,
+      missing:[reason,'سقف برآوردی از حداقل '+fmt(d.minCount)+' رأس در همین ردیف کمتر است؛ برآورد آب برای واحد مجاز نشان داده نمی‌شود']};
+    const out=calculatePlan(group,id,'count',count,{...assumptions,house});
+    return {rows:[cap,...out.rows.map(r=>r.key==='minLand'?r:{...r,name:r.name+' (در ظرفیت برآوردی)'})],sources:out.sources,missing:[reason,...out.missing]};
+  }
   const $=id=>document.getElementById('capacity-'+id);
   const el=(tag,value='')=>{const x=document.createElement(tag);x.textContent=value;return x;};
   let group='', current='', state={};
+  const mode=()=> $('mode').value;
+  const refreshBasis=()=>{$('count-label').textContent='۲. '+(mode()==='land'?'مساحت کل زمین (مترمربع)':groups[group].label);$('count').inputMode=mode()==='land'?'decimal':'numeric';};
   function form(key){
     const l=el('label',formats[key][0]+' ('+formats[key][1]+')');
     l.className='col-sm-6';
@@ -137,16 +183,17 @@
     if(!valid){group='';return;}
     if(kind===group)return;
     group=kind;current='';state={};$('count').value='';
-    $('count-label').textContent='۲. '+groups[kind].label;
+    $('mode-wrap').hidden=kind==='bee';
+    $('mode').value='count';refreshBasis();
     $('profile').replaceChildren(option('','انتخاب نوع'),...profiles(kind).map(([k,v])=>option(k,v)));
     configure();
   }
   function render(){
     const out=$('results'),status=$('status'),sources=$('sources');out.replaceChildren();sources.replaceChildren();
     if(!current){status.textContent='گام ۱: نوع واحد و مرجع را انتخاب کنید.';return;}
-    if(!$('count').value.trim()){status.textContent='گام ۲: '+groups[group].label+' را وارد کنید. '+groups[group].note;return;}
+    if(!$('count').value.trim()){status.textContent='فقط عدد انتخاب‌شده را وارد کنید.';return;}
     try{
-      const data=calculate(group,current,$('count').value,state);
+      const data=calculatePlan(group,current,mode(),$('count').value,state);
       for(const row of data.rows){
         const li=el('li',row.name+': ');
         if(row.key!=='minLand'){const eq=el('bdi',row.formula+' = '+fmt(row.value));eq.dir='ltr';eq.className='fw-bold';li.append(eq);}
@@ -160,12 +207,13 @@
       status.textContent=(data.missing.length?'برای تکمیل یا بررسی: '+data.missing.join('؛ ')+'. ':'')+groups[group].note;
     }catch(e){status.textContent=e.message;}
   }
-  root.NezamCapacityQuick={calculate,setKind};
+  root.NezamCapacityQuick={calculate,calculatePlan,setKind};
   if(typeof document==='undefined')return;
   function init(){
     if(!$('profile'))return;
     $('profile').addEventListener('change',()=>{current=$('profile').value;state={};configure();});
     $('count').addEventListener('input',render);
+    $('mode').addEventListener('change',()=>{$('count').value='';refreshBasis();render();});
     setKind(document.getElementById('technical474-kind')?.value);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
