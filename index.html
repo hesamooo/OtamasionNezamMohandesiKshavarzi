@@ -3005,6 +3005,7 @@
                   <p id="technical474-quick-assumption" class="small text-muted mt-2 mb-1"></p>
                   <ul id="technical474-quick-result" class="small mb-1"></ul>
                   <p id="technical474-quick-status" class="small mb-2" role="status"></p>
+                  <ul id="technical474-quick-preview" class="small mb-1"></ul>
                   <details class="small">
                     <summary class="fw-bold">تغییر فرض سطح اشغال سازه (اختیاری)</summary>
                     <label class="mt-2">نسبت سطح سازه به کل زمین (٪)
@@ -3016,13 +3017,13 @@
                       <label class="col-md-4 small">گام ۲: محصول
                         <select id="technical474-crop-product" class="form-select form-select-sm"><option value="">انتخاب محصول</option></select>
                       </label>
-                      <label class="col-md-4 small">گام ۳: مبنای سطح خالص زیر کشت
+                      <label class="col-md-4 small">مبنای اصلاح سطح زیر کشت (اختیاری)
                         <select id="technical474-quick-crop-basis" class="form-select form-select-sm">
                           <option value="footprint">درصدی از کف سازه</option>
                           <option value="land">درصدی از کل زمین</option>
                         </select>
                       </label>
-                      <label class="col-md-4 small">سهم زیر کشت (٪)
+                      <label class="col-md-4 small">اصلاح سهم زیر کشت (٪، اختیاری)
                         <input id="technical474-quick-crop" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
                       </label>
                       <div class="col-12 small d-flex flex-wrap gap-2">
@@ -3080,7 +3081,15 @@
                     <label class="col-md-6 small fw-bold">۱. نوع واحد یا مرجع برآورد
                       <select id="capacity-profile" class="form-select form-select-sm"></select>
                     </label>
-                    <label class="col-md-6 small fw-bold"><span id="capacity-count-label">۲. ظرفیت طرح</span>
+                    <div class="col-md-3 small" id="capacity-mode-wrap">
+                      <label class="fw-bold">مبنای ورود
+                        <select id="capacity-mode" class="form-select form-select-sm">
+                          <option value="count">تعداد (رأس / قطعه)</option>
+                          <option value="land">مساحت کل زمین</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label class="col-md-3 small fw-bold"><span id="capacity-count-label">۲. ظرفیت طرح</span>
                       <input id="capacity-count" class="form-control form-control-sm" inputmode="numeric" type="text" dir="ltr">
                     </label>
                   </div>
@@ -3262,8 +3271,8 @@
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=technical-desk-1"></script>
   <script src="./nezam-regulatory-case.js?v=capacity-workbench-1"></script>
-  <script defer src="./nezam-technical-474.js?v=technical-desk-5"></script>
-  <script defer src="./nezam-capacity-quick.js?v=capacity-desk-1"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-6"></script>
+  <script defer src="./nezam-capacity-quick.js?v=capacity-desk-2"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
