@@ -190,12 +190,18 @@
     const cover=optional('cover','درصد اشغال سازه (تا ۱۰۰)',100)??defaultCover;
     const footprint=land*(cover/100), remainder=land-footprint;
     const cropShare=optional('cropShare','درصد سطح زیر کشت از سازه (تا ۱۰۰)',100);
-    const waterRate=optional('waterRate','نرخ آب آبیاری طرح',1e6);
-    const days=optional('days','روزهای دوره (حداکثر ۳۶۶۰، عدد صحیح)',3660,true);
+    const declaredUnit=options.waterUnit;
+    const flowBasis=declaredUnit==='flow-ha'?10000:declaredUnit==='flow-1000'?1000:null;
+    const isDaily=declaredUnit==='daily-area', isTotalFlow=declaredUnit==='flow-total';
+    if(String(options.waterRate??'').trim()!==''&&!isDaily&&!isTotalFlow&&flowBasis===null)
+      throw Error('پیش از محاسبه، واحد و مبنای نوشته‌شده در سند را انتخاب کنید.');
+    const waterRate=optional('waterRate','نرخ آب یا دبی با واحد انتخاب‌شده',1e6);
+    const days=isDaily?optional('days','روزهای دوره (حداکثر ۳۶۶۰، عدد صحیح)',3660,true):null;
     const crop=cropShare===null?null:footprint*(cropShare/100);
-    const daily=crop===null||waterRate===null?null:crop*waterRate;
+    const daily=!isDaily||crop===null||waterRate===null?null:crop*waterRate;
     const total=daily===null||days===null?null:daily*days;
-    return {land,cover,footprint,remainder,cropShare,waterRate,days,crop,daily,total};
+    const flow=waterRate===null?null:isTotalFlow?waterRate:flowBasis===null?null:waterRate*(footprint/flowBasis);
+    return {land,cover,footprint,remainder,cropShare,waterRate,days,crop,daily,total,flow,flowBasis};
   }
   function parsePhases(str) {
     const rows=String(str??'').split(/\r?\n/).filter(x=>x.trim());
@@ -301,22 +307,38 @@
     if(mode==='reference'&&!selected?.peak)$('crop-mode').value='cycle';
     const current=$('crop-mode').value;
     $('crop-phase-box').hidden=current!=='cycle'||!selected||q?.crop==null;
-    $('crop-measured-box').hidden=current!=='measured'||!selected||q?.crop==null;
+    $('crop-measured-box').hidden=current!=='measured';
     if(!q)return;
-    if(!selected){hint.textContent='گام ۲: محصول را انتخاب کنید.';return;}
-    if(q.crop===null){hint.textContent='گام ۳: سهم زیر کشت از سطح سازه را وارد کنید. راهرو و فضاهای بدون کشت ممکن است بخشی از کف سازه باشند.';return;}
-    const name=selected.name,n=labelNum;
+    const n=labelNum;
     if(current==='measured'){
-      hint.textContent='گام ۴: نرخ معتبر همین محصول و دوره را وارد کنید. اگر نرخ ندارید، روش محاسبهٔ مرحله‌ای را انتخاب کنید.';
+      const unit=$('quick-water-unit').value, isDaily=unit==='daily-area';
+      const hasCrop=!!selected&&q.crop!==null;
+      $('quick-rate').disabled=!unit||(isDaily&&!hasCrop);
+      $('quick-days-wrap').hidden=!isDaily||!hasCrop;
+      if(!unit){hint.textContent='واحد و مبنا را دقیقاً مطابق سند انتخاب کنید؛ دبی با مصرف روزانه فرق دارد.';return;}
+      if(isDaily&&!hasCrop){
+        hint.textContent=!selected?'برای میانگین روزانه، ابتدا محصول را انتخاب کنید.':'برای میانگین روزانه، سهم زیر کشت را وارد کنید؛ سطح سازه به‌جای آن استفاده نمی‌شود.';
+        return;
+      }
+      hint.textContent=isDaily?'فقط نرخ معتبر همین محصول و دوره بر مترمربع زیر کشت را وارد کنید. عددی با واحد لیتر بر ثانیه را اینجا نزنید.':
+        'دبی را با همان مبنای سند وارد کنید. سامانه آن را به مصرف روزانه یا حقابه تبدیل نمی‌کند.';
       try{
-        const data=quickGreenhouse(q.land,{cover:q.cover,cropShare:q.cropShare,waterRate:$('quick-rate').value,days:$('quick-days').value});
+        const data=quickGreenhouse(q.land,{cover:q.cover,cropShare:q.cropShare,waterUnit:unit,waterRate:$('quick-rate').value,days:$('quick-days').value});
         if(data.daily!==null){
-          appendEquation(out,'میانگین روزانهٔ آبیاری '+name,n(q.crop)+' × '+n(data.waterRate)+' = '+n(data.daily),'لیتر در روز');
+          appendEquation(out,'میانگین روزانهٔ آبیاری '+selected.name,n(q.crop)+' × '+n(data.waterRate)+' = '+n(data.daily),'لیتر در روز');
           if(data.total!==null)appendEquation(out,'آب کل دوره',n(data.daily)+' × '+n(data.days)+' = '+n(data.total),'لیتر');
+        }
+        if(data.flow!==null){
+          const fmtFlow=v=>v.toLocaleString('fa-IR',{maximumSignificantDigits:10});
+          if(data.flowBasis===null)appendEquation(out,'دبی کل واردشده، بدون ضرب در مساحت',fmtFlow(data.flow),'لیتر بر ثانیه');
+          else appendEquation(out,'دبی برآوردی بر پایهٔ سطح سازه',fmtFlow(data.waterRate)+' × '+n(q.footprint)+' ÷ '+n(data.flowBasis)+' = '+fmtFlow(data.flow),'لیتر بر ثانیه');
         }
       }catch(e){hint.textContent=e.message;}
       return;
     }
+    if(!selected){hint.textContent='گام ۲: محصول را انتخاب کنید.';return;}
+    if(q.crop===null){hint.textContent='گام ۳: سهم زیر کشت از سطح سازه را وارد کنید. راهرو و فضاهای بدون کشت ممکن است بخشی از کف سازه باشند.';return;}
+    const name=selected.name;
     if(current==='reference'){
       const estimate=cropIrrigation({crop,basis:q.crop,mode:current});
       appendEquation(out,'برآورد مقایسه‌ای اوج '+name,n(q.crop)+' × '+n(estimate.rate)+' = '+n(estimate.litres),'لیتر در روز');
@@ -370,9 +392,10 @@
     resetPhases();
     $('crop-product').addEventListener('change',()=>{resetPhases();$('quick-rate').value='';$('quick-days').value='';renderQuick();});
     $('crop-mode').addEventListener('change',renderQuick);
+    $('quick-water-unit').addEventListener('change',()=>{$('quick-rate').value='';$('quick-days').value='';renderQuick();});
     $('crop-all').addEventListener('click',()=>{$('quick-crop').value='۱۰۰';renderQuick();});
     $('quick-reset').addEventListener('click',()=>{
-      for(const id of ['quick-land',...Object.values(quickInputs),'crop-product'])$(id).value='';
+      for(const id of ['quick-land',...Object.values(quickInputs),'crop-product','quick-water-unit'])$(id).value='';
       resetPhases();
       $('crop-mode').value='cycle';
       renderQuick();$('quick-land').focus();
@@ -384,7 +407,7 @@
       kind=key.startsWith('mushroom_')?'mushroom':key.startsWith('fish_')?'fish':key.startsWith('poultry_')?'poultry':
         ['calf','cow','lamb','goat','sheep_high','camel'].includes(key)?'livestock':'greenhouse';
       if(kind==='greenhouse'){
-        for(const id of [...Object.values(quickInputs),'crop-product'])$(id).value='';
+        for(const id of [...Object.values(quickInputs),'crop-product','quick-water-unit'])$(id).value='';
         resetPhases();
         $('crop-mode').value='cycle';
         const land=key.startsWith('greenhouse_')?document.getElementById('c-actual-land')?.value:'';
