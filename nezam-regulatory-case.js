@@ -1946,6 +1946,13 @@
   }
 
   window.NezamRegulatoryRules = {
+    technicalReviewContext: function () {
+      var c = formCase();
+      if (!c || !c.id) return null;
+      var r = calculate(c, true);
+      return {signature:JSON.stringify([String(c.id),r.signature]), activityKey:r.activity.key,
+        row:r.activity.row, unit:r.activity.unit, mode:r.mode, facts:r.facts, capacity:r.capacity, error:r.error};
+    },
     activeSummary: function () {
       var c = typeof window.getActiveCase === 'function' && window.getActiveCase();
       if (!c || c.isDraft || String((getCase() || {}).id) !== String(c.id)) return null;
