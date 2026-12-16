@@ -98,6 +98,9 @@ try {
   await select('nrc-request-type','renewal');
   assert.ok((await docs()).includes('PH_SALES'));
   assert.ok(!(await docs()).includes('PLANT_FORM1'));
+  for (const id of ['PH_EDU','PH_ROLE','PH_TRAINING'])assert.ok((await docs()).includes(id));
+  await select('nrc-request-type','cancel');
+  assert.ok(!(await docs()).includes('PH_TRAINING'));
   assert.deepEqual(errors,[]);
   console.log('Verified sourced estimates, persistence, real data isolation and all three permit groups.');
 } finally { await browser.close(); }

@@ -5621,7 +5621,7 @@ function initBrandingAndTemplatesUI() {
   if (document.getElementById("nav-logo-box")) document.getElementById("nav-logo-box").innerHTML = logoHtml;
   if (document.getElementById("hero-logo-box")) document.getElementById("hero-logo-box").innerHTML = logoHtml;
   if (document.getElementById("ui-hero-org")) document.getElementById("ui-hero-org").textContent = brandCfg.orgSubtitle;
-  if (document.getElementById("ui-hero-office")) document.getElementById("ui-hero-office").textContent = brandCfg.officeName + " | " + brandCfg.managerTitle + ": " + brandCfg.managerName;
+  if (document.getElementById("ui-hero-office")) document.getElementById("ui-hero-office").textContent = brandCfg.officeName;
 
   if (document.getElementById("cfg-org")) document.getElementById("cfg-org").value = brandCfg.orgSubtitle;
   if (document.getElementById("cfg-office")) document.getElementById("cfg-office").value = brandCfg.officeName;

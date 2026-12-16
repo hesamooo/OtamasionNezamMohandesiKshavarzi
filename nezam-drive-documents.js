@@ -63,7 +63,7 @@
           '<p style="font-size:13px;line-height:1.9;color:#64748b;margin:0 0 16px;">برای اتصال به بایگانی Google Drive، کد یک‌بارمصرف به ایمیل مجاز شما ارسال می‌شود. این پنجره را باز نگه دارید.</p>' +
           '<section id="nezam636-otp-email-step">' +
             '<label for="nezam636-otp-email" style="display:block;font-size:13px;font-weight:bold;margin-bottom:6px;">ایمیل مجاز</label>' +
-            '<input id="nezam636-otp-email" type="email" autocomplete="email" value="khajehpourhesam@gmail.com" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:9px;padding:11px;direction:ltr;text-align:left;font-size:15px;">' +
+            '<input id="nezam636-otp-email" type="email" autocomplete="email" placeholder="name@example.com" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:9px;padding:11px;direction:ltr;text-align:left;font-size:15px;">' +
             '<button id="nezam636-otp-send" type="button" style="width:100%;margin-top:12px;border:0;border-radius:9px;background:#1b6b4b;color:#fff;padding:12px;font-size:14px;font-weight:bold;cursor:pointer;">ارسال کد ورود</button>' +
           '</section>' +
           '<section id="nezam636-otp-code-step" hidden>' +
@@ -539,7 +539,13 @@
           '<button type="button" data-op="send">ارسال یک پیام آزمایشی</button> ' +
           '<button type="button" data-op="delivery">بررسی وضعیت تحویل</button> ' +
           '<button type="button" data-op="inbound">بررسی پاسخ آزمایشی</button><p role="status"></p>';
-        office.prepend(panel);
+                var details = document.createElement('details');
+                var heading = document.createElement('summary');
+                heading.textContent = 'عیب‌یابی خط آزمایشی مدیر';
+                details.append(heading);
+                while (panel.firstChild) details.appendChild(panel.firstChild);
+                panel.appendChild(details);
+                (document.getElementById('office-sms-tools') || office).appendChild(panel);
         var busy = false;
         panel.querySelector('[data-op="send"]').disabled = !state.canSend;
         panel.addEventListener('click', async function(e) {
@@ -588,7 +594,18 @@
     return result.officeSmsInbox.messages;
   }
 
-  window.NezamDriveDocuments={
+    async function smsOutbox(op, params) {
+        if (!getAccessKey()) throw new Error();
+        var result = await fetchJsonWithTimeout(Object.assign({}, params, {
+            action:'sync', healthCheck:true, officeSmsOutbox:op
+        }),35000,'timeout');
+        var data = result.officeSmsOutbox;
+        if (result.status !== 'success' || !data || !Array.isArray(data.entries)) throw new Error();
+        return data;
+    }
+
+    window.NezamDriveDocuments={
+        smsOutbox:smsOutbox,
     list:list,readDatabase:readDatabase,readSmsInbox:readSmsInbox,applicantPortalOffice:applicantPortalOffice,uploadFiles:uploadFiles,retryFailed:retryFailed,remove:remove,activateVersion:activateVersion,
     getCaseContext:getCaseContext,getFileContent:getFileContent,getAccessKey:function(){return getAccessKey(false);},ensureReady:ensureReady,
     clearAccessKey:clearSession,

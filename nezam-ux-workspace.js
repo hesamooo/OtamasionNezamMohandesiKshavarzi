@@ -47,18 +47,18 @@
     var groups = [
       { selector: 'nav.app-navbar .nav-link', kind: 'بخش اصلی', section: 'ناوبری' },
       { selector: '.case-subtab-btn, .subbar-tab-item', kind: 'زیر‌بخش', section: 'زیرمنوها' },
-      { selector: '#pane-dashboard .cmd-tile', kind: 'میانبر', section: 'دسترسی سریع' },
-      { selector: '#pane-dashboard .workflow-step-pill', kind: 'گام کاری', section: 'چرخه کار' },
+      { selector: '#pane-office .desk-links a', kind: 'ابزار دفتر', section: 'کارتابل' },
       { selector: '#pane-dashboard .tri-group-card', kind: 'گروه متقاضیان', section: 'پرونده‌ها' }
     ];
     groups.forEach(function (group) {
       document.querySelectorAll(group.selector).forEach(function (element) {
+        if (element.closest('[hidden], [inert]') || element.disabled || element.style.display === 'none') return;
         var item = makeItem(element, group.kind, group.section);
         if (item) items.push(item);
       });
     });
     document.querySelectorAll('input, select, textarea').forEach(function (control) {
-      if (control.closest('#nezam-ux-command-palette') || control.disabled) return;
+      if (!control.closest('.sec-pane') || control.closest('[hidden], [inert], #nezam-ux-command-palette') || control.disabled || control.style.display === 'none') return;
       var type = String(control.type || '').toLowerCase();
       if (['hidden', 'submit', 'button', 'reset', 'image'].indexOf(type) !== -1) return;
       var label = labelForControl(control);
@@ -78,7 +78,13 @@
         section: ownerTitle
       });
     });
-    return items;
+    var seen = new Set();
+    return items.filter(function(item) {
+      var key = item.kind + '|' + item.section + '|' + normalize(item.label);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
   function createPalette() {
     if (paletteRoot) return;
@@ -181,7 +187,9 @@
     if (item.kind === 'فیلد فرم') {
       var fieldPane = element.closest('.sec-pane');
       var fieldSubPane = element.closest('.case-subpane');
-      if (fieldPane && typeof window.switchMainPane === 'function') window.switchMainPane(fieldPane.id);
+      if (fieldPane && window.switchMainPane(fieldPane.id) === false) return;
+      var fold = element.closest('details');
+      if (fold) fold.open = true;
       if (fieldSubPane && typeof window.switchCaseSubTab === 'function') window.switchCaseSubTab(fieldSubPane.id);
       window.setTimeout(function () {
         if (element.scrollIntoView) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -194,8 +202,7 @@
       window.switchMainPane('pane-cases');
     } else {
       var ownerPane = element.closest('.sec-pane');
-      if (ownerPane && typeof window.switchMainPane === 'function') window.switchMainPane(ownerPane.id);
-      if (element.closest('#pane-dashboard') && typeof window.switchMainPane === 'function') window.switchMainPane('pane-dashboard');
+      if (ownerPane && window.switchMainPane(ownerPane.id) === false) return;
     }
     window.setTimeout(function () {
       element.click();

@@ -57,8 +57,12 @@ function nowTimeFa() {
 }
 
 function showToastMsg(txt, isError) {
+  var prior = document.querySelector('.toast-msg[data-office-notice]');
+  if (prior) prior.remove();
   var t = document.createElement("div");
   t.className = "toast-msg";
+  t.dataset.officeNotice = 'true';
+  t.setAttribute('role', isError ? 'alert' : 'status');
   if (isError) {
     t.style.background = "#991b1b";
     t.style.borderRightColor = "#fca5a5";
@@ -777,17 +781,17 @@ function updateActiveApplicantBarUI() {
   var c = getActiveCase();
   var statusBadge = document.getElementById("active-case-status-badge");
   var infoSummary = document.getElementById("active-case-info-summary");
-  var lockBanner = document.getElementById("no-active-case-warning-banner");
+  var details = document.getElementById("office-active-details");
+  if (details) { details.open = false; details.hidden = !c; }
 
   if (!c) {
     if (statusBadge) {
-      statusBadge.className = "badge bg-danger fs-6";
-      statusBadge.textContent = "⛔ بدون متقاضی فعال (عملیات قفل)";
+      statusBadge.className = "badge bg-secondary fs-6";
+      statusBadge.textContent = "پرونده‌ای انتخاب نشده";
     }
     if (infoSummary) {
-      infoSummary.textContent = "هیچ متقاضی انتخاب نشده است! پیش از هرگونه عملیات، متقاضی را انتخاب یا ثبت نمایید.";
+      infoSummary.textContent = "";
     }
-    if (lockBanner) lockBanner.style.display = "block";
   } else {
     var grpMeta = APPLICANT_MAIN_GROUPS[c.mainGroup] || APPLICANT_MAIN_GROUPS.LIVESTOCK_POULTRY_FISHERIES;
     var entityLbl = c.entityType === "LEGAL" ? "شخص حقوقی" : (c.entityType === "ORG" ? "سازمان/نهاد" : "شخص حقیقی");
@@ -805,7 +809,6 @@ function updateActiveApplicantBarUI() {
         '<span class="badge bg-light text-secondary border">📍 ' + escapeHtmlCore(c.loc) + '</span>' +
         (c.landParcel ? '<span class="badge bg-light text-primary border">پلاک: ' + escapeHtmlCore(toFa(c.landParcel)) + '</span>' : '');
     }
-    if (lockBanner) lockBanner.style.display = "none";
   }
 }
 function switchMainPane(paneId) {
@@ -828,6 +831,7 @@ function switchMainPane(paneId) {
   }
 
   if (paneId !== "pane-cases" && !confirmCaseDraftExit()) return false;
+    if (!document.getElementById(paneId)) return false;
   var panes = document.querySelectorAll(".sec-pane");
   for (var i = 0; i < panes.length; i++) panes[i].classList.remove("active");
   var target = document.getElementById(paneId);
@@ -847,6 +851,10 @@ function switchMainPane(paneId) {
   for (var j = 0; j < navLinks.length; j++) navLinks[j].classList.remove("active");
   var btn = document.getElementById(mapBtn[paneId]);
   if (btn) btn.classList.add("active");
+    window.dispatchEvent(new CustomEvent('nezam-pane-changed', {detail:paneId}));
+    if (btn && btn.parentElement.scrollWidth > btn.parentElement.clientWidth) {
+        btn.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
 
   if (paneId === "pane-croquis" && typeof window.initCroquisWorkspaceForActiveCase === "function") {
     window.initCroquisWorkspaceForActiveCase();

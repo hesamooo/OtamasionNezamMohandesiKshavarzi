@@ -964,6 +964,12 @@ function doPost(e) {
     finally { otpLock.releaseLock(); }
   }
 
+  if (payload && Object.prototype.hasOwnProperty.call(payload, "officeSmsOutbox")) {
+    if (action !== "sync" || payload.healthCheck !== true) return jsonError_("درخواست نامعتبر است.");
+    try { return createJsonOutput({status:"success", officeSmsOutbox:officeSmsOutbox_(payload)}); }
+    catch (err) { return jsonError_("دسترسی، تنظیمات پنل یا تطبیق پرونده تأیید نشد.", "SMS_OUTBOX_UNAVAILABLE"); }
+  }
+
   // درخواست سلامت، بازخوانی دیتابیس و مشاهده/دریافت فایل‌ها فقط خواندنی‌اند.
   // آن‌ها نباید پشت قفل عملیات نوشتن یا بارگذاری فایل منتظر بمانند.
   try {

@@ -339,7 +339,7 @@
       doc.error = 'قالب قدیمی DOC قابل استخراج مستقیم نیست؛ آن را در Word به DOCX یا PDF تبدیل و دوباره اضافه کن. فایل اصلی همچنان در مخزن نگهداری می‌شود.';
     } else {
       doc.status = 'needs-ai';
-      doc.error = 'فایل در مخزن ذخیره شد. برای خواندن متن و جدول‌ها، روی «خواندن با Gemini» بزن.';
+        doc.error = 'فایل ذخیره شد. برای جست‌وجو، متن بازبینی‌شده را به سند پیوست کنید.';
     }
 
     await putDocument(doc);
@@ -362,56 +362,29 @@
     return doc;
   }
 
-  async function extractWithGemini(id) {
+  async function attachReviewedText(id) {
     var doc = await getDocument(id);
-    if (!doc || !doc.blob) throw new Error('فایل در مخزن پیدا نشد.');
-    if (!confirm('برای خواندن این سند، فایل «' + doc.name + '» به سرویس Google Gemini ارسال می‌شود. ادامه می‌دهی؟')) return false;
-    if (typeof window.getStoredGeminiApiKey !== 'function' || !window.getStoredGeminiApiKey()) {
-      throw new Error('ابتدا کلید Gemini را در بخش دستیار هوشمند تنظیم و اتصال را تست کن.');
-    }
-    if (typeof window.fetchDirectGeminiWithFallback !== 'function') throw new Error('موتور Gemini در دسترس نیست.');
-    var ext = doc.ext;
-    var mime = doc.mime;
-    if (!/^application\/pdf$|^image\/(jpeg|png|webp|bmp)$/.test(mime)) {
-      if (ext === 'pdf') mime = 'application/pdf';
-      else if (ext === 'jpg' || ext === 'jpeg') mime = 'image/jpeg';
-      else if (ext === 'png') mime = 'image/png';
-      else if (ext === 'webp') mime = 'image/webp';
-      else if (ext === 'bmp') mime = 'image/bmp';
-      else throw new Error('قالب این فایل برای استخراج چندرسانه‌ای Gemini پشتیبانی نمی‌شود.');
-    }
-    doc.status = 'processing';
-    await putDocument(doc);
-    renderList();
-
-    var base64 = await fileToBase64(doc.blob);
-    var prompt = [
-      'تو مسئول ثبت دانش حقوقی و فنی یک دفتر خدمات کشاورزی در شهرستان خفر هستی.',
-      'متن سند را با دقت بخوان. همه بندها، شماره مواد و تبصره‌ها، تاریخ ابلاغ، مرجع صادرکننده و جداولی را که قابل خواندن‌اند حفظ کن.',
-      'هیچ ماده، عدد، تاریخ، نام مرجع یا حکم قانونی را حدس نزن. بخش ناخوانا را با [ناخوانا] علامت بزن.',
-      'خروجی فقط متن ساختاریافته فارسی باشد؛ ابتدا عنوان/مرجع/تاریخ در صورت وجود، سپس متن با سرفصل‌ها و شماره صفحات/مواد، و در پایان خلاصه کوتاه و کلیدواژه‌ها.',
-      'برای بازیابی بعدی، متن را تا حد امکان کامل استخراج کن؛ از خلاصه‌سازی شدید خودداری کن.',
-      'نام فایل: ' + doc.name,
-      'دسته ثبت‌شده: ' + doc.category,
-      'مرجع واردشده: ' + (doc.issuer || 'مشخص نشده'),
-      'تاریخ اثربخشی واردشده: ' + (doc.effectiveDate || 'مشخص نشده')
-    ].join('\n');
+    if (!doc) throw new Error('سند در مخزن پیدا نشد.');
+    var output = await new Promise(function (resolve) {
+      var dialog = document.createElement('dialog');
+      dialog.className = 'desk-review';
+      dialog.innerHTML = '<form method="dialog"><strong></strong><p>متن استخراج‌شده را با اصل سند تطبیق دهید و اطلاعات شخصی را حذف کنید. متن برای جست‌وجوی دفتر در Drive هم ذخیره خواهد شد.</p>' +
+        '<textarea class="form-control" rows="10" aria-label="متن بازبینی‌شده" maxlength="400000" required></textarea>' +
+        '<div class="desk-links"><button class="btn btn-success" value="save">تأیید و ذخیره متن</button><button class="btn btn-light" value="cancel" formnovalidate>انصراف</button></div></form>';
+      dialog.querySelector('strong').textContent = doc.name;
+      dialog.addEventListener('close', function () {
+        resolve(dialog.returnValue === 'save' ? dialog.querySelector('textarea').value.trim() : '');
+        dialog.remove();
+      }, {once:true});
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    if (!output) return false;
     try {
-      var key = window.getStoredGeminiApiKey();
-      var model = typeof window.getStoredGeminiModel === 'function' ? window.getStoredGeminiModel() : '';
-      var generated = await window.fetchDirectGeminiWithFallback(key, {
-        contents: [{ parts: [{ inlineData: { mimeType: mime, data: base64 } }, { text: prompt }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 12000 }
-      }, model);
-      var parts = generated && generated.data && generated.data.candidates &&
-        generated.data.candidates[0] && generated.data.candidates[0].content &&
-        generated.data.candidates[0].content.parts || [];
-      var output = parts.map(function (p) { return p && p.text ? p.text : ''; }).filter(Boolean).join('\n').trim();
-      if (!output) throw new Error('Gemini متن قابل ذخیره‌ای برنگرداند.');
       splitAndPrepare(doc, output);
       doc.status = 'indexed';
-      doc.extractionModel = generated.usedModel || model;
-      doc.extractionNote = 'متن با مدل هوش مصنوعی استخراج شده و باید با سند اصلی تطبیق داده شود؛ به‌خصوص اعداد و مواد قانونی.';
+      doc.extractionModel = 'manual';
+      doc.extractionNote = 'متن واردشده با تأیید کاربر دفتر';
       doc.error = '';
       await putDocument(doc);
       try {
@@ -646,7 +619,7 @@
       }
       host.innerHTML = docs.map(function (d) {
         var action = d.status === 'needs-ai'
-          ? '<button type="button" data-kv-action="extract" data-kv-id="' + esc(d.id) + '">خواندن با Gemini</button>'
+          ? '<button type="button" data-kv-action="extract" data-kv-id="' + esc(d.id) + '">پیوست متن بازبینی‌شده</button>'
           : '';
         var cloudLabel = d.driveStatus === 'saved'
           ? '<span class="kv-status ok">اصل فایل در Google Drive ذخیره شد</span>'
@@ -697,7 +670,7 @@
         var indexed = docs.filter(function (d) { return d.status === 'indexed'; }).length;
         var pending = docs.filter(function (d) { return d.status === 'needs-ai' || d.status === 'unsupported'; });
         var note = indexed === 0
-          ? 'هیچ سندی هنوز قابل جستجو نیست. ' + (pending.length ? 'از فهرست پایین، PDF/تصویر را با «خواندن با Gemini» استخراج کن و فایل DOC را به DOCX یا PDF تبدیل کن.' : 'ابتدا سند یا متن قابل جستجو به مخزن اضافه کن.')
+          ? 'هیچ سندی هنوز قابل جستجو نیست. ' + (pending.length ? 'از فهرست پایین، PDF/تصویر را با «پیوست متن بازبینی‌شده» تکمیل کن و فایل DOC را به DOCX یا PDF تبدیل کن.' : 'ابتدا سند یا متن قابل جستجو به مخزن اضافه کن.')
           : 'سند قابل جستجو وجود دارد، اما برای این عبارت قطعه مرتبطی پیدا نشد. موضوع را با کلمات کوتاه‌تر، عنوان فعالیت یا شماره ماده امتحان کن.';
         host.innerHTML = '<div class="kv-search-result">' + esc(note) + '</div>';
         return;
@@ -761,7 +734,7 @@
     panel.innerHTML =
       '<div class="kv-head"><div><b>📚 مخزن دانش دفتر ۶۳۶</b><small id="nezam636-kv-stats">در حال آماده‌سازی مخزن متصل به Google Drive...</small></div><button type="button" id="nezam636-kv-close">بستن ✕</button></div>' +
       '<div class="kv-body">' +
-      '<div class="alert alert-info small">این بخش مانند دفترچه منبع‌محور کار می‌کند: هر سند باید «قابل جستجو» باشد؛ PDF و تصویر پس از تأیید، با Gemini استخراج می‌شوند. پاسخ دستیار با قطعه‌های مرتبط از همین اسناد ساخته می‌شود و نام منبع را نشان می‌دهد. فایل اصلی در Google Drive و متن جستجو در پشتیبان اتوماسیون قرار می‌گیرد.</div>' +
+      '<div class="alert alert-info small">فایل اصلی در Google Drive ذخیره می‌شود. برای PDF و تصویر، متن را پس از تطبیق با اصل سند پیوست کنید. نام سند و بخش بازیابی‌شده کنار نتیجه جست‌وجو می‌آیند.</div>' +
       '<div class="kv-search"><label for="nezam636-kv-search-q">آزمایش جستجوی مخزن؛ همین سؤال را اینجا امتحان کن</label><div class="kv-search-row"><input id="nezam636-kv-search-q" placeholder="مثلاً حداقل مساحت زمین برای دامداری چقدر است؟"><button type="button" class="kv-primary" id="nezam636-kv-search-btn">جستجو در اسناد</button></div><div id="nezam636-kv-search-results" aria-live="polite"></div></div>' +
       '<div class="kv-form">' +
       '<div><label for="nezam636-kv-category">دسته سند</label><select id="nezam636-kv-category"><option>قوانین و مقررات</option><option>گلخانه</option><option>دامداری و شیلات</option><option>گیاه‌پزشکی</option><option>بخشنامه و دستورالعمل</option><option>ضوابط صدور مجوز</option><option>کشاورزی و فنی</option><option>نقشه و امور اراضی</option><option>مکاتبات و الگوها</option><option>عمومی</option></select></div>' +
@@ -842,8 +815,8 @@
       if (action === 'extract') {
         button.disabled = true;
         button.textContent = 'در حال خواندن...';
-        await extractWithGemini(id);
-        toast('متن سند استخراج و وارد فهرست جستجو شد.');
+          if (await attachReviewedText(id)) toast('متن سند به فهرست جست‌وجو اضافه شد.');
+          else renderList();
       } else if (action === 'retry') {
         var retryDoc = await getDocument(id);
         if (!retryDoc || !retryDoc.blob) throw new Error('فایل اصلی در این مرورگر موجود نیست؛ آن را از رایانه دوباره انتخاب کن.');

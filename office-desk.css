@@ -1,0 +1,83 @@
+/* Shared office actions and two-column workspaces */
+.desk-grid,.desk-head,.desk-links {gap:12px}
+.desk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;margin-bottom:16px}
+.desk-grid>*{min-width:0}
+.desk-head,.desk-links{display:flex;align-items:center;flex-wrap:wrap}
+.desk-head{justify-content:space-between;margin-bottom:16px;border-bottom:1px solid #d5e5dd;padding:12px 0}
+.desk-head h2,#pane-ai h3,#sms-composer h3{font-weight:800;color:#164c3e;line-height:1.75;font-size:1.1rem;margin:0 0 6px}
+.desk-head h2{font-size:1.32rem}
+.desk-head p,.desk-note,.desk-status,#sms-history{font-size:.84rem;line-height:1.9;margin:6px 0;color:#455f57}
+.desk-status:not(:empty){border-inline-start:3px solid #30825b;padding:6px 12px;background:#eef8f3;border-radius:6px;color:#164c3e}
+.desk-links{margin:12px 0;gap:8px}
+.desk-links :is(button,a),.desk-grid :is(button,a),.desk-grid summary,.desk-review button{font:inherit;font-size:.86rem;font-weight:650;cursor:pointer;min-height:40px}
+.desk-grid label,.desk-review label{display:block;color:#264c40;margin:12px 0 5px;font-weight:650;font-size:.88rem}
+.desk-grid textarea,.desk-review textarea{font:inherit;font-size:.94rem;line-height:1.95;resize:vertical;min-height:105px;white-space:pre-wrap}
+.desk-grid :is(input,textarea,select){max-width:100%;min-width:0}
+.desk-grid details{padding:10px 0;border-top:1px solid #e1ece7}
+.desk-grid summary{color:#176447;padding:8px}
+.desk-nav{background:white;border:1px solid #dae7e2;border-radius:14px;padding:7px;margin:0 0 16px}
+.desk-nav a{border-radius:8px;color:#195c46;padding:9px 15px;text-decoration:none}
+.desk-nav a:hover,.desk-nav a:focus-visible{background:#e5f4ed}
+#office-sms,#sms-composer,#office-tasks,#nezam-safety-panel,#office-settings,#office-management-calendar,#office-section-groups{scroll-margin-top:145px}
+#sms-checklist,#dots-options:not(:empty){background:#f4f8f6;padding:12px;border-radius:10px;overflow:auto;max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#sms-checklist,#dots-options) label{font-weight:500;cursor:pointer;line-height:1.9;padding:5px;border-bottom:1px solid #e1ece7}
+:is(#sms-checklist,#dots-options) input{width:18px;height:18px;vertical-align:middle;accent-color:#167448}
+.desk-review{width:min(94vw,640px);border:0;border-radius:16px;padding:22px;direction:rtl}
+.desk-review::backdrop{background:#102e27a8}
+body :is(.desk-grid,.desk-links) [hidden]{display:none!important}
+#pane-dashboard .office-list .table-responsive{max-height:min(46vh,460px);overflow:auto}
+#pane-dashboard .office-list thead{position:sticky;top:0;background:#f4f8f6;z-index:1}
+#pane-dashboard .office-list .table{margin:0}
+@media(max-width:850px){
+  .desk-grid{grid-template-columns:minmax(0,1fr)}
+  .desk-links :is(button,a){flex:1 1 auto;text-align:center}
+  .desk-grid .form-control,.desk-grid .form-select{font-size:16px}
+  .desk-grid .card-clean{padding:14px}
+  .desk-head{padding-inline:6px}
+  .desk-nav{gap:4px}
+  .desk-nav a{padding:8px}
+}
+/* Keep the case selector in reach without duplicating dossier information. */
+body header.top-hero-bar{padding:10px 24px!important;margin-bottom:0!important}
+body header.top-hero-bar>div{align-items:center!important;gap:12px!important;min-height:44px!important}
+body header.top-hero-bar>div>div:first-child{flex:1 1 320px;min-width:0;gap:10px!important}
+body #ui-hero-office{font-size:1.04rem!important;line-height:1.6!important}
+body #office-top-tools{width:auto!important;gap:6px!important}
+body #office-top-tools .btn{width:auto!important;font-size:.78rem!important;min-height:34px!important}
+body #office-top-tools #gdrive-status-btn{max-width:330px;white-space:normal!important}
+body .active-applicant-ContextBar{position:relative!important;top:auto!important;margin:0!important;padding:8px 24px!important}
+body .active-applicant-ContextBar>div:first-child{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:8px!important;justify-content:space-between!important}
+body .active-applicant-ContextBar>div:first-child>div{display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap!important}
+body #global-case-selector{flex:1 1 260px!important;min-width:0!important}
+body #office-active-details{position:relative;font-size:.82rem}
+body #office-active-details[hidden]{display:none!important}
+#office-active-details summary{cursor:pointer;color:#166347;padding:4px}
+body #office-active-details #active-case-info-summary{position:absolute;background:white;inset-inline-start:0;width:min(410px,85vw);top:100%;border:1px solid #d5e5dd;border-radius:12px;padding:14px;box-shadow:0 12px 32px #123d3426;z-index:100}
+body #active-case-status-badge{font-size:.84rem!important}
+body .toast-msg{max-width:min(400px,90vw);pointer-events:none}
+body #pane-dashboard .office-shortcuts{display:none!important}
+@media(min-width:992px){
+ body nav.app-navbar{position:sticky!important;top:0!important;height:100dvh!important;max-height:100dvh!important;overflow-y:auto!important}
+}
+@media(max-width:991px){
+ body header.top-hero-bar,body .active-applicant-ContextBar{padding:8px 12px!important}
+ body #office-top-tools{width:100%!important;justify-content:flex-start!important}
+ body #office-top-tools #gdrive-status-btn{max-width:none;flex:1}
+ body #office-top-tools .px-3,body #ui-hero-org{display:none!important}
+ body .active-applicant-ContextBar>div:first-child>div:last-child{flex:1 1 100%!important}
+ body #office-active-details #active-case-info-summary{position:static;width:auto}
+ body #office-active-details[open]{flex:1 1 100%}
+ body nav.app-navbar{top:0!important;position:sticky!important}
+ body #global-case-selector{max-width:none!important}
+}
+@media(max-width:620px){
+ body header.top-hero-bar>div{gap:6px!important}
+ body #office-top-tools .btn{font-size:.72rem!important;min-height:32px!important;padding:5px 8px!important}
+ body #office-top-tools #gdrive-status-btn{flex:1 1 100%}
+ body #office-top-tools #gdrive-restore-btn,body #office-top-tools .nezam-windows-export-btn{display:none!important}
+ body .active-applicant-ContextBar>div:first-child>div:last-child>.btn{flex:1 1 auto}
+ body #global-case-selector{flex:1 1 100%!important}
+ body .active-applicant-ContextBar>div:first-child>div:first-child:has(#office-active-details[hidden]){display:none!important}
+ body .active-applicant-ContextBar>div:first-child>div:first-child{max-width:100%}
+ body #active-case-status-badge{overflow:hidden;text-overflow:ellipsis;max-width:72vw}
+}

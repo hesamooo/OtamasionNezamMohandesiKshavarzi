@@ -82,15 +82,6 @@
         if (inq[key] !== 'OK') inquiryPending++;
       });
     });
-    var groups = [
-      { key: 'GREENHOUSE_MUSHROOM', label: 'گلخانه و قارچ' },
-      { key: 'LIVESTOCK_POULTRY_FISHERIES', label: 'دام، طیور و شیلات' },
-      { key: 'CLINIC_PHARMACY', label: 'کلینیک و داروخانه' }
-    ];
-    var groupCounts = groups.map(function (g) {
-      return { label: g.label, count: cases.filter(function (c) { return c && c.mainGroup === g.key; }).length };
-    });
-    var maxCount = Math.max(1, cases.length);
     // فقط شاخص‌های تکمیلی نمایش داده می‌شوند؛ تعداد پرونده و پیگیری باز در پیشخوان اصلی وجود دارد.
     var metrics = [
       { label: 'پیگیری‌های عقب‌افتاده', value: overdue.length },
@@ -100,35 +91,11 @@
     metrics.forEach(function (m) {
       html += '<div class="col-6 col-md-6"><div class="nezam-op-stat"><small>' + m.label + '</small><b>' + fa(m.value) + '</b></div></div>';
     });
-    html += '</div><div class="row g-2"><div class="col-md-6"><div class="small fw-bold text-success mb-2">ترکیب پرونده‌ها در سه گروه تخصصی</div>';
-    groupCounts.forEach(function (g) {
-      html += '<div class="nezam-op-group"><span style="min-width:116px">' + g.label + '</span><div class="nezam-op-track"><i style="width:' + Math.round((g.count / maxCount) * 100) + '%"></i></div><b>' + fa(g.count) + '</b></div>';
-    });
-    html += '</div>';
-    html += '<div class="col-md-6"><div class="small fw-bold text-success mb-2">کارمند هوشمند؛ ابزارهای آماده اقدام</div>';
-    html += '<button class="nezam-ai-action" type="button" data-nezam-ai-action="review">🔎 <span>ارزیابی نقص‌ها و وضعیت پرونده فعال</span></button>';
-    html += '<button class="nezam-ai-action" type="button" data-nezam-ai-action="letter">✉️ <span>تهیه پیش‌نویس نامه رسمی برای پرونده فعال</span></button>';
-    html += '<button class="nezam-ai-action" type="button" data-nezam-ai-action="tasks">📋 <span>اولویت‌بندی پیگیری‌های باز مرکز</span></button>';
-    html += '<button class="nezam-ai-action" type="button" data-nezam-ai-action="regulations">⚖️ <span>بررسی ضوابط مرتبط با طرح پرونده</span></button>';
-    html += '<div class="small text-muted mt-2">این ابزارها فقط پیشنهاد و پیش‌نویس می‌سازند؛ هیچ نامه یا تغییری را بدون اقدام شما ثبت نمی‌کنند.</div></div></div>';
+    html += '</div><div class="desk-links">' +
+      '<button type="button" class="btn btn-success" onclick="switchMainPane(\'pane-office\')">تقویم و پیگیری‌ها</button>' +
+      '<button type="button" class="btn btn-outline-success" onclick="NezamSms.open()">پیامک دفتر</button>' +
+      '<button type="button" class="btn btn-outline-success" onclick="switchMainPane(\'pane-ai\')">بررسی با Dots</button></div>';
     host.innerHTML = html;
-  }
-
-  function insertOperationsDashboard() {
-    var pane = byId('pane-dashboard');
-    var anchor = pane && pane.querySelector('.workflow-law-strip');
-    if (!pane || !anchor || byId('nezam-ops-suite')) return;
-    var card = document.createElement('section');
-    card.id = 'nezam-ops-suite';
-    card.className = 'card-clean mb-3';
-    card.innerHTML = '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 pb-2 border-bottom"><strong class="text-success">📊 داشبورد مدیریتی و پایش عملیات</strong><span class="badge bg-light text-dark border">محاسبه از داده‌های ثبت‌شده</span></div><div id="nezam-ops-live"></div>';
-    anchor.insertAdjacentElement('afterend', card);
-    var holder = byId('nezam-ops-live');
-    if (holder) {
-      holder.id = 'nezam-ops-suite';
-      card.id = 'nezam-ops-suite-card';
-    }
-    renderOperationsDashboard();
   }
 
   function diagnoseData() {
@@ -202,6 +169,7 @@
       '<div class="nezam-safety-row"><span class="small text-muted">آخرین ذخیره تأییدشده</span><b id="nezam-last-cloud-sync" class="small">در حال بررسی...</b></div>' +
       '<div class="d-flex flex-wrap gap-2 mt-3">' +
         '<button type="button" class="btn btn-sm btn-primary" id="nezam-refresh-drive-btn">🔄 بازخوانی از Google Drive</button>' +
+      '<button type="button" class="btn btn-sm btn-success" onclick="window.syncAllDataToDrive(true)">ذخیره در Drive</button>' +
         '<button type="button" class="btn btn-sm btn-outline-secondary" id="nezam-refresh-health-btn">بررسی سلامت اطلاعات</button>' +
       '</div>' +
       '<div class="small text-muted mt-2">نسخه مرجع پرونده‌ها و نامه‌ها و همچنین فایل‌های پیوست در Google Drive نگهداری می‌شوند.</div>';
@@ -212,83 +180,6 @@
     });
     byId('nezam-refresh-health-btn').addEventListener('click', refreshSafetyPanel);
     refreshSafetyPanel();
-  }
-
-  function insertAiContextControl() {
-    var history = byId('ai-chat-history');
-    if (!history || byId('ai-case-context-box')) return;
-    var box = document.createElement('label');
-    box.id = 'ai-case-context-box';
-    box.innerHTML =
-      '<input type="checkbox" id="ai-case-context-toggle">' +
-      '<span><b>استفاده از خلاصه پرونده فعال در پاسخ هوش مصنوعی</b><span class="ai-context-warning">در صورت فعال‌سازی، نام متقاضی، عنوان طرح، مساحت/ظرفیت و وضعیت استعلام‌ها به Gemini ارسال می‌شود؛ کدملی و تلفن ارسال نمی‌شود. پیش‌فرض خاموش است.</span></span>';
-    history.parentNode.insertBefore(box, history);
-  }
-
-  function buildAiCaseContext() {
-    var active = typeof window.getActiveCase === 'function' ? window.getActiveCase() : null;
-    if (!active) return 'پرونده فعالی انتخاب نشده است.';
-    var inq = active.inquiries || {};
-    var statusMap = { OK: 'موافقت', WAIT: 'در انتظار', NO: 'مخالفت', REVIEW: 'نیازمند بررسی' };
-    var inquiryLines = Object.keys(inq).map(function (key) {
-      return key + ': ' + (statusMap[inq[key]] || String(inq[key] || 'ثبت نشده'));
-    });
-    var group = groupInfo(active.mainGroup).label;
-    var relatedTasks = (Array.isArray(window.tasksDB) ? window.tasksDB : []).filter(function (t) {
-      return t && (t.caseId === active.id || (active.name && String(t.title || '').indexOf(active.name) !== -1)) && t.status !== 'انجام شده';
-    }).slice(0, 8).map(function (t) {
-      return '- ' + t.title + (t.due ? '، سررسید: ' + t.due : '') + '، وضعیت: ' + (t.status || 'نامشخص');
-    });
-    return [
-      'شماره پرونده: ' + (active.code || 'ثبت نشده'),
-      'نام متقاضی: ' + (active.name || 'ثبت نشده'),
-      'گروه تخصصی: ' + group,
-      'موضوع طرح: ' + (active.project || 'ثبت نشده'),
-      'ظرفیت: ' + (active.cap || 'ثبت نشده'),
-      'مساحت زمین: ' + (active.land || 'ثبت نشده'),
-      'پلاک ثبتی زمین: ' + (active.landParcel || 'ثبت نشده'),
-      'موقعیت: ' + (active.loc || 'ثبت نشده'),
-      'وضعیت پرونده: ' + (active.caseStatus || 'نامشخص'),
-      'استعلام‌ها: ' + (inquiryLines.length ? inquiryLines.join('؛ ') : 'هنوز اطلاعاتی ثبت نشده'),
-      'نقشه‌های کروکی: ' + ((active.croquisMaps || []).length),
-      'پیگیری‌های باز مرتبط: ' + (relatedTasks.length ? relatedTasks.join('\n') : 'موردی ثبت نشده'),
-      'تذکر: این خلاصه فقط داده‌های ثبت‌شده سامانه است و جایگزین مدرک یا ضابطه قانونی نیست.'
-    ].join('\n');
-  }
-  window.buildNezam636AIContext = buildAiCaseContext;
-
-  function runAiEmployeeAction(action) {
-    var prompts = {
-      review: 'پرونده فعال را از نظر کامل بودن اطلاعات، وضعیت هفت استعلام، نقشه و پیگیری‌های باز بررسی کن. فقط موارد ناقص و گام بعدی پیشنهادی را فهرست کن؛ هیچ داده‌ای را تغییر نده.',
-      letter: 'بر اساس اطلاعات پرونده فعال، پیش‌نویس یک نامه اداری رسمی و قابل ویرایش برای ادامه فرایند تهیه کن. گیرنده و موضوع نامعلوم را داخل کروشه مشخص کن و هیچ شماره یا تاریخ ساختگی نساز.',
-      tasks: 'پیگیری‌های باز مرکز را با توجه به سررسید و وضعیت مرتب کن. موارد عقب‌افتاده را جدا کن و برای هر مورد اقدام بعدی کوتاه پیشنهاد بده.',
-      regulations: 'ضوابط و مقررات جاری مرتبط با موضوع پرونده فعال را بررسی کن. فقط به مقررات معتبر و به‌روز استناد کن، نام و تاریخ منبع را بیاور و موارد نامطمئن را صریح مشخص کن.'
-    };
-    var prompt = prompts[action];
-    if (!prompt) return;
-    if (typeof window.switchMainPane === 'function') window.switchMainPane('pane-ai');
-    var toggle = byId('ai-case-context-toggle');
-    var contextNeeded = action === 'review' || action === 'letter' || action === 'regulations';
-    if (toggle && contextNeeded && !toggle.checked) {
-      var approvedShare = confirm('برای این اقدام، خلاصه پرونده فعال (بدون کدملی و تلفن) به سرویس Gemini ارسال شود؟');
-      if (approvedShare) toggle.checked = true;
-    }
-    var input = byId('ai-chat-input');
-    if (input) {
-      input.value = prompt;
-      if (typeof window.aiSendChatMessage === 'function') window.aiSendChatMessage();
-      else notify('بخش دستیار هوشمند هنوز آماده نشده است.', true);
-    }
-  }
-
-  function bindDashboardActions() {
-    var host = byId('nezam-ops-suite');
-    if (!host || host.dataset.bound === '1') return;
-    host.dataset.bound = '1';
-    host.addEventListener('click', function (event) {
-      var btn = event.target.closest('[data-nezam-ai-action]');
-      if (btn) runAiEmployeeAction(btn.getAttribute('data-nezam-ai-action'));
-    });
   }
 
   function installRefreshHooks() {
@@ -307,10 +198,7 @@
 
   function init() {
     addStyles();
-    insertOperationsDashboard();
     insertSafetyPanel();
-    insertAiContextControl();
-    bindDashboardActions();
     installRefreshHooks();
     renderOperationsDashboard();
     refreshSafetyPanel();

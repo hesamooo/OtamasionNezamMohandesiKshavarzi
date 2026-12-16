@@ -168,6 +168,9 @@
         }
         var draft=preview(r,c);
         if(draft) entry.append(button('پیش‌نمایش پیامک',function(){previewBox.value=draft;previewBox.hidden=false;previewBox.focus();previewBox.select();}));
+        if(draft && root.NezamSms) entry.append(button('ویرایش و ارسال',function(){
+          if(preview(r,c)===draft)root.NezamSms.open(r.caseId,draft);
+        }));
         list.append(entry);
       });
       agenda.append(list);

@@ -1,52 +1,5 @@
-// Windows Script Host Guard: Prevents error if user double-clicks the .js file directly in Windows Explorer
-if (typeof WScript !== 'undefined') {
-  try {
-    var sh = new ActiveXObject('WScript.Shell');
-    sh.Run('index.html');
-  } catch (e) {}
-  WScript.Quit();
-}
-
-/* ==========================================================================
-   NEZAM AI ASSISTANT MODULE v28.0 (MULTI-MODEL + PDF/KML/KMZ/GPX/CAD + LTR UTM)
-   سامانه هوشمند و دستیار فنی مرکز خدمات کشاورزی ۶۳۶ خفر:
-   ۱. استعلام زنده لیست مدل‌های فعال حساب کاربر از سرور گوگل (ModelService.ListModels)
-   ۲. پشتیبانی کامل از کلیدهای نسل جدید (AQ.) و کلیدهای کلاسیک (AIza)
-   ۳. خوانش هوشمند تصاویر، اسناد PDF و فایل‌های نقشه‌برداری (KML, KMZ, GPX, AutoCAD DXF/DWG)
-   ۴. استخراج استاندارد مختصات UTM با فرمت چپ‌به‌راست: X,Y,Z,Zone (پیش‌فرض زون 39)
-   ۵. خلبان خودکار تشکیل پرونده و سازگاری ۱۰۰٪ با GitHub Pages و حالت آفلاین
-   ========================================================================== */
-
-// فهرست اولیه مدل‌ها (به محض اتصال کلید، با لیست واقعی سرور گوگل به‌روزرسانی می‌شود)
-var GEMINI_AVAILABLE_MODELS = [
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (پیشنهادی)' },
-  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (پایدار)' },
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (سازگاری)' }
-];
-
-var aiOnlineStatus = {
-  isOnline: false,
-  model: getStoredGeminiModel(),
-  searchGrounding: true,
-  checked: false,
-  userKeyActive: false,
-};
-
-var aiPendingImageBase64 = null;
-var aiPendingImageMime = 'image/jpeg';
-var aiPendingFileName = '';
-var aiPendingFileExt = '';
-var aiPendingParsedGisData = null;
-var aiChatHistoryBuffer = [];
-
-// تشخیص اجرا روی GitHub Pages یا فایل محلی (بدون سرور بک‌اند Node.js)
-function isStaticHostEnvironment() {
-  var host = (window.location && window.location.hostname) ? window.location.hostname.toLowerCase() : '';
-  var proto = (window.location && window.location.protocol) ? window.location.protocol : '';
-  return proto === 'file:' || host.indexOf('github.io') !== -1 || host.indexOf('pages.dev') !== -1 || host.indexOf('netlify.app') !== -1;
-}
-
-// تبدیل ارقام فارسی و عربی به انگلیسی (برای مختصات چپ‌به‌راست)
+// Local document tools and reviewed handoff to the office's Dot. No API credentials.
+'use strict';
 function toEnglishDigits(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -54,173 +7,6 @@ function toEnglishDigits(str) {
     .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
 }
 
-// مدیریت مدل انتخابی کاربر در حافظه محلی
-function getStoredGeminiModel() {
-  try {
-    var saved = (localStorage.getItem('nezam_gemini_model') || '').trim().replace(/^models\//, '');
-    // مدل‌های خاموش‌شده یا مقدار خالی به مدل پایدار جدید منتقل می‌شوند.
-    if (!saved || saved === 'gemini-2.0-flash' || saved.indexOf('1.5-flash-8b') !== -1) {
-      return 'gemini-3.8-flash';
-    }
-    return saved;
-  } catch (e) {
-    return 'gemini-3.8-flash';
-  }
-}
-
-function setStoredGeminiModel(modelId) {
-  try {
-    if (modelId && modelId.trim()) {
-      var cleanModel = modelId.trim().replace(/^models\//, '');
-      localStorage.setItem('nezam_gemini_model', cleanModel);
-      aiOnlineStatus.model = cleanModel;
-      syncOcrUploadControlsUI();
-    }
-  } catch (e) {}
-}
-
-function getModelDisplayLabel(modelId) {
-  var cleanId = (modelId || '').replace(/^models\//, '');
-  for (var i = 0; i < GEMINI_AVAILABLE_MODELS.length; i++) {
-    if (GEMINI_AVAILABLE_MODELS[i].id === cleanId) {
-      return GEMINI_AVAILABLE_MODELS[i].label;
-    }
-  }
-  return cleanId;
-}
-
-// تغییر مدل توسط کاربر از طریق منوی کشویی
-window.changeGeminiModel = function (modelId) {
-  var sel = document.getElementById('gemini-model-select');
-  var chosen = modelId || (sel ? sel.value : 'gemini-3.8-flash');
-  setStoredGeminiModel(chosen);
-  updateAiBadgeStatus(aiOnlineStatus.isOnline);
-  syncOcrUploadControlsUI();
-  if (typeof showToastMsg === 'function') {
-    showToastMsg('🤖 مدل هوش مصنوعی روی ' + chosen + ' تنظیم شد.');
-  }
-};
-
-// ارتقای خودکار کادر آپلود فایل (افزودن فرمت‌های PDF, KML, KMZ, GPX, DXF, DWG) و چپ‌به‌راست کردن کادر UTM
-function syncOcrUploadControlsUI() {
-  var activeModel = aiOnlineStatus.model || getStoredGeminiModel();
-
-  // ۱. تنظیم خاصیت accept روی کادر انتخاب فایل برای پذیرش کلیه فرمت‌های مهندسی و اسناد
-  var fileInputs = document.querySelectorAll('input[type="file"]');
-  for (var i = 0; i < fileInputs.length; i++) {
-    var inp = fileInputs[i];
-    var onchangeAttr = inp.getAttribute('onchange') || '';
-    if (onchangeAttr.indexOf('aiHandleImageSelect') !== -1 || inp.id === 'ai-ocr-file-input') {
-      var acceptedFormats = 'image/*,.pdf,.kml,.kmz,.gpx,.dxf,.dwg,.csv,.txt';
-      if (inp.getAttribute('accept') !== acceptedFormats) {
-        inp.setAttribute('accept', acceptedFormats);
-      }
-    }
-  }
-
-  // ۲. به‌روزرسانی متن دکمه خوانش سند با نام مدل انتخابی فعلی
-  var buttons = document.querySelectorAll('button');
-  for (var b = 0; b < buttons.length; b++) {
-    var btn = buttons[b];
-    var onclickAttr = btn.getAttribute('onclick') || '';
-    if (onclickAttr.indexOf('aiReadDocumentImagePro') !== -1 && btn.innerHTML.indexOf('⏳') === -1) {
-      btn.innerHTML = '🔍 تحلیل و خوانش فایل / سند با ' + escapeHtml(activeModel);
-    }
-  }
-
-  // ۳. تضمین نوشتار چپ‌به‌راست (LTR) برای کادر مختصات UTM در فرم پرونده
-  var utmEl = document.getElementById('c-utm');
-  if (utmEl) {
-    utmEl.setAttribute('dir', 'ltr');
-    utmEl.style.direction = 'ltr';
-    utmEl.style.textAlign = 'left';
-    utmEl.style.unicodeBidi = 'plaintext';
-    utmEl.style.fontFamily = 'Consolas, Monaco, monospace';
-    if (!utmEl.getAttribute('placeholder') || utmEl.getAttribute('placeholder').indexOf('Zone') === -1) {
-      utmEl.setAttribute('placeholder', 'X,Y,Z,Zone (Example: 645120.50,3198450.20,1150,39)');
-    }
-  }
-}
-
-// ایجاد یا همگام‌سازی خودکار منوی انتخاب مدل در رابط کاربری
-function ensureGeminiModelSelectorUI() {
-  syncOcrUploadControlsUI();
-  var existingSelect = document.getElementById('gemini-model-select');
-  var currentModel = getStoredGeminiModel();
-
-  if (existingSelect) {
-    if (existingSelect.options.length === 0) {
-      populateModelSelectOptions(existingSelect, GEMINI_AVAILABLE_MODELS, currentModel);
-    } else {
-      existingSelect.value = currentModel;
-      if (!existingSelect.value && existingSelect.options.length > 0) {
-        existingSelect.selectedIndex = 0;
-      }
-    }
-    if (!existingSelect.onchange) {
-      existingSelect.onchange = function () {
-        window.changeGeminiModel(this.value);
-      };
-    }
-    return;
-  }
-
-  var keyInput = document.getElementById('gemini-custom-api-key');
-  var statusDesc = document.getElementById('ai-online-status-desc');
-  var targetContainer = keyInput ? (keyInput.closest('.input-group') || keyInput.parentElement) : statusDesc;
-
-  if (targetContainer && targetContainer.parentElement) {
-    var wrapper = document.createElement('div');
-    wrapper.id = 'gemini-model-selector-wrapper';
-    wrapper.className = 'mt-2 mb-2 d-flex align-items-center gap-2 flex-wrap';
-
-    var label = document.createElement('label');
-    label.setAttribute('for', 'gemini-model-select');
-    label.className = 'small fw-bold text-secondary mb-0';
-    label.innerHTML = '🧠 انتخاب نسخه موتور Gemini:';
-
-    var select = document.createElement('select');
-    select.id = 'gemini-model-select';
-    select.className = 'form-select form-select-sm w-auto flex-grow-1';
-    select.style.maxWidth = '380px';
-
-    populateModelSelectOptions(select, GEMINI_AVAILABLE_MODELS, currentModel);
-
-    select.onchange = function () {
-      window.changeGeminiModel(this.value);
-    };
-
-    wrapper.appendChild(label);
-    wrapper.appendChild(select);
-    targetContainer.parentElement.insertBefore(wrapper, targetContainer.nextSibling);
-  }
-}
-
-function populateModelSelectOptions(selectEl, modelsList, selectedId) {
-  if (!selectEl) return;
-  selectEl.innerHTML = '';
-  var foundSelected = false;
-  for (var i = 0; i < modelsList.length; i++) {
-    var opt = document.createElement('option');
-    opt.value = modelsList[i].id;
-    opt.textContent = modelsList[i].label;
-    if (modelsList[i].id === selectedId) {
-      opt.selected = true;
-      foundSelected = true;
-    }
-    selectEl.appendChild(opt);
-  }
-  if (!foundSelected && selectEl.options.length > 0) {
-    selectEl.options[0].selected = true;
-    setStoredGeminiModel(selectEl.options[0].value);
-  }
-}
-
-/* ==========================================================================
-   موتور تبدیل ژئودتیک WGS84 (Lat/Lon) به UTM و نرمال‌ساز چپ‌به‌راست (X,Y,Z,Zone)
-   ========================================================================== */
-
-// تبدیل دقیق مختصات جغرافیایی (عرض و طول جغرافیایی WGS84) به مختصات متریک UTM
 function wgs84LatLonToUtm(latDeg, lonDeg, elevation, forceZone) {
   var lat = parseFloat(latDeg);
   var lon = parseFloat(lonDeg);
@@ -387,42 +173,6 @@ function formatUtmCoordinatesLTR(rawInput, defaultZone) {
   return output.join('\n');
 }
 
-// ادغام خروجی‌های ساختاریافته Gemini با تمام متن‌های OCR و ورودی؛ هر منبع جداگانه بررسی می‌شود.
-function normalizeAiCoordinateData(data,fallbackText){
-  if(typeof data==='string'){try{data=JSON.parse(data);}catch(e){data={fullSummary:data};}}
-  data=data&&typeof data==='object'?data:{};
-  function get(obj,keys){if(!obj||typeof obj!=='object')return undefined;var names=Object.keys(obj);for(var i=0;i<keys.length;i++)for(var j=0;j<names.length;j++)if(names[j].toLowerCase()===keys[i].toLowerCase()&&obj[names[j]]!==''&&obj[names[j]]!==null&&obj[names[j]]!==undefined)return obj[names[j]];return undefined;}
-  var utmKeys=['utmCoordinates','utm_coordinates','utm','utmPoints','utm_points','utmCoords','utmVertices','projectedCoordinates','projected_coordinates','eastingNorthing','easting_northing','coordinateTable','coordinateList'];
-  var geoKeys=['geographicCoordinates','geographic_coordinates','geoCoordinates','geo_coordinates','latLon','latLng','gpsCoordinates','geographicPoints'];
-  var genericKeys=['coordinates','points','vertices','boundaryPoints','parcelCoordinates','landCoordinates','locationCoordinates'];
-  var output=[];
-  function addCandidate(value){if(value===undefined||value===null||value==='')return;var found=formatUtmCoordinatesLTR(value,39);if(found)found.split('\n').forEach(function(line){if(line&&output.indexOf(line)===-1)output.push(line);});}
-  addCandidate(data);
-  utmKeys.forEach(function(key){addCandidate(get(data,[key]));});
-  genericKeys.forEach(function(key){addCandidate(get(data,[key]));});
-  geoKeys.forEach(function(key){addCandidate(get(data,[key]));});
-  addCandidate(fallbackText);
-  ['fullSummary','description','rawText','raw_text','text','extractedText','extracted_text','ocrText','ocr_text','coordinateText'].forEach(function(key){addCandidate(get(data,[key]));});
-  var geoPayload;for(var g=0;g<geoKeys.length&&!geoPayload;g++)geoPayload=get(data,[geoKeys[g]]);
-  var lat=get(data,['latitude','lat']),lon=get(data,['longitude','lon','lng','long']);
-  var geoText='';
-  if(typeof geoPayload==='string')geoText=toEnglishDigits(geoPayload).trim();
-  else if(Array.isArray(geoPayload))geoText=geoPayload.map(function(pt){if(Array.isArray(pt))return pt.join(', ');if(pt&&typeof pt==='object'){var la=get(pt,['latitude','lat']),lo=get(pt,['longitude','lon','lng','long']);return la!==undefined&&lo!==undefined?String(la)+', '+String(lo):JSON.stringify(pt);}return String(pt);}).join('\n');
-  else if(geoPayload&&typeof geoPayload==='object')geoText=JSON.stringify(geoPayload);
-  else if(lat!==undefined&&lon!==undefined)geoText=String(lat)+', '+String(lon);
-  return{utm:output.join('\n'),geographicText:geoText};
-}
-
-// نمایش وضعیت فایل غیرتصویری (PDF, KML, KMZ, GPX, CAD) در کادر پیش‌نمایش
-function parseAiJsonResponse(responseText){
-  var source=String(responseText||'').trim();
-  var cleaned=source.replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/i,'').trim();
-  try{return JSON.parse(cleaned);}catch(e){}
-  var first=cleaned.indexOf('{'),last=cleaned.lastIndexOf('}');
-  if(first>=0&&last>first){try{return JSON.parse(cleaned.slice(first,last+1));}catch(e2){}}
-  return{fullSummary:source,rawText:source};
-}
-
 /* ==========================================================================
    موتورهای خوانش مستقیم فایل‌های نقشه‌برداری: KML, KMZ, GPX, AutoCAD DXF/DWG
    ========================================================================== */
@@ -451,12 +201,16 @@ async function extractKmlTextFromKmzBuffer(arrayBuffer) {
       if (compression === 0) {
         return new TextDecoder('utf-8').decode(compressedData);
       } else if (compression === 8 && typeof DecompressionStream !== 'undefined') {
-        var ds = new DecompressionStream('deflate-raw');
-        var writer = ds.writable.getWriter();
-        writer.write(compressedData);
-        writer.close();
-        var decompressedResp = new Response(ds.readable);
-        return await decompressedResp.text();
+        var reader = new Blob([compressedData]).stream().pipeThrough(ds).getReader();
+        var parts = [], size = 0;
+        for (;;) {
+          var part = await reader.read();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > 5000000) { await reader.cancel(); throw new Error('فایل بزرگ است.'); }
+          parts.push(part.value);
+        }
+        return await new Blob(parts).text();
       }
     }
     offset = dataStart + compressedSize;
@@ -609,33 +363,6 @@ function parseAutoCadContentToUtm(rawTextOrBuffer, ext) {
     }
   }
 
-  // اگر فایل DWG باینری بود یا در کدهای گروهی DXF نقاطی با فرمت متنی وجود داشت
-  if (points.length === 0 && rawTextOrBuffer instanceof ArrayBuffer) {
-    // اسکن باینری IEEE-754 (8-byte double) برای یافتن زوج‌های مختصات UTM زون 39 فارس/خفر
-    var dv = new DataView(rawTextOrBuffer);
-    for (var b = 0; b + 24 <= dv.byteLength; b += 1) {
-      var bx = dv.getFloat64(b, true);
-      var by = dv.getFloat64(b + 8, true);
-      // محدوده UTM استان فارس و خفر: X بین 500,000 تا 800,000 و Y بین 3,000,000 تا 3,450,000
-      if (
-        bx >= 500000 && bx <= 800000 &&
-        by >= 3000000 && by <= 3450000 &&
-        Math.abs(bx - Math.round(bx * 10000) / 10000) < 0.01
-      ) {
-        var bz = dv.getFloat64(b + 16, true);
-        var validZ = (!isNaN(bz) && bz >= 0 && bz <= 4500) ? Math.round(bz * 100) / 100 : 0;
-        points.push({
-          x: Math.round(bx * 100) / 100,
-          y: Math.round(by * 100) / 100,
-          z: validZ,
-          zone: 39
-        });
-        b += 15;
-        if (points.length >= 200) break;
-      }
-    }
-  }
-
   var utmString = formatUtmCoordinatesLTR(points, 39);
   var areaSqm = calculateUtmPolygonAreaSqm(points);
 
@@ -647,932 +374,36 @@ function parseAutoCadContentToUtm(rawTextOrBuffer, ext) {
   };
 }
 
-// ترجمه دقیق خطاهای سرور گوگل به راهنمای فارسی
-function translateGeminiErrorToPersian(errMsg, status) {
-  var msg = String(errMsg || '');
-
-  if (status === 403 || /User location is not supported|location is not supported|PERMISSION_DENIED/i.test(msg)) {
-    return (
-      'محدودیت جغرافیایی یا دسترسی گوگل: لطفاً سرویس <b>DNS شکن (Shecan)</b> یا تغییر آی‌پی خود را بررسی نمایید.' +
-      '<div class="mt-1 small text-muted" dir="ltr">Google Response: ' + escapeHtml(msg) + '</div>'
-    );
-  }
-
-  if (status === 400 && /API_KEY_INVALID|key not valid/i.test(msg)) {
-    return (
-      'کلید وارد شده معتبر نیست. لطفاً مطمئن شوید کلید را به طور کامل و بدون فاصله کپی کرده‌اید.' +
-      '<div class="mt-1 small text-muted" dir="ltr">Google Response: ' + escapeHtml(msg) + '</div>'
-    );
-  }
-
-  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)) {
-    return (
-      'سهمیه این مدل موقتاً پر شده است. از فهرست مدل‌ها یک مدل فعال دیگر مانند <code>gemini-3.6-flash</code> یا <code>gemini-2.5-flash</code> را انتخاب کنید.' +
-      '<div class="mt-1 small text-muted" dir="ltr">Google Response: ' + escapeHtml(msg) + '</div>'
-    );
-  }
-
-  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
-    return (
-      'عدم برقراری ارتباط شبکه با سرور گوگل. لطفاً اتصال اینترنت و DNS شکن/VPN خود را بررسی فرمایید.' +
-      '<div class="mt-1 small text-muted" dir="ltr">Network Error: ' + escapeHtml(msg) + '</div>'
-    );
-  }
-
-  return 'خطای دریافتی از سرور گوگل: <div class="mt-1 small" dir="ltr"><code>' + escapeHtml(msg) + '</code></div>';
-}
-
-// استعلام زنده لیست مدل‌های فعال حساب کاربر از سرور گوگل (ModelService.ListModels)
-async function discoverAccountModelsFromGoogle(apiKey) {
-  var cleanKey = (apiKey || '').trim();
-  if (!cleanKey) return [];
-
-  var endpoints = [
-    'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=' + encodeURIComponent(cleanKey),
-    'https://generativelanguage.googleapis.com/v1/models?pageSize=100&key=' + encodeURIComponent(cleanKey)
-  ];
-
-  for (var e = 0; e < endpoints.length; e++) {
-    try {
-      var resp = await fetch(endpoints[e], {
-        method: 'GET',
-        headers: { 'x-goog-api-key': cleanKey }
-      });
-
-      if (!resp.ok) {
-        resp = await fetch(endpoints[e], { method: 'GET' });
-      }
-
-      if (resp.ok) {
-        var data = await resp.json();
-        if (data && Array.isArray(data.models) && data.models.length > 0) {
-          var discovered = [];
-          for (var i = 0; i < data.models.length; i++) {
-            var m = data.models[i];
-            var methods = m.supportedGenerationMethods || [];
-            var rawName = m.name || '';
-            var shortId = rawName.replace(/^models\//, '');
-
-            if (
-              methods.indexOf('generateContent') !== -1 &&
-              shortId.indexOf('embedding') === -1 &&
-              shortId.indexOf('aqa') === -1 &&
-              shortId.indexOf('imagen') === -1 &&
-              shortId.indexOf('veo') === -1 &&
-              shortId.indexOf('tts') === -1 &&
-              shortId.indexOf('audio') === -1
-            ) {
-              var niceTitle = m.displayName ? (m.displayName + ' [' + shortId + ']') : shortId;
-              discovered.push({
-                id: shortId,
-                label: niceTitle
-              });
-            }
-          }
-
-          if (discovered.length > 0) {
-            discovered.sort(function (a, b) {
-              function getScore(id) {
-                if (id === 'gemini-3.8-flash') return 120;
-                if (id.indexOf('gemini-3.8-flash') === 0) return 118;
-                if (id === 'gemini-3.6-flash') return 112;
-                if (id.indexOf('gemini-3.6-flash') === 0) return 110;
-                if (id.indexOf('gemini-3') === 0) return 100;
-                if (id === 'gemini-2.5-flash') return 88;
-                if (id.indexOf('gemini-2.5-flash') === 0) return 86;
-                if (id === 'gemini-2.5-pro') return 84;
-                if (id.indexOf('gemini-2.5') === 0) return 80;
-                if (id.indexOf('gemini-') === 0) return 50;
-                return 10;
-              }
-              return getScore(b.id) - getScore(a.id);
-            });
-
-            GEMINI_AVAILABLE_MODELS = discovered;
-            var selEl = document.getElementById('gemini-model-select');
-            if (selEl) {
-              populateModelSelectOptions(selEl, GEMINI_AVAILABLE_MODELS, getStoredGeminiModel());
-            }
-            return discovered;
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('ListModels attempt failed for ' + endpoints[e], err);
-    }
-  }
-  return [];
-}
-
-// ارسال درخواست به یک مدل مشخص در هر دو نسخه v1beta و v1
-async function callGeminiModelEndpoint(apiKey, modelName, payload) {
-  var cleanKey = (apiKey || '').trim();
-  var cleanModel = (modelName || 'gemini-3.8-flash').replace(/^models\//, '');
-
-  var apiVersions = ['v1beta', 'v1'];
-  var lastStatus = 0;
-  var lastErrMsg = '';
-
-  for (var v = 0; v < apiVersions.length; v++) {
-    var ver = apiVersions[v];
-    var baseUrl =
-      'https://generativelanguage.googleapis.com/' +
-      ver +
-      '/models/' +
-      encodeURIComponent(cleanModel) +
-      ':generateContent';
-
-    var requestPayload = payload;
-    if (ver === 'v1' && payload && (payload.systemInstruction || (payload.generationConfig && payload.generationConfig.responseMimeType))) {
-      requestPayload = JSON.parse(JSON.stringify(payload));
-      if (requestPayload.systemInstruction) {
-        var sysText = requestPayload.systemInstruction.parts?.[0]?.text || '';
-        if (sysText && requestPayload.contents && requestPayload.contents.length > 0) {
-          requestPayload.contents[0].parts.unshift({ text: sysText + '\n\n' });
-        }
-        delete requestPayload.systemInstruction;
-      }
-      if (requestPayload.generationConfig && requestPayload.generationConfig.responseMimeType) {
-        delete requestPayload.generationConfig.responseMimeType;
-      }
-    }
-
-    try {
-      var resp = await fetch(baseUrl + '?key=' + encodeURIComponent(cleanKey), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': cleanKey,
-        },
-        body: JSON.stringify(requestPayload),
-      });
-
-      if (resp.ok) {
-        return { ok: true, data: await resp.json(), status: 200, usedVersion: ver };
-      }
-
-      var errData = await resp.json().catch(function () { return {}; });
-      var rawMsg = (errData && errData.error && errData.error.message) ? errData.error.message : ('HTTP ' + resp.status);
-      lastStatus = resp.status;
-      lastErrMsg = rawMsg;
-
-      if (resp.status !== 404 && !/not found/i.test(rawMsg)) {
-        return { ok: false, status: resp.status, errorMessage: rawMsg };
-      }
-    } catch (netErr) {
-      try {
-        var respSimple = await fetch(baseUrl + '?key=' + encodeURIComponent(cleanKey), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestPayload),
-        });
-        if (respSimple.ok) {
-          return { ok: true, data: await respSimple.json(), status: 200, usedVersion: ver };
-        }
-        var errDataS = await respSimple.json().catch(function () { return {}; });
-        lastStatus = respSimple.status;
-        lastErrMsg = (errDataS && errDataS.error && errDataS.error.message) ? errDataS.error.message : ('HTTP ' + respSimple.status);
-      } catch (innerErr) {
-        lastStatus = 0;
-        lastErrMsg = innerErr.message || String(innerErr);
-      }
-    }
-  }
-
-  return { ok: false, status: lastStatus, errorMessage: lastErrMsg };
-}
-
-// ارسال هوشمند درخواست به گوگل با Fallback خودکار
-async function fetchDirectGeminiWithFallback(apiKey, payload, preferredModel) {
-  if (GEMINI_AVAILABLE_MODELS.length <= 3) {
-    await discoverAccountModelsFromGoogle(apiKey);
-  }
-
-  var primaryModel = (preferredModel || getStoredGeminiModel() || 'gemini-3.8-flash').replace(/^models\//, '');
-  var candidateModels = [primaryModel];
-
-  for (var i = 0; i < GEMINI_AVAILABLE_MODELS.length; i++) {
-    var mId = GEMINI_AVAILABLE_MODELS[i].id;
-    if (candidateModels.indexOf(mId) === -1) {
-      candidateModels.push(mId);
-    }
-  }
-
-  var primaryError = null;
-
-  for (var idx = 0; idx < candidateModels.length; idx++) {
-    var modelToTry = candidateModels[idx];
-    var res = await callGeminiModelEndpoint(apiKey, modelToTry, payload);
-
-    if (res.ok) {
-      return {
-        ok: true,
-        data: res.data,
-        usedModel: modelToTry,
-      };
-    }
-
-    if (idx === 0) {
-      primaryError = new Error(translateGeminiErrorToPersian(res.errorMessage, res.status));
-    }
-
-    if (
-      (res.status === 400 && /API_KEY_INVALID|key not valid/i.test(res.errorMessage)) ||
-      (res.status === 403 && /location is not supported/i.test(res.errorMessage))
-    ) {
-      break;
-    }
-  }
-
-  throw primaryError || new Error('هیچ‌یک از مدل‌های Gemini پاسخگو نبودند.');
-}
-
-// مدیریت کلید اختصاصی کاربر در حافظه محلی
-function getStoredGeminiApiKey() {
-  try {
-    // کلید فقط در نشست جاری مرورگر نگهداری می‌شود؛ مهاجرت یک‌باره از حافظه دائمی قدیمی.
-    var sessionKey = (window.sessionStorage.getItem('nezam_gemini_api_key') || '').trim();
-    if (sessionKey) return sessionKey;
-    var legacyKey = (window.localStorage.getItem('nezam_gemini_api_key') || '').trim();
-    if (legacyKey) {
-      window.sessionStorage.setItem('nezam_gemini_api_key', legacyKey);
-      window.localStorage.removeItem('nezam_gemini_api_key');
-      return legacyKey;
-    }
-    return '';
-  } catch (e) {
-    return '';
-  }
-}
-
-function setStoredGeminiApiKey(key) {
-  try {
-    var cleanKey = String(key || '').trim();
-    if (cleanKey) window.sessionStorage.setItem('nezam_gemini_api_key', cleanKey);
-    else window.sessionStorage.removeItem('nezam_gemini_api_key');
-    // پاک‌کردن نسخه دائمی قدیمی از localStorage
-    window.localStorage.removeItem('nezam_gemini_api_key');
-  } catch (e) {
-    console.warn('Gemini key could not be stored in session storage:', e);
-  }
-}
-
-window.toggleGeminiKeyVisibility = function () {
-  var inp = document.getElementById('gemini-custom-api-key');
-  if (!inp) return;
-  inp.type = inp.type === 'password' ? 'text' : 'password';
-};
-
-window.saveCustomGeminiKey = async function () {
-  var inp = document.getElementById('gemini-custom-api-key');
-  if (!inp) return;
-  var key = inp.value.trim();
-  if (!key) {
-    alert('لطفاً ابتدا کلید اختصاصی Gemini API خود را در کادر وارد نمایید.');
-    return;
-  }
-  // کلید فقط پس از تست موفق ذخیره می‌شود؛ کلید اشتباه در نشست باقی نمی‌ماند.
-  if (typeof showToastMsg === 'function') {
-    showToastMsg('⏳ در حال اعتبارسنجی کلید Gemini؛ فقط پس از تست موفق در نشست جاری ذخیره می‌شود...');
-  }
-  await testCustomGeminiKey();
-};
-
-window.clearCustomGeminiKey = function () {
-  if (!confirm('آیا از حذف کلید ذخیره‌شده Gemini API اطمینان دارید؟')) return;
-  setStoredGeminiApiKey('');
-  var inp = document.getElementById('gemini-custom-api-key');
-  if (inp) inp.value = '';
-  var fb = document.getElementById('gemini-key-feedback');
-  if (fb) fb.style.display = 'none';
-  checkAiServerStatus();
-  if (typeof showToastMsg === 'function') {
-    showToastMsg('کلید Gemini پاک شد.');
-  }
-};
-
-window.testCustomGeminiKey = async function () {
-  ensureGeminiModelSelectorUI();
-  var key = getStoredGeminiApiKey();
-  var inp = document.getElementById('gemini-custom-api-key');
-  if (inp && inp.value.trim()) {
-    key = inp.value.trim();
-  }
-
-  var fb = document.getElementById('gemini-key-feedback');
-  var pill = document.getElementById('gemini-key-status-pill');
-
-  if (!key) {
-    if (fb) {
-      fb.className = 'small mt-2 alert alert-warning py-1 px-2';
-      fb.style.display = 'block';
-      fb.innerHTML = '⚠️ هنوز کلیدی وارد نشده است. لطفاً کلید دریافتی از Google AI Studio را درج نمایید.';
-    }
-    return false;
-  }
-
-  if (fb) {
-    fb.className = 'small mt-2 alert alert-info py-1 px-2';
-    fb.style.display = 'block';
-    fb.innerHTML = '⏳ در حال فراخوانی <code>ModelService.ListModels</code> و دریافت لیست مدل‌های مجاز کلید شما...';
-  }
-
-  var directErrorMsg = '';
-
-  try {
-    var discoveredList = await discoverAccountModelsFromGoogle(key);
-
-    var selEl = document.getElementById('gemini-model-select');
-    var selectedModel = (selEl && selEl.value) ? selEl.value : getStoredGeminiModel();
-
-    if (fb) {
-      fb.innerHTML = '⏳ در حال تست ارسال پیام با مدل <code>' + escapeHtml(selectedModel) + '</code>...';
-    }
-
-    var testResult = await fetchDirectGeminiWithFallback(
-      key,
-      {
-        contents: [{ parts: [{ text: 'سلام' }] }],
-        generationConfig: { maxOutputTokens: 5 },
-      },
-      selectedModel
-    );
-
-    if (testResult && testResult.ok) {
-      setStoredGeminiApiKey(key);
-      var activeModel = testResult.usedModel || selectedModel;
-      setStoredGeminiModel(activeModel);
-      if (selEl) selEl.value = activeModel;
-
-      var countText = discoveredList.length > 0 ? (' و ' + discoveredList.length + ' مدل رسمی در منو بارگذاری شد') : '';
-
-      if (fb) {
-        fb.className = 'small mt-2 alert alert-success py-2 px-3 fw-bold';
-        fb.style.display = 'block';
-        fb.innerHTML =
-          '✅ اتصال به Google Gemini API با موفقیت برقرار شد! (مدل فعال: <code>' +
-          escapeHtml(activeModel) +
-          '</code>' +
-          countText +
-          ').';
-      }
-      if (pill) {
-        pill.className = 'badge bg-success p-2';
-        pill.innerHTML = '🟢 متصل (' + escapeHtml(activeModel) + ')';
-      }
-      aiOnlineStatus.isOnline = true;
-      aiOnlineStatus.userKeyActive = true;
-      aiOnlineStatus.model = activeModel;
-      updateAiBadgeStatus(true);
-      syncOcrUploadControlsUI();
-      return true;
-    }
-  } catch (directErr) {
-    directErrorMsg = directErr.message || String(directErr);
-    console.warn('Direct Google API test error:', directErr);
-  }
-
-  if (fb) {
-    fb.className = 'small mt-2 alert alert-danger py-2 px-3';
-    fb.style.display = 'block';
-    fb.innerHTML = '❌ <b>عدم برقراری ارتباط با Gemini API:</b><br>' + (directErrorMsg || 'ارتباط با سرور گوگل برقرار نشد.');
-  }
-  if (pill) {
-    pill.className = 'badge bg-danger p-2';
-    pill.innerHTML = '🔴 خطا در اتصال کلید';
-  }
-  aiOnlineStatus.isOnline = false;
-  updateAiBadgeStatus(false);
-  return false;
-};
-
-window.addEventListener('DOMContentLoaded', function () {
-  ensureGeminiModelSelectorUI();
-  checkAiServerStatus();
-});
-
-// بررسی مداوم برای اطمینان از وجود منوی انتخاب مدل و تنظیم فرمت‌های آپلود در تب‌های پویا
-setInterval(function () {
-  if (!document.getElementById('gemini-model-select')) {
-    ensureGeminiModelSelectorUI();
-  }
-  syncOcrUploadControlsUI();
-}, 2000);
-
-// بررسی خودکار در دسترس بودن سرور آنلاین و کلید جمینای
-async function checkAiServerStatus() {
-  ensureGeminiModelSelectorUI();
-  var userKey = getStoredGeminiApiKey();
-  var currentModel = getStoredGeminiModel();
-  aiOnlineStatus.model = currentModel;
-
-  // کلید نشست در کادر فرم بازنمایی نمی‌شود تا بی‌دلیل در DOM قابل مشاهده نباشد.
-
-  var pill = document.getElementById('gemini-key-status-pill');
-
-  if (userKey) {
-    // وجود کلید به معنی معتبر بودن آن نیست؛ وضعیت سبز فقط پس از یک درخواست واقعی Gemini.
-    aiOnlineStatus.isOnline = false;
-    aiOnlineStatus.userKeyActive = true;
-    if (pill) {
-      pill.className = 'badge bg-secondary p-2';
-      pill.innerHTML = '⏳ در حال اعتبارسنجی واقعی کلید Gemini...';
-    }
-    updateAiBadgeStatus(false);
-    window.testCustomGeminiKey().catch(function (testError) {
-      console.warn('Automatic Gemini key validation failed:', testError);
-      aiOnlineStatus.isOnline = false;
-      updateAiBadgeStatus(false);
-    });
-    return;
-  }
-
-  if (isStaticHostEnvironment()) {
-    aiOnlineStatus.isOnline = false;
-    if (pill) {
-      pill.className = 'badge bg-warning text-dark p-2';
-      pill.innerHTML = '🟡 کلید تنظیم نشده';
-    }
-    updateAiBadgeStatus(false);
-    return;
-  }
-
-  try {
-    var controller = new AbortController();
-    var timeoutId = setTimeout(function () {
-      controller.abort();
-    }, 3000);
-
-    var headers = { 'x-gemini-model': currentModel };
-    if (userKey) headers['x-gemini-api-key'] = userKey;
-
-    var res = await fetch('/api/ai/status', {
-      signal: controller.signal,
-      headers: headers,
-    });
-    clearTimeout(timeoutId);
-
-    if (res.ok) {
-      var data = await res.json();
-      aiOnlineStatus.isOnline = Boolean(data.online && (data.hasApiKey || data.hasServerKey));
-      aiOnlineStatus.model = getStoredGeminiModel() || data.model || 'gemini-3.8-flash';
-      aiOnlineStatus.searchGrounding = Boolean(data.searchGrounding);
-      aiOnlineStatus.checked = true;
-
-      var selEl = document.getElementById('gemini-model-select');
-      if (selEl) selEl.value = aiOnlineStatus.model;
-
-      if (pill) {
-        if (userKey) {
-          pill.className = 'badge bg-success p-2';
-          pill.innerHTML = '🟢 کلید اختصاصی متصل است (' + escapeHtml(aiOnlineStatus.model) + ')';
-        } else if (data.hasServerKey) {
-          pill.className = 'badge bg-primary p-2';
-          pill.innerHTML = '🌐 متصل از طریق سرور مرکز (' + escapeHtml(aiOnlineStatus.model) + ')';
-        } else {
-          pill.className = 'badge bg-warning text-dark p-2';
-          pill.innerHTML = '🟡 کلید تنظیم نشده (آماده درج)';
-        }
-      }
-      updateAiBadgeStatus(aiOnlineStatus.isOnline);
-    } else {
-      aiOnlineStatus.isOnline = false;
-      updateAiBadgeStatus(false);
-    }
-  } catch (e) {
-    aiOnlineStatus.isOnline = false;
-    updateAiBadgeStatus(false);
-  }
-}
-
-function updateAiBadgeStatus(online) {
-  var badge = document.getElementById('ai-connection-badge');
-  var statusDesc = document.getElementById('ai-online-status-desc');
-  var modeTag = document.getElementById('ai-chat-mode-tag');
-
-  var hasCustomKey = Boolean(getStoredGeminiApiKey());
-  var activeModel = aiOnlineStatus.model || getStoredGeminiModel();
-
-  if (badge) {
-    if (online) {
-      badge.className = 'badge bg-success px-3 py-2 shadow-sm';
-      badge.innerHTML = hasCustomKey
-        ? '🟢 هوش مصنوعی آنلاین متصل (' + escapeHtml(activeModel) + ')'
-        : '🌐 هوش مصنوعی آنلاین متصل (سرور مرکز ۶۳۶ - ' + escapeHtml(activeModel) + ')';
-    } else {
-      badge.className = 'badge bg-warning text-dark px-3 py-2 shadow-sm';
-      badge.innerHTML = '🟡 موتور هوشمند آفلاین فعال (آماده بدون نیاز به اینترنت)';
-    }
-  }
-
-  if (statusDesc) {
-    if (online) {
-      statusDesc.className = 'alert alert-success small mb-3 border-success';
-      statusDesc.innerHTML =
-        '✨ <b>هوش مصنوعی پیشرفته آنلاین متصل است:</b> مدل <code>' +
-        escapeHtml(getModelDisplayLabel(activeModel)) +
-        '</code> ' +
-        (hasCustomKey ? 'با <b>کلید اختصاصی شما</b> ' : 'از طریق سرور مرکز ۶۳۶ ') +
-        'فعال است. پشتیبانی کامل از خوانش تصویر، <b>PDF، KML/KMZ، GPX و اتوکد (DXF/DWG)</b> با استخراج چپ‌به‌راست مختصات <code>X,Y,Z,Zone</code>.';
-    } else {
-      statusDesc.className = 'alert alert-info small mb-3';
-      statusDesc.innerHTML =
-        '💡 <b>موتور هوشمند محلی (آفلاین):</b> استخراج نقاط از فایل‌های KML، KMZ، GPX، DXF و متن به صورت ۱۰۰٪ آفلاین با فرمت چپ‌به‌راست <code>X,Y,Z,39</code> فعال است. برای تحلیل تصویری و PDF، کلید Gemini API را وارد نمایید.';
-    }
-  }
-
-  if (modeTag) {
-    modeTag.className = online ? 'badge bg-success' : 'badge bg-secondary';
-    modeTag.innerText = online
-      ? (hasCustomKey ? 'آنلاین (' + activeModel + ')' : 'آنلاین (سرور مرکز)')
-      : 'پاسخگوی آفلاین';
-  }
-}
-
-// پایگاه دانش قوانین محلی مرکز ۶۳۶ (پشتیبان آفلاین)
-var AI_KNOWLEDGE_BASE = []; // پاسخ‌های قانونی ثابت و بدون ارجاع غیرفعال شدند؛ مبنا مخزن منبع‌محور است.
-
-// موتور آفلاین استخراج اطلاعات با عبارات باقاعده (همراه با فرمت X,Y,Z,Zone چپ‌به‌راست)
 function localOfflineExtractFields(rawText) {
-  var source = String(rawText || '');
-  var clean = toEnglishDigits(source);
-  var result = {
-    name: '',
-    nid: '',
-    mobile: '',
-    loc: '',
-    land: '',
-    count: '',
-    mainGroup: '',
-    actType: '',
-    utm: '',
-  };
-
-  var nidMatch = clean.match(/(?:کد\s*ملی|ملی|شناسه)[:\s]*(\d{10,11})/) || clean.match(/\b(\d{10})\b/);
-  if (nidMatch) result.nid = nidMatch[1];
-
-  var phoneMatch = clean.match(/(09\d{9})/);
-  if (phoneMatch) result.mobile = phoneMatch[1];
-
-  var nameMatch = source.match(/(?:متقاضی|نام\s*و\s*نام\s*خانوادگی|نام|آقای|خانم|شرکت)[:\s]*([^\n،,\d]{3,35})/);
-  if (nameMatch) result.name = nameMatch[1].trim();
-
-  // فقط مساحتی که صریحاً در متن سند آمده است ثبت می‌شود.
-  var landMatch = clean.match(/(?:مساحت|عرصه|متراژ|زمین)[:\s]*([0-9.,]+)/);
-  if (landMatch) result.land = landMatch[1].replace(/,/g, '');
-
-  var isLivestock = /دام|گوسفند|بره|بز|گاو|گوساله|شتر|طیور|مرغ|بوقلمون|شیلات|ماهی/i.test(source);
-  var isClinic = /کلینیک|داروخانه|گیاهپزشکی|سموم/i.test(source);
-  var isMushroom = /قارچ/i.test(source);
-  var isGreenhouse = /گلخانه/i.test(source);
-
-  if (isLivestock) {
-    result.mainGroup = 'LIVESTOCK_POULTRY_FISHERIES';
-    if (/گوسفند.*پرتولید|پرتولید.*گوسفند/i.test(source)) result.actType = 'sheep_high';
-    else if (/بره.*پرواربندی|پرواربندی.*بره/i.test(source)) result.actType = 'lamb';
-    else if (/بز.*(?:مولد|شیری)|(?:مولد|شیری).*بز/i.test(source)) result.actType = 'goat';
-    else if (/گاو.*شیری|گاوداری.*شیری/i.test(source)) result.actType = 'cow';
-    else if (/گوساله.*پرواربندی|پرواربندی.*گوساله/i.test(source)) result.actType = 'calf';
-    else if (/شتر/i.test(source)) result.actType = 'camel';
-    else if (/مرغ.*گوشتی|گوشتی.*مرغ/i.test(source)) result.actType = 'poultry_broiler';
-    else if (/بوقلمون|شترمرغ|طیور.*خاص/i.test(source)) result.actType = 'poultry_turkey';
-    else if (/قزل.?آلا|سردابی/i.test(source)) result.actType = 'fish_trout';
-    else if (/گرمابی/i.test(source)) result.actType = 'fish_warm';
-  } else if (isClinic) {
-    result.mainGroup = 'CLINIC_PHARMACY';
-    if (/شرکت.*(?:دفع آفات|ضدعفونی)|(?:دفع آفات|ضدعفونی).*شرکت/i.test(source)) {
-      result.actType = 'pest_control_co';
-    } else if (/داروخانه/i.test(source)) {
-      result.actType = 'pharmacy';
-    } else if (/کلینیک|گیاهپزشکی/i.test(source)) {
-      result.actType = 'clinic_plant';
-    }
-  } else if (isMushroom || isGreenhouse) {
-    result.mainGroup = 'GREENHOUSE_MUSHROOM';
-    if (/قارچ.*صدفی|صدفی.*قارچ/i.test(source)) result.actType = 'mushroom_oyster';
-    else if (isMushroom) result.actType = 'mushroom_button';
-    else if (/گلخانه.*(?:گیاهان دارویی|دارویی)|(?:گیاهان دارویی|دارویی).*گلخانه/i.test(source)) result.actType = 'greenhouse_medicinal';
-    else if (/گلخانه.*(?:گل|زینتی)|(?:گلخانه|گیاهان زینتی).*(?:گل|زینتی)/i.test(source)) result.actType = 'greenhouse_flower';
-    else if (/گلخانه.*(?:سبزی|صیفی)|(?:سبزی|صیفی).*گلخانه/i.test(source)) result.actType = 'greenhouse_veg';
-  }
-
-  // زون فقط برای استخراج مختصات خفر به عنوان پیش‌فرض فنی استفاده می‌شود؛
-  // هیچ مساحت، موقعیت یا نوع فعالیتی بدون قرینه به متقاضی تحمیل نمی‌شود.
-  var formattedUtm = formatUtmCoordinatesLTR(clean, 39);
-  if (formattedUtm) result.utm = formattedUtm;
-
+  const clean=toEnglishDigits(rawText).normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/٫/g,'.');
+  const result={name:'',nid:'',mobile:'',loc:'',land:'',count:'',utm:'',mainGroup:'',actType:''};
+  const match=re=>(clean.match(re)||[])[1]?.trim()||'';
+  result.name=match(/^(?:نام(?: و نام خانوادگی)?(?: متقاضی)?|متقاضی|نام شرکت)\s*[:：]\s*([^\n،,\d:]{3,70})$/m);
+  result.nid=match(/(?:کد\s*ملی|شناسه\s*ملی)\s*[:：]?\s*(\d{10,11})(?!\d)/);
+  result.mobile=match(/(?:^|[\s:،])((?:09|\+989|00989|989)\d{9})(?!\d)/).replace(/^(?:\+98|0098|98)/,'0');
+  result.loc=match(/^(?:محل اجرای طرح|نشانی محل طرح|موقعیت طرح)\s*[:：]\s*([^\n]{3,180})$/m);
+  result.land=match(/^(?:مساحت(?: واقعی)?(?: زمین| عرصه)?|متراژ زمین)\s*[:：]?\s*((?:\d{1,3}(?:[,٬،]\d{3})+|\d+)(?:\.\d+)?)\s*(?:متر\s*مربع|m2)(?:\s|$)/im).replace(/[,٬،]/g,'');
+  result.count=match(/^ظرفیت(?: طرح| درخواستی)?\s*[:：]\s*(\d+(?:\.\d+)?)\s*(?:رأس|راس|قطعه|متر\s*مربع|تن|واحد)?\s*$/m);
+  if(!Number(result.land)) result.land='';
+  if(!Number(result.count)) result.count='';
+  const subject=match(/^(?:موضوع طرح|نوع فعالیت)\s*[:：]\s*([^\n]{2,100})$/m);
+  const known=[
+    [/گاو.*شیری/,'cow','LIVESTOCK_POULTRY_FISHERIES'],
+    [/بره.*پرواربندی|پرواربندی.*بره/,'lamb','LIVESTOCK_POULTRY_FISHERIES'],
+    [/گوساله.*پرواربندی|پرواربندی.*گوساله/,'calf','LIVESTOCK_POULTRY_FISHERIES'],
+    [/بز.*(?:شیری|مولد)/,'goat','LIVESTOCK_POULTRY_FISHERIES'],
+    [/داروخانه/,'pharmacy','CLINIC_PHARMACY'],
+    [/قارچ.*دکمه/,'mushroom_button','GREENHOUSE_MUSHROOM'],
+    [/قارچ.*صدفی/,'mushroom_oyster','GREENHOUSE_MUSHROOM'],
+    [/گلخانه.*(?:سبزی|صیفی)/,'greenhouse_veg','GREENHOUSE_MUSHROOM']
+  ].filter(row=>row[0].test(subject));
+  if(known.length===1){result.actType=known[0][1];result.mainGroup=known[0][2];}
+  const tuples=clean.split(/\r?\n/).filter(s=>/^\s*\d{6}(?:\.\d+)?\s*[,،\t ]\s*\d{7}(?:\.\d+)?(?:[,،\t ]+[-.\d]+){0,2}\s*$/.test(s));
+  if(tuples.length)result.utm=formatUtmCoordinatesLTR(tuples.join('\n'),39);
   return result;
 }
 
-// نمایش وضعیت فایل غیرتصویری (PDF, KML, KMZ, GPX, CAD) در کادر پیش‌نمایش
-function showNonImageFilePreviewBanner(fileName, ext, extraInfo) {
-  var previewBox = document.getElementById('ai-ocr-preview-box');
-  var previewImg = document.getElementById('ai-ocr-preview-img');
-  if (!previewBox) return;
-
-  previewBox.style.display = 'block';
-  if (previewImg) {
-    previewImg.style.display = 'none';
-  }
-
-  var badgeEl = document.getElementById('ai-file-info-banner');
-  if (!badgeEl) {
-    badgeEl = document.createElement('div');
-    badgeEl.id = 'ai-file-info-banner';
-    badgeEl.className = 'alert alert-primary small mb-0 text-center py-2 px-3';
-    previewBox.appendChild(badgeEl);
-  }
-  badgeEl.style.display = 'block';
-  badgeEl.innerHTML =
-    '📂 <b>فایل بارگذاری شد:</b> <code dir="ltr">' +
-    escapeHtml(fileName) +
-    '</code> (' +
-    escapeHtml(ext.toUpperCase()) +
-    ')' +
-    (extraInfo ? '<div class="mt-1 text-success fw-bold">' + extraInfo + '</div>' : '');
-}
-
-// خوانش فایل آپلود شده (تصویر، PDF، KML، KMZ، GPX، اتوکد DXF/DWG، CSV/TXT)
-async function aiHandleImageSelect(input) {
-  var file = input.files && input.files[0];
-  if (!file) return;
-
-  aiPendingFileName = file.name || 'document';
-  var extMatch = aiPendingFileName.toLowerCase().match(/\.([a-z0-9]+)$/);
-  aiPendingFileExt = extMatch ? extMatch[1] : '';
-  aiPendingParsedGisData = null;
-
-  var previewBox = document.getElementById('ai-ocr-preview-box');
-  var previewImg = document.getElementById('ai-ocr-preview-img');
-  var bannerEl = document.getElementById('ai-file-info-banner');
-  if (bannerEl) bannerEl.style.display = 'none';
-
-  // ۱. فایل‌های نقشه‌برداری KML و GPX و متنی
-  if (aiPendingFileExt === 'kml' || aiPendingFileExt === 'gpx' || aiPendingFileExt === 'csv' || aiPendingFileExt === 'txt') {
-    var textReader = new FileReader();
-    textReader.onload = function (e) {
-      var rawContent = e.target.result || '';
-      try {
-        if (aiPendingFileExt === 'kml') {
-          aiPendingParsedGisData = parseKmlContentToUtm(rawContent);
-        } else if (aiPendingFileExt === 'gpx') {
-          aiPendingParsedGisData = parseGpxContentToUtm(rawContent);
-        } else {
-          var utmStr = formatUtmCoordinatesLTR(rawContent, 39);
-          aiPendingParsedGisData = {
-            utmCoordinates: utmStr,
-            pointCount: utmStr ? utmStr.split('\n').length : 0,
-            fullSummary: 'استخراج از فایل متنی مختصات (' + aiPendingFileName + ')'
-          };
-        }
-
-        aiPendingImageBase64 = 'GIS_PARSED_READY';
-        var countMsg = aiPendingParsedGisData.pointCount > 0
-          ? '✅ تعداد ' + aiPendingParsedGisData.pointCount + ' نقطه UTM با فرمت چپ‌به‌راست (X,Y,Z,39) آماده درج است.'
-          : 'فایل آماده تحلیل است.';
-        showNonImageFilePreviewBanner(aiPendingFileName, aiPendingFileExt, countMsg);
-
-        // درج فوری در کادرها برای راحتی کاربر
-        applyOcrDataToCase(aiPendingParsedGisData, document.getElementById('ai-raw-text-input'));
-        if (typeof showToastMsg === 'function') {
-          showToastMsg('✅ مختصات فایل ' + aiPendingFileExt.toUpperCase() + ' با فرمت (X,Y,Z,39) استخراج شد.');
-        }
-      } catch (err) {
-        console.error('GIS Parse Error:', err);
-      }
-    };
-    textReader.readAsText(file, 'UTF-8');
-    return;
-  }
-
-  // ۲. فایل‌های فشرده گوگل ارث (KMZ)
-  if (aiPendingFileExt === 'kmz') {
-    var kmzReader = new FileReader();
-    kmzReader.onload = async function (e) {
-      try {
-        var kmlText = await extractKmlTextFromKmzBuffer(e.target.result);
-        aiPendingParsedGisData = parseKmlContentToUtm(kmlText);
-        aiPendingImageBase64 = 'GIS_PARSED_READY';
-
-        var countMsg = aiPendingParsedGisData.pointCount > 0
-          ? '✅ تعداد ' + aiPendingParsedGisData.pointCount + ' نقطه UTM از بسته KMZ با فرمت (X,Y,Z,39) استخراج شد.'
-          : 'بسته KMZ بازگشایی شد.';
-        showNonImageFilePreviewBanner(aiPendingFileName, 'KMZ', countMsg);
-
-        applyOcrDataToCase(aiPendingParsedGisData, document.getElementById('ai-raw-text-input'));
-        if (typeof showToastMsg === 'function') {
-          showToastMsg('✅ فایل KMZ بازگشایی و نقاط UTM (X,Y,Z,39) استخراج شد.');
-        }
-      } catch (kmzErr) {
-        alert('خطا در بازگشایی فایل KMZ: ' + (kmzErr.message || kmzErr));
-      }
-    };
-    kmzReader.readAsArrayBuffer(file);
-    return;
-  }
-
-  // ۳. فایل‌های نقشه اتوکد (DXF / DWG)
-  if (aiPendingFileExt === 'dxf' || aiPendingFileExt === 'dwg') {
-    var cadReader = new FileReader();
-    cadReader.onload = function (e) {
-      try {
-        aiPendingParsedGisData = parseAutoCadContentToUtm(e.target.result, aiPendingFileExt);
-        aiPendingImageBase64 = 'GIS_PARSED_READY';
-
-        var cadMsg = aiPendingParsedGisData.pointCount > 0
-          ? '✅ تعداد ' + aiPendingParsedGisData.pointCount + ' رأس UTM از نقشه اتوکد با فرمت (X,Y,Z,39) استخراج شد.'
-          : (aiPendingFileExt === 'dwg'
-            ? '⚠️ فایل DWG باینری است؛ در صورت عدم استخراج همه نقاط، فایل را با فرمت DXF یا PDF ذخیره نمایید.'
-            : 'فایل نقشه اتوکد بارگذاری شد.');
-        showNonImageFilePreviewBanner(aiPendingFileName, aiPendingFileExt, cadMsg);
-
-        if (aiPendingParsedGisData.pointCount > 0) {
-          applyOcrDataToCase(aiPendingParsedGisData, document.getElementById('ai-raw-text-input'));
-          if (typeof showToastMsg === 'function') {
-            showToastMsg('✅ مختصات نقشه اتوکد با فرمت (X,Y,Z,39) استخراج شد.');
-          }
-        }
-      } catch (cadErr) {
-        console.error('CAD Parse Error:', cadErr);
-      }
-    };
-    cadReader.readAsArrayBuffer(file);
-    return;
-  }
-
-  // ۴. فایل‌های PDF و تصاویر (JPG, PNG, WEBP)
-  aiPendingImageMime = file.type || (aiPendingFileExt === 'pdf' ? 'application/pdf' : 'image/jpeg');
-  var reader = new FileReader();
-  reader.onload = function (e) {
-    aiPendingImageBase64 = e.target.result;
-    if (aiPendingFileExt === 'pdf' || aiPendingImageMime === 'application/pdf') {
-      aiPendingImageMime = 'application/pdf';
-      showNonImageFilePreviewBanner(
-        aiPendingFileName,
-        'PDF',
-        '📄 سند PDF آماده تحلیل و استخراج نقاط UTM (X,Y,Z,39) با هوش مصنوعی Gemini است.'
-      );
-    } else if (previewBox && previewImg) {
-      previewImg.src = aiPendingImageBase64;
-      previewImg.style.display = 'inline-block';
-      previewBox.style.display = 'block';
-    }
-    if (typeof showToastMsg === 'function') {
-      showToastMsg('📸 فایل بارگذاری شد. آماده تحلیل با هوش مصنوعی.');
-    }
-  };
-  reader.readAsDataURL(file);
-}
-
-// خوانش و تحلیل هوشمند سند/نقشه با Gemini (تصویر، PDF، KML/KMZ، GPX، اتوکد)
-async function aiReadDocumentImagePro() {
-  var rawTextEl = document.getElementById('ai-raw-text-input');
-
-  // اگر فایل نقشه‌برداری (KML, KMZ, GPX, DXF/DWG) قبلاً پردازش شده باشد
-  if (aiPendingImageBase64 === 'GIS_PARSED_READY' && aiPendingParsedGisData) {
-    var gisApplied = applyOcrDataToCase(aiPendingParsedGisData, rawTextEl);
-    if (typeof showToastMsg === 'function') {
-      showToastMsg(gisApplied.pointCount ? '✅ ' + gisApplied.pointCount + ' نقطه در جدول UTM پرونده درج شد.' : '⚠️ فایل پردازش شد اما نقطه قابل‌قبولی برای جدول شناسایی نشد.');
-    }
-    return;
-  }
-
-  if (!aiPendingImageBase64) {
-    alert('لطفاً ابتدا یک فایل (تصویر، PDF، KML، KMZ، GPX یا نقشه اتوکد DXF) انتخاب نمایید.');
-    return;
-  }
-
-  var userKey = getStoredGeminiApiKey();
-  var selectedModel = getStoredGeminiModel();
-  var btn = typeof event !== 'undefined' && event ? event.target : null;
-  var originalBtnText = btn ? btn.innerHTML : '';
-  if (btn) btn.innerHTML = '⏳ در حال خوانش با ' + escapeHtml(selectedModel) + '...';
-
-  if (typeof showToastMsg === 'function') {
-    showToastMsg('⏳ در حال خوانش فایل و استخراج مختصات UTM (X,Y,Z,39) با مدل ' + selectedModel + '...');
-  }
-
-  if (userKey) {
-    try {
-      var cleanBase64 =
-        aiPendingImageBase64.indexOf(',') !== -1
-          ? aiPendingImageBase64.split(',')[1]
-          : aiPendingImageBase64;
-
-      var prompt =
-        'شما کارشناس رسمی نقشه‌برداری و تشکیل پرونده مرکز خدمات کشاورزی ۶۳۶ خفر هستید. از تصویر یا سند، اطلاعات را به صورت JSON معتبر استخراج کن.\n' +
-        'کلیدها: applicantName, nationalId, phoneNumber, planTitle, mainGroup, actType, landArea, capacity, location, utmCoordinates, geographicCoordinates, latitude, longitude, fullSummary.\n' +
-        'قواعد قطعی مختصات:\n' +
-        '۱) تمام ردیف‌های جدول مختصات و تمام رأس‌های قابل مشاهده را به ترتیب سند استخراج کن؛ هیچ نقطه‌ای را حذف یا جابه‌جا نکن.\n' +
-        '۲) مختصات UTM را در utmCoordinates به شکل رشته متنی، هر نقطه یک خط، قالب X,Y,Z,Zone، ارقام انگلیسی و جداکننده کاما برگردان. X=Easting و Y=Northing است.\n' +
-        '۳) مختصات جغرافیایی را نیز در geographicCoordinates با قالب Latitude,Longitude,Altitude، هر نقطه یک خط برگردان و نقطه اول را در latitude و longitude هم قرار بده.\n' +
-        '۴) اگر سند فقط مختصات جغرافیایی دارد، آن‌ها را حفظ کن و مختصات UTM معادل را نیز در utmCoordinates تبدیل کن؛ زون خفر معمولاً 39 است.\n' +
-        '۵) اگر هر دو نوع مختصات درج شده‌اند، هر دو را عیناً استخراج کن. اگر مختصات وجود ندارد رشته خالی بده و هرگز مختصات را حدس نزن.\n' +
-        '۶) شماره ردیف، کد ملی، شماره نامه، تاریخ، ارتفاع و شماره زون را با X/Y یا Latitude/Longitude اشتباه نگیر.\n' +
-        'نمونه UTM: 702150.25,3208450.50,1285,39\n' +
-        'نمونه جغرافیایی: 28.971200,53.204500,1285\n' +
-        'برای چند نقطه، هر نقطه را در خط جداگانه بنویس.';
-      var directOcrResult = await fetchDirectGeminiWithFallback(
-        userKey,
-        {
-          contents: [
-            {
-              parts: [
-                { inlineData: { mimeType: aiPendingImageMime, data: cleanBase64 } },
-                { text: prompt },
-              ],
-            },
-          ],
-          generationConfig: { responseMimeType: 'application/json' },
-        },
-        selectedModel
-      );
-
-      if (directOcrResult && directOcrResult.ok) {
-        var dResult = directOcrResult.data;
-        var responseParts = (dResult.candidates && dResult.candidates[0] &&
-          dResult.candidates[0].content && Array.isArray(dResult.candidates[0].content.parts))
-          ? dResult.candidates[0].content.parts : [];
-        var rawJson = responseParts.map(function (part) {
-          return part && typeof part.text === 'string' ? part.text : '';
-        }).filter(Boolean).join('\n');
-        var parsed = parseAiJsonResponse(rawJson);
-        aiOnlineStatus.model = directOcrResult.usedModel || selectedModel;
-        var ocrApplied = applyOcrDataToCase(parsed, rawTextEl);
-        updateAiBadgeStatus(true);
-        if (typeof showToastMsg === 'function') {
-          showToastMsg(ocrApplied.pointCount ? '✅ ' + ocrApplied.pointCount + ' نقطه از سند با ' + aiOnlineStatus.model + ' در جدول UTM درج شد.' : '⚠️ سند خوانده شد اما مختصات قابل‌قبول در جدول درج نشد.');
-        }
-        if (btn) btn.innerHTML = originalBtnText;
-        syncOcrUploadControlsUI();
-        return;
-      }
-    } catch (dirOcrErr) {
-      console.warn('Direct Google OCR failed:', dirOcrErr);
-    }
-  }
-
-  if (!isStaticHostEnvironment()) {
-    try {
-      var headers = {
-        'Content-Type': 'application/json',
-        'x-gemini-model': selectedModel,
-      };
-      if (userKey) headers['x-gemini-api-key'] = userKey;
-
-      var res = await fetch('/api/ai/ocr-extract', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          imageBase64: aiPendingImageBase64,
-          mimeType: aiPendingImageMime,
-          rawText: rawTextEl ? rawTextEl.value : '',
-          apiKey: userKey,
-          model: selectedModel,
-        }),
-      });
-
-      if (res.ok) {
-        var result = await res.json();
-        if (result && result.success && result.data) {
-          var serverApplied = applyOcrDataToCase(result.data, rawTextEl);
-          updateAiBadgeStatus(!result.offlineFallback);
-          if (typeof showToastMsg === 'function') {
-            var pointSummary = serverApplied.pointCount
-              ? serverApplied.pointCount + ' نقطه در جدول UTM درج شد.'
-              : 'مختصات قابل‌قبولی در جدول UTM درج نشد.';
-            showToastMsg(result.offlineFallback
-              ? '⚠️ استخراج ابری انجام نشد؛ اطلاعات از متن موجود استخراج شده و باید دستی بازبینی شود. ' + pointSummary
-              : (serverApplied.pointCount ? '✅ ' + pointSummary : '⚠️ سند خوانده شد اما ' + pointSummary));
-          }
-          if (btn) btn.innerHTML = originalBtnText;
-          syncOcrUploadControlsUI();
-          return;
-        }
-      }
-    } catch (srvErr) {
-      console.warn('Server OCR endpoint failed:', srvErr);
-    }
-  }
-
-  var hasManualText = Boolean(rawTextEl && rawTextEl.value && rawTextEl.value.trim());
-  if (!hasManualText) {
-    if (typeof showToastMsg === 'function') {
-      showToastMsg('⚠️ سرویس خوانش آنلاین در دسترس نیست. برای استخراج آفلاین، متن سند را در کادر متن وارد کنید.');
-    }
-    if (btn) btn.innerHTML = originalBtnText;
-    syncOcrUploadControlsUI();
-    return;
-  }
-  if (typeof showToastMsg === 'function') {
-    showToastMsg('⚠️ ارتباط آنلاین برقرار نشد؛ فقط متن واردشده به‌صورت محلی بررسی می‌شود.');
-  }
-  aiExtractFromRawText();
-  if (btn) btn.innerHTML = originalBtnText;
-  syncOcrUploadControlsUI();
-}
-
-// درج نقاط در فرم و جدول پرونده؛ نمایش متری UTM همیشه پیش از جایگذاری فعال می‌شود.
+// نمایش وضعیت فایل غیرتصویری و انتقال کنترل‌شده به فرم
 function setUtmFieldValueAndSync(field,value){
   if(!field||!value)return 0;
   var rows=String(value).replace(/[\u200E\u200F\u202A-\u202E]/g,'').split(/\r?\n/).map(function(v){return v.trim();}).filter(Boolean);
@@ -1590,318 +421,172 @@ function setUtmFieldValueAndSync(field,value){
   return rows.length;
 }
 
-// تابع کمکی درج مشخصات استخراج‌شده در پرونده (با تضمین فرمت چپ‌به‌راست X,Y,Z,39 برای نقاط UTM)
-function applyOcrDataToCase(d,rawTextEl){
-  var coordinates=normalizeAiCoordinateData(d,rawTextEl?rawTextEl.value:'');
-  if(rawTextEl){
-    var shown=coordinates.utm?coordinates.utm.split('\n').map(function(line){return '\u200E'+line;}).join('\n'):'-';
-    rawTextEl.value='=== استخراج هوشمند ('+(aiOnlineStatus.model||getStoredGeminiModel())+') ===\n'+
-      '👤 متقاضی: '+(d.applicantName||'-')+'\n'+'🆔 کدملی: '+(d.nationalId||'-')+'\n'+
-      '📱 تلفن: '+(d.phoneNumber||'-')+'\n'+'📋 موضوع طرح: '+(d.planTitle||'-')+'\n'+
-      '📐 مساحت: '+(d.landArea||'-')+' مترمربع\n'+'📍 موقعیت: '+(d.location||'-')+'\n'+
-      (coordinates.geographicText?'🌐 مختصات جغرافیایی (Latitude,Longitude):\n'+coordinates.geographicText+'\n':'')+
-      '🗺️ نقاط UTM (X,Y,Z,Zone):\n'+shown+'\n'+(d.fullSummary?'\n📝 توضیحات:\n'+d.fullSummary:'');
+(function(root){
+  'use strict';
+  const $=id=>document.getElementById('dots-'+id);
+  const context=()=>root.NezamRegulatoryRules.activeSummary();
+  const current=()=>String(root.getActiveCase()?.id||'');
+  const say=text=>{$('status').textContent=text;};
+  const feedback=text=>{$('result').textContent=text;};
+  const prompt=$('prompt'), answer=$('answer'), options=$('options'), mode=$('mode');
+  const topics={
+    review:'مدارک این مرحله را به ضروری و مشروط تفکیک کن و سؤال‌های لازم برای تشخیص کسری را فهرست کن. وضعیت دریافت مدارک معلوم نیست.',
+    rules:'برآوردها را با مبنا تطبیق بده. برآورد داخلی را از ضابطه مستند تفکیک و موارد نیازمند استعلام را مشخص کن.',
+    letter:'برای استعلام مرتبط با این مرحله نامه اداری کوتاه با جای خالی نام، شماره پرونده، تاریخ و مخاطب بنویس.',
+    sms:'متن پیامکی فارسی در حد ۱۳۴ نویسه بنویس. درباره مرحله بعدی راهنمایی کن. هیچ وعده صدور یا ادعای نقص قطعی مطرح نکن.',
+    tasks:'برای کارهای باز دفتر بر اساس فوریت و تاریخ، ترتیب پیگیری پیشنهاد کن. فقط از شماره ردیف استفاده کن.',
+    fields:'از سندی که پس از حذف داده‌های خصوصی ارائه می‌کنم فقط اطلاعات صریح را استخراج کن. هر مقدار در یک خط با عنوان و دونقطه بیاید. عنوان‌ها عبارت‌اند از موضوع طرح، ظرفیت، مساحت زمین با واحد مترمربع، محل اجرای طرح. نقاط UTM در سطرهای مجزا به ترتیب X,Y,Z,Zone باشند. هر مورد نامعلوم را حذف کن.'
+  };
+  let bound='', previewId='', revision=0;
+  function resetPreview(){
+    options.replaceChildren();$('apply').hidden=true;previewId='';feedback('');
   }
-  if(d.applicantName&&document.getElementById('c-name'))document.getElementById('c-name').value=d.applicantName;
-  if(d.nationalId&&document.getElementById('c-nid'))document.getElementById('c-nid').value=typeof toFa==='function'?toFa(d.nationalId):d.nationalId;
-  if(d.phoneNumber&&document.getElementById('c-mobile'))document.getElementById('c-mobile').value=typeof toFa==='function'?toFa(d.phoneNumber):d.phoneNumber;
-  if(d.location&&document.getElementById('c-loc'))document.getElementById('c-loc').value=d.location;
-  // گروه و نوع فعالیت فقط وقتی با هم و با کلید معتبر تشخیص داده شده‌اند تغییر می‌کنند.
-  if(d.mainGroup&&d.actType&&document.getElementById('c-main-group')){
-    document.getElementById('c-main-group').value=d.mainGroup;
-    if(typeof onMainGroupChangedInForm==='function')onMainGroupChangedInForm();
-    var recognizedAct=document.getElementById('c-act-type');
-    if(recognizedAct)recognizedAct.value=d.actType;
-    if(typeof recalcCaseSpecsFromHeadcount==='function')recalcCaseSpecsFromHeadcount();
+  function clear(){
+    revision++;resetPreview();prompt.value='';answer.value='';$('file').value='';say('');bound=current();
   }
-  if(d.landArea&&document.getElementById('c-land'))document.getElementById('c-land').value=typeof toFa==='function'?toFa(d.landArea):d.landArea;
-  var field=document.getElementById('c-utm'),pointCount=field&&coordinates.utm?setUtmFieldValueAndSync(field,coordinates.utm):0;
-  return{pointCount:pointCount,utm:coordinates.utm,geographicText:coordinates.geographicText};
-}
-
-// استخراج فیلدها از متن خام و ثبت در فرم متقاضی (با فرمت چپ‌به‌راست X,Y,Z,39)
-function aiExtractFromRawText(){
-  var raw=(document.getElementById('ai-raw-text-input')||{}).value||'';
-  if(!raw.trim()){alert('لطفاً ابتدا متن سند یا ردیف‌های مختصات را وارد کنید.');return{pointCount:0};}
-  var data=localOfflineExtractFields(raw);
-  if(data.name&&document.getElementById('c-name'))document.getElementById('c-name').value=data.name;
-  if(data.nid&&document.getElementById('c-nid'))document.getElementById('c-nid').value=typeof toFa==='function'?toFa(data.nid):data.nid;
-  if(data.mobile&&document.getElementById('c-mobile'))document.getElementById('c-mobile').value=typeof toFa==='function'?toFa(data.mobile):data.mobile;
-  if(data.loc&&document.getElementById('c-loc'))document.getElementById('c-loc').value=data.loc;
-  // از انتخاب خودکار فعالیت اول فهرست در زمان تشخیص مبهم جلوگیری می‌شود.
-  if(data.mainGroup&&data.actType&&document.getElementById('c-main-group')){
-    document.getElementById('c-main-group').value=data.mainGroup;
-    if(typeof onMainGroupChangedInForm==='function')onMainGroupChangedInForm();
-    var recognizedAct=document.getElementById('c-act-type');
-    if(recognizedAct)recognizedAct.value=data.actType;
-    if(typeof recalcCaseSpecsFromHeadcount==='function')recalcCaseSpecsFromHeadcount();
+  function refresh(){
+    if(bound!==current())clear();
+    const c=root.getActiveCase();
+    $('context').textContent=c?'پروندهٔ انتخابی • '+(c.code||'بدون کلاسه')+' • '+(context()?.request||''):
+      'برای بررسی مجوز، ابتدا پرونده‌ای را انتخاب کنید. پیگیری‌های دفتر و خواندن متن مستقل هستند.';
+    $('sms').disabled=!c;
   }
-  if(data.land&&document.getElementById('c-land'))document.getElementById('c-land').value=typeof toFa==='function'?toFa(data.land):data.land;
-  if(typeof switchMainPane==='function')switchMainPane('pane-cases');
-  if(typeof switchCaseSubTab==='function')switchCaseSubTab('sub-info');
-  var field=document.getElementById('c-utm'),pointCount=field&&data.utm?setUtmFieldValueAndSync(field,data.utm):0;
-  if(typeof showToastMsg==='function'){
-    if(pointCount)showToastMsg('✅ '+pointCount+' نقطه شناسایی و در جدول UTM پرونده درج شد.');
-    else showToastMsg('⚠️ مشخصات استخراج شد، اما نقطه UTM معتبری شناسایی نشد؛ متن مختصات و قالب آن را بررسی کنید.');
+  function ensureCurrent(){
+    if(bound===current())return true;
+    refresh();say('پرونده تغییر کرده است. دوباره درخواست بسازید.');return false;
   }
-  return{pointCount:pointCount,utm:data.utm||''};
-}
-
-function aiRunFullAutopilotPipeline() {
-  aiExtractFromRawText();
-  setTimeout(function () {
-    if (typeof window.syncCaseTextareaToPointsTable === 'function') {
-      window.syncCaseTextareaToPointsTable();
-    }
-    if (typeof saveActiveCaseChanges === 'function') {
-      saveActiveCaseChanges(true);
-    }
-  }, 350);
-}
-
-// چت‌بات آنلاین با پشتیبانی از کلیدهای AQ. و AIza و تمامی مدل‌های Gemini
-async function aiSendChatMessage() {
-  var input = document.getElementById('ai-chat-input');
-  var history = document.getElementById('ai-chat-history');
-  if (!input || !history) return;
-  var q = input.value.trim();
-  if (!q) return;
-
-  // قوانین و دستورالعمل‌های دفتر از مخزن منبع‌محور بازیابی می‌شوند؛ نبود نتیجه به معنی نبود حکم قانونی نیست.
-  var legalRetrieval = { context: '', sources: [], hits: [] };
-  try {
-    if (window.Nezaam636Knowledge && typeof window.Nezaam636Knowledge.buildContext === 'function') {
-      legalRetrieval = await window.Nezaam636Knowledge.buildContext(q, 9000);
-    }
-  } catch (retrievalError) {
-    console.warn('Nezam636 legal knowledge retrieval failed:', retrievalError);
-  }
-
-  var internalSourcesHtml = '';
-  if (legalRetrieval.sources && legalRetrieval.sources.length) {
-    internalSourcesHtml = '<div class="mt-2 pt-2 border-top small text-muted">' +
-      '<b>منابع داخلی دفتر:</b> ' +
-      legalRetrieval.sources.map(function (source) {
-        var label = '[' + escapeHtml(source.ref || '') + '] ' + escapeHtml(source.source || 'سند بدون عنوان');
-        var meta = [source.issuer, source.effectiveDate, source.category].filter(Boolean).map(escapeHtml).join(' · ');
-        return '<div class="mt-1">' + label + (meta ? '<div class="text-muted ms-3">' + meta + '</div>' : '') + '</div>';
-      }).join('') + '</div>';
-  }
-
-  var promptForModel = q;
-  if (legalRetrieval.context) {
-    promptForModel += '\n\n--- اسناد داخلی بازیابی‌شده از مخزن قوانین دفتر ---\n' +
-      legalRetrieval.context +
-      '\n--- پایان اسناد داخلی ---\n' +
-      'دستور پاسخ: برای مسائل قانونی و فرایندهای مجوز، ابتدا به همین اسناد داخلی استناد کن. هر ادعای قانونی، عدد، مهلت، شرط، فاصله یا مدرک باید با شناسه [S#] پشتیبانی شود و در صورت وجود شماره ماده، بند و صفحه را ذکر کن. اصطلاحات خود سند را حفظ کن. سال صدور سند را آشکار کن؛ سند قدیمی را بدون مدرک جدید، مقرره جاری معرفی نکن. متن صریح منبع، محاسبه، برداشت کارشناسی و اطلاعات تأییدنشده را از هم جدا کن. اگر اسناد پاسخ کافی ندارند، صریحاً بگو در مخزن پاسخ مستند پیدا نشد و هیچ حدنصاب یا الزام قانونی نساز. جستجوی وب فقط برای بررسی اصلاحیه یا وضعیت جاری است و باید از منبع داخلی تفکیک شود.';
-  } else {
-    promptForModel += '\n\nیادآوری: در مخزن قوانین داخلیِ قابل جستجو برای این پرسش نتیجه‌ای بازیابی نشد. درباره حکم قانونی، عدد، مهلت یا شرط قطعی حدس نزن؛ نبود نتیجه را اعلام کن و در صورت دسترسی، منبع رسمی جاری را جداگانه بررسی کن.';
-  }
-
-  // ارسال خلاصه پرونده به Gemini فقط با رضایت صریح کاربر از طریق چک‌باکس.
-  try {
-    var contextToggle = document.getElementById('ai-case-context-toggle');
-    if (contextToggle && contextToggle.checked && typeof window.buildNezam636AIContext === 'function') {
-      contextToggle.checked = false;
-      var caseContext = window.buildNezam636AIContext();
-      if (caseContext) {
-        promptForModel += '\n\n--- خلاصه پرونده فعال مرکز ۶۳۶ (فقط برای همین درخواست) ---\n' +
-          caseContext + '\n--- پایان خلاصه پرونده ---';
-      }
-    }
-  } catch (contextError) {
-    console.warn('Nezam636 AI context could not be prepared:', contextError);
-  }
-
-  var userDiv = document.createElement('div');
-  userDiv.className = 'p-2 mb-2 rounded bg-primary text-white text-end shadow-sm';
-  userDiv.innerHTML = '<b>شما:</b> ' + escapeHtml(q);
-  history.appendChild(userDiv);
-  input.value = '';
-  history.scrollTop = history.scrollHeight;
-
-  var userKey = getStoredGeminiApiKey();
-  var selectedModel = getStoredGeminiModel();
-
-  var botLoadingDiv = document.createElement('div');
-  botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-secondary small';
-  botLoadingDiv.innerHTML = '🤖 <i>در حال بررسی اسناد داخلی و دریافت پاسخ از مدل <code>' + escapeHtml(selectedModel) + '</code>...</i>';
-  history.appendChild(botLoadingDiv);
-  history.scrollTop = history.scrollHeight;
-
-  if (userKey) {
-    try {
-      var directContents = [];
-      if (Array.isArray(aiChatHistoryBuffer)) {
-        for (var hi = 0; hi < aiChatHistoryBuffer.length; hi++) {
-          var hItem = aiChatHistoryBuffer[hi];
-          directContents.push({
-            role: hItem.role === 'user' ? 'user' : 'model',
-            parts: [{ text: hItem.text || '' }]
-          });
+  const taskDates=()=>{
+    const tasks=(root.tasksDB||[]).filter(t=>t&&t.status!=='انجام شده');
+    const categories=Array.from(document.getElementById('tsk-cat').options,o=>o.value);
+    return tasks.map((t,i)=>{
+      const due=toEnglishDigits(t.due||'');
+      return (i+1)+'. '+(categories.includes(t.cat)?t.cat:'پیگیری')+' • '+(/^\d{4}[/.-]\d{1,2}[/.-]\d{1,2}$/.test(due)?due:'بدون تاریخ معتبر');
+    });
+  };
+  function build(){
+    if(!ensureCurrent())return;
+    const topic=mode.value;
+    const lines=['Keshavarzi، '+topics[topic],'اطلاعات ساختگی اضافه نکن. هر استناد قانونی باید منبع، تاریخ و محل ارجاع داشته باشد.'];
+    if(topic==='tasks'){
+      const dates=taskDates();
+      if(!dates.length)return say('پیگیری باز ثبت نشده است.');
+      lines.push('امروز '+new Date().toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}),...dates);
+    }else if(topic!=='fields'){
+      const s=context();
+      if(!s)return say('ابتدا از بخش پرونده‌ها یک متقاضی را انتخاب کنید.');
+      const m=s.metrics;
+      lines.push('موضوع • '+m.title,'درخواست • '+s.request);
+      if(m.capacity>0)lines.push('ظرفیت • '+m.capacity+' '+m.unit);
+      if(m.capacity>0 && ['rules','review'].includes(topic)){
+        const labels={land:'زمین (مترمربع)',water:'آب (لیتر در روز)',covered:'مسقف (مترمربع)',open:'غیرمسقف (مترمربع)'};
+        for(const [k,label] of Object.entries(labels)){
+          if(m.values[k]>0) lines.push(label+' • '+m.values[k]+' • '+m.basis[k]);
         }
+        if(m.reference)lines.push(m.reference);
       }
-      directContents.push({ role: 'user', parts: [{ text: promptForModel }] });
-
-      var directChatResult = await fetchDirectGeminiWithFallback(
-        userKey,
-        {
-          contents: directContents,
-          systemInstruction: {
-            parts: [{
-              text: 'شما مشاور فنی و اداری مرکز خدمات کشاورزی ۶۳۶ شهرستان خفر هستید. پاسخ فارسی و دقیق بدهید. هرگاه متن «اسناد داخلی بازیابی‌شده» در پیام کاربر وجود دارد، برای مقررات دفتر آن را مبنا قرار دهید و شناسه [S#] را حفظ کنید. سند تاریخی را بدون تأیید اصلاحیه‌ها جاری تلقی نکنید. اگر منبع کافی نیست، صریحاً بگویید پاسخ مستندی در مخزن یافت نشد؛ عدد، مهلت، فاصله یا الزام قانونی نسازید. جستجوی وب را فقط برای تکمیل یا بررسی وضعیت جاری به کار ببرید و منابع وب را از اسناد داخلی جدا کنید.'
-            }]
-          },
-          tools: [{ googleSearch: {} }]
-        },
-        selectedModel
-      );
-
-      if (directChatResult && directChatResult.ok) {
-        var directData = directChatResult.data;
-        var activeChatModel = directChatResult.usedModel || selectedModel;
-        var candidate = directData.candidates && directData.candidates[0];
-        var candidateParts = candidate && candidate.content && Array.isArray(candidate.content.parts)
-          ? candidate.content.parts : [];
-        var candidateText = candidateParts.map(function (part) {
-          return part && typeof part.text === 'string' ? part.text : '';
-        }).filter(Boolean).join('\n');
-        var directGroundingChunks = candidate && candidate.groundingMetadata &&
-          Array.isArray(candidate.groundingMetadata.groundingChunks)
-          ? candidate.groundingMetadata.groundingChunks : [];
-        var directSourcesHtml = '';
-        if (directGroundingChunks.length) {
-          var directSourceLinks = directGroundingChunks.map(function (chunk) {
-            if (!chunk || !chunk.web || !chunk.web.uri) return '';
-            var title = chunk.web.title || chunk.web.uri;
-            return '<a href="' + escapeHtml(chunk.web.uri) +
-              '" target="_blank" rel="noopener noreferrer" class="badge bg-light text-primary border me-1 my-1">' +
-              '🔗 ' + escapeHtml(title) + '</a>';
-          }).filter(Boolean);
-          if (directSourceLinks.length) {
-            directSourcesHtml = '<div class="mt-2 pt-2 border-top small text-muted"><b>منابع جستجوی وب:</b> ' +
-              directSourceLinks.join(' ') + '</div>';
-          }
-        }
-
-        if (candidateText) {
-          aiOnlineStatus.model = activeChatModel;
-          setStoredGeminiModel(activeChatModel);
-          var selEl = document.getElementById('gemini-model-select');
-          if (selEl) selEl.value = activeChatModel;
-          aiChatHistoryBuffer.push({ role: 'user', text: q });
-          aiChatHistoryBuffer.push({ role: 'model', text: candidateText });
-          var directFmtText = formatMarkdownToHtml(candidateText);
-          botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
-          botLoadingDiv.innerHTML =
-            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-            '<b class="text-success">🤖 کارشناس هوشمند مرکز ۶۳۶ (' + escapeHtml(activeChatModel) + '):</b>' +
-            '<span class="badge ' + (directGroundingChunks.length || legalRetrieval.sources.length ? 'bg-success-subtle text-success' : 'bg-light text-secondary') +
-            ' border" style="font-size:10px;">' +
-            (legalRetrieval.sources.length ? '📚 استناد به مخزن داخلی' : (directGroundingChunks.length ? '🔎 جستجوی وب و منبع' : 'بدون منبع بازیابی‌شده')) +
-            '</span></div>' + directFmtText + internalSourcesHtml + directSourcesHtml;
-          history.scrollTop = history.scrollHeight;
-          updateAiBadgeStatus(true);
-          return;
-        }
+      const states=Object.values(root.getActiveCase()?.inquiries||{});
+      if(states.length)lines.push('استعلام با پاسخ مثبت '+states.filter(v=>v==='OK').length+' از '+states.length);
+      const refs=new Map();
+      for(const d of s.documents){
+        if(d.reference&&!refs.has(d.reference))refs.set(d.reference,refs.size+1);
+        lines.push((d.optional?'حسب مورد':'چک‌لیست دفتر')+' • '+d.title+(d.reference?' ['+refs.get(d.reference)+']':''));
       }
-    } catch (dirErr) {
-      console.warn('Direct Google Gemini API chat failed:', dirErr);
+      refs.forEach((v,k)=>lines.push('['+v+'] '+k));
     }
+    if(prompt.value.trim()&&!confirm('متن درخواست قبلی جایگزین شود؟'))return;
+    prompt.value=lines.join('\n');say('متن آمادهٔ بازبینی است. هنوز چیزی ارسال نشده است.');
   }
-
-  if (!isStaticHostEnvironment()) {
-    try {
-      var headers = { 'Content-Type': 'application/json', 'x-gemini-model': selectedModel };
-      if (userKey) headers['x-gemini-api-key'] = userKey;
-      var res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({
-          message: promptForModel,
-          history: aiChatHistoryBuffer,
-          apiKey: userKey,
-          model: selectedModel,
-          useSearch: true
-        })
-      });
-      if (res.ok) {
-        var data = await res.json();
-        if (data && data.text) {
-          aiChatHistoryBuffer.push({ role: 'user', text: q });
-          aiChatHistoryBuffer.push({ role: 'model', text: data.text });
-          var formattedText = formatMarkdownToHtml(data.text);
-          var modelUsed = data.model || selectedModel;
-          var sourcesHtml = '';
-          if (data.groundingChunks && data.groundingChunks.length > 0) {
-            var links = [];
-            for (var i = 0; i < data.groundingChunks.length; i++) {
-              var chunk = data.groundingChunks[i];
-              if (chunk && chunk.web && chunk.web.uri) {
-                var title = chunk.web.title || chunk.web.uri;
-                links.push('<a href="' + escapeHtml(chunk.web.uri) +
-                  '" target="_blank" rel="noopener noreferrer" class="badge bg-light text-primary text-truncate border me-1 my-1 d-inline-block" style="max-width:240px;" title="' +
-                  escapeHtml(title) + '">🔗 ' + escapeHtml(title) + '</a>');
-              }
-            }
-            if (links.length) {
-              sourcesHtml = '<div class="mt-2 pt-2 border-top small text-muted">' +
-                '<div class="fw-bold mb-1">🔍 منابع جستجوی وب:</div>' + links.join(' ') + '</div>';
-            }
-          }
-          botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
-          botLoadingDiv.innerHTML =
-            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-            '<b class="text-success">🤖 کارشناس هوشمند مرکز ۶۳۶ (' + escapeHtml(modelUsed) + '):</b>' +
-            '<span class="badge ' + (legalRetrieval.sources.length ? 'bg-success-subtle text-success' : (data.groundingChunks && data.groundingChunks.length ? 'bg-success-subtle text-success' : (data.fallback ? 'bg-warning-subtle text-warning' : 'bg-light text-secondary'))) +
-            ' border" style="font-size:10px;">' +
-            (legalRetrieval.sources.length ? '📚 استناد به مخزن داخلی' : (data.groundingChunks && data.groundingChunks.length ? '🔎 منابع وب' : (data.fallback ? 'پاسخ پشتیبان' : 'بدون منبع'))) +
-            '</span></div>' + formattedText + internalSourcesHtml + sourcesHtml;
-          history.scrollTop = history.scrollHeight;
-          updateAiBadgeStatus(true);
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn('Server chat endpoint failed:', err);
+  $('build').onclick=build;
+  $('library').onclick=()=>root.Nezaam636Knowledge.open();
+  $('docs').onclick=()=>{
+    if(!current()){root.switchMainPane('pane-cases');root.switchCaseSubTab('sub-list');return;}
+    root.switchMainPane('pane-cases');root.switchCaseSubTab('sub-guide');
+    document.getElementById('nrc-document-list')?.scrollIntoView({block:'center'});
+  };
+  $('clear').onclick=clear;
+  $('copy').onclick=async()=>{
+    if(!ensureCurrent()||!prompt.value.trim())return say('ابتدا درخواست بسازید.');
+    try{await navigator.clipboard.writeText(prompt.value);say('کپی شد. در Dots، دستیار Keshavarzi را انتخاب و متن را وارد کنید.');}
+    catch{prompt.select();say('برای کپی متن انتخاب‌شده Ctrl+C بزنید.');}
+  };
+  $('compose').onclick=()=>{
+    if(!ensureCurrent()||!prompt.value.trim())return say('درخواست خالی است.');
+    const address=$('address').value.trim().toLowerCase();
+    if(!/^[a-z0-9][a-z0-9._+-]{0,62}@(?!-)(?:[a-z0-9-]{1,63}\.)?dotmail\.com$/.test(address))return say('نشانی Dotmail را از تنظیمات همان دستیار وارد کنید.');
+    const url='mailto:'+address+'?subject=Keshavarzi%20-%20636&body='+encodeURIComponent(prompt.value);
+    if(url.length>1900)return say('درخواست برای پیوند ایمیل طولانی است. از کپی متن و باز کردن Dots استفاده کنید.');
+    if(confirm('پیش‌نویس ایمیل برای '+address+' در برنامهٔ ایمیل باز شود؟'))root.location.href=url;
+  };
+  const labels={name:'نام متقاضی',nid:'شناسه یا کد ملی',mobile:'همراه',loc:'محل طرح',count:'ظرفیت',land:'مساحت واقعی به مترمربع',utm:'UTM'};
+  const field=k=>document.getElementById(k==='land'?'c-actual-land':'c-'+k);
+  const blank=k=>field(k)&&!field(k).disabled&&!field(k).readOnly&&!field(k).value.trim();
+  function preview(){
+    resetPreview();if(!ensureCurrent())return;
+    const data=localOfflineExtractFields(answer.value);
+    previewId=current();
+    if(data.actType)options.append('موضوع پیشنهادی • '+(root.ACT_SPECS?.[data.actType]?.title||data.actType)+' (انتخاب فعالیت در فرم)');
+    let found=0;
+    for(const k of Object.keys(labels)){
+      if(!data[k])continue;
+      const label=document.createElement('label'), box=document.createElement('input');
+      box.type='checkbox';box.dataset.key=k;box.value=data[k];
+      box.disabled=!previewId||!blank(k);
+      const value=document.createElement('bdi');value.textContent=data[k];
+      label.append(box,' '+labels[k]+' • ',value,box.disabled?' (فقط نمایش)':'');
+      options.append(label);if(!box.disabled)found++;
     }
+    $('apply').hidden=!found;
+    feedback(found?'فقط فیلدهای خالی را انتخاب کنید. واحد ظرفیت و زون را کنترل کنید.':
+      !previewId?'برای درج اطلاعات یک پرونده ذخیره‌شده را انتخاب کنید.':'فیلد خالی متناسب پیدا نشد. عنوان و واحدها را بررسی کنید.');
   }
-
-  // حالت آفلاین فقط متن‌های واقعاً بازیابی‌شده از اسناد را نمایش می‌دهد؛ اعداد ثابت قدیمی، حکم جاری تلقی نمی‌شوند.
-  var respText;
-  if (legalRetrieval.context) {
-    respText = 'نتیجه جستجو در اسناد داخلی (بدون تفسیر قطعی):\n\n' + legalRetrieval.context +
-      '\n\nاین قطعه‌ها عین متن‌های بازیابی‌شده از اسناد هستند. قبل از اعلام الزام جاری، تاریخ و اعتبار سند و اصلاحیه‌های بعدی را کنترل کنید.';
-  } else {
-    respText = 'در اسناد قابل جستجوی مخزن دفتر، بخش مرتبطی پیدا نشد. بنابراین در حالت آفلاین نمی‌توانم عدد، حدنصاب، مهلت یا شرط قانونی قطعی اعلام کنم. ابتدا بسته قوانین دفتر را از بخش «مخزن دانش قوانین و دستورالعمل‌ها» وارد کنید یا منبع رسمی جاری را بررسی کنید.';
-  }
-  botLoadingDiv.className = 'p-2 mb-2 rounded bg-white border text-dark shadow-sm';
-  botLoadingDiv.innerHTML =
-    '<div class="d-flex justify-content-between align-items-center mb-1">' +
-    '<b class="text-secondary">🤖 مشاور فنی مرکز ۶۳۶ (پاسخ منبع‌محور آفلاین):</b>' +
-    '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size:10px;">' +
-    (legalRetrieval.sources.length ? '📚 متن از مخزن دفتر' : 'بدون منبع داخلی') +
-    '</span></div>' + formatMarkdownToHtml(respText) + internalSourcesHtml;
-  history.scrollTop = history.scrollHeight;
-}
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function formatMarkdownToHtml(md) {
-  if (!md) return '';
-  var html = escapeHtml(md);
-  html = html.replace(/^### (.*$)/gim, '<h6 class="fw-bold text-success mt-2 mb-1">$1</h6>');
-  html = html.replace(/^## (.*$)/gim, '<h5 class="fw-bold text-primary mt-2 mb-1">$1</h6>');
-  html = html.replace(/\*\*(.*?)\*\*/gim, '<b>$1</b>');
-  html = html.replace(/^\s*[-*•]\s+(.*$)/gim, '<li class="me-3">$1</li>');
-  html = html.replace(/\n/g, '');
-  return html;
-}
+  $('preview').onclick=preview;
+  answer.oninput=()=>{revision++;resetPreview();};
+  $('apply').onclick=()=>{
+    if(!previewId||!ensureCurrent()||previewId!==current())return;
+    const selected=Array.from(options.querySelectorAll('input:checked:not(:disabled)'));
+    if(!selected.length)return feedback('حداقل یک پیشنهاد را انتخاب کنید.');
+    if(selected.some(b=>!blank(b.dataset.key)))return feedback('محتوای فرم تغییر کرده است. پیشنهادها را دوباره بررسی کنید.');
+    if(!confirm('درج '+selected.length+' مورد در فرم پروندهٔ فعلی بدون ذخیره نهایی؟'))return;
+    root.switchMainPane('pane-cases');root.switchCaseSubTab('sub-info');
+    for(const box of selected){
+      const k=box.dataset.key, el=field(k);
+      if(!blank(k))continue;
+      if(k==='utm')setUtmFieldValueAndSync(el,box.value);
+      else{el.value=box.value;el.dispatchEvent(new Event('input',{bubbles:true}));}
+    }
+    field(selected[0].dataset.key).scrollIntoView({block:'center'});
+    resetPreview();root.showToastMsg?.('موارد به فرم منتقل شد. پس از بررسی، پرونده را ذخیره کنید.');
+  };
+  $('task').onclick=()=>{
+    if(!ensureCurrent()||!answer.value.trim())return feedback('ابتدا پاسخ را وارد کنید.');
+    const title=document.getElementById('tsk-title');
+    if(title.value.trim()&&!confirm('پیش‌نویس پیگیری قبلی جایگزین شود؟'))return;
+    title.value=answer.value.trim().split('\n')[0].slice(0,200);
+    root.switchMainPane('pane-office');title.scrollIntoView({block:'center'});title.focus();
+  };
+  $('sms').onclick=()=>{
+    if(!ensureCurrent()||!answer.value.trim())return feedback('ابتدا متن پاسخ را وارد کنید.');
+    root.NezamSms.open(current(),answer.value.trim());
+  };
+  $('file').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    if(f.size>5000000)return feedback('حجم فایل باید کمتر از ۵ مگابایت باشد.');
+    if(answer.value.trim()&&!confirm('متن یا پاسخ فعلی جایگزین شود؟'))return;
+    const version=++revision,ext=f.name.split('.').pop().toLowerCase();
+    try{
+      let content='';
+      if(ext==='kml'||ext==='kmz')content=parseKmlContentToUtm(ext==='kmz'?await extractKmlTextFromKmzBuffer(await f.arrayBuffer()):await f.text()).utmCoordinates;
+      else if(ext==='gpx')content=parseGpxContentToUtm(await f.text()).utmCoordinates;
+      else if(ext==='dxf')content=parseAutoCadContentToUtm(await f.text(),ext).utmCoordinates;
+      else if(ext==='txt')content=await f.text();
+      else if(ext==='json')content=formatUtmCoordinatesLTR(JSON.parse(await f.text()),39);
+      if(version!==revision||!ensureCurrent())return;
+      if(!content||content.length>200000)throw new Error();
+      answer.value=content;preview();
+    }catch{if(version===revision)feedback('متن یا مختصات قابل استفاده پیدا نشد. قالب و حجم فایل را بررسی کنید.');}
+  };
+  root.addEventListener('nezam-pane-changed',e=>{if(e.detail==='pane-ai')refresh();});
+  root.addEventListener('nezam-session-cleared',()=>{clear();$('address').value='';$('context').textContent='';});
+  root.addEventListener('nezam-applicant-portal-case-change',()=>{if(bound!==current())clear();});
+  refresh();
+})(window);

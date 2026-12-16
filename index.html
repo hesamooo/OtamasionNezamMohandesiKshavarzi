@@ -1275,7 +1275,7 @@
 
   <link rel="stylesheet" href="./ux-premium.css?v=20261129-premium-ux-r1" />
   <link rel="stylesheet" href="./nezam-ux-workspace.css?v=20261129-ux-r2" />
-  <script defer src="./nezam-ux-workspace.js?v=20261214-office-r1"></script>
+  <script defer src="./nezam-ux-workspace.js?v=office-dots-3"></script>
 <style>
 .office-tools{padding:.75rem;background:#f2f7f5;border:1px solid #d4e5dc;border-radius:12px}
 .office-tools :focus-visible,#gdrive-restore-btn:focus-visible{outline:3px solid #127457;outline-offset:3px}
@@ -1303,7 +1303,7 @@
         </div>
       </div>
 
-      <div class="d-flex flex-wrap align-items-center gap-2">
+      <div id="office-top-tools" class="d-flex flex-wrap align-items-center gap-2">
         <div class="px-3 py-1 rounded" style="background:rgba(0,0,0,0.32);border:1px solid rgba(233,196,106,0.4);">
           🕒 <span id="live-clock" class="fw-bold text-warning">--:--:--</span> | <small id="live-date">۱۴۰۵/۰۲/۱۳</small>
         </div>
@@ -1328,19 +1328,15 @@
             <path d="M18 17V22M18 20H20.5" stroke="#263849" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
         </span>
-        <span id="active-case-status-badge" class="badge bg-success fs-6">👤 پرونده فعال</span>
-        <div id="active-case-info-summary"></div>
+        <span id="active-case-status-badge" class="badge bg-success fs-6">پرونده فعال</span>
+        <details id="office-active-details"><summary>جزئیات</summary><div id="active-case-info-summary"></div></details>
       </div>
 
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <select id="global-case-selector" class="form-select form-select-sm fw-bold" style="min-width:290px;border-color:#2d6a4f;" onchange="selectActiveCase(this.value)" aria-label="انتخاب متقاضی فعال"></select>
+        <select aria-label="انتخاب پروندهٔ فعال" id="global-case-selector" class="form-select form-select-sm fw-bold" style="min-width:290px;border-color:#2d6a4f;" onchange="selectActiveCase(this.value)" aria-label="انتخاب متقاضی فعال"></select>
         <button type="button" class="btn btn-sm btn-success" onclick="startNewCaseWizard('GREENHOUSE_MUSHROOM')">➕ ثبت متقاضی جدید</button>
         <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearActiveApplicantSelection()" title="بستن پرونده فعال و قفل عملیات اداری">🔒 بستن پرونده فعال</button>
       </div>
-    </div>
-    <div id="no-active-case-warning-banner" class="alert alert-danger mt-2 mb-0 py-1 px-3 small fw-bold" style="display:none;">
-      ⛔ قانون پایه سامانه: هیچ متقاضی فعالی انتخاب نشده است! آغاز هرگونه فرایند اداری (کروکی UTM، صدور نامه یا چاپ فرم) منوط به انتخاب یا ثبت متقاضی است.
-      <button type="button" class="btn btn-sm btn-danger py-0 px-2 ms-2" onclick="openMandatoryApplicantModal('انتخاب متقاضی فعال')">انتخاب متقاضی</button>
     </div>
   </div>
 
@@ -1352,7 +1348,7 @@
     <button type="button" id="nav-btn-letters" class="nav-link" onclick="switchMainPane('pane-letters')">✉️ دبیرخانه</button>
     <button type="button" id="nav-btn-print" class="nav-link" onclick="switchMainPane('pane-print')">🖨️ چاپ و فرم‌ها</button>
     <button type="button" id="nav-btn-office" class="nav-link" onclick="switchMainPane('pane-office')">💼 کارتابل</button>
-    <button type="button" id="nav-btn-ai" class="nav-link" onclick="switchMainPane('pane-ai')">🤖 دستیار هوشمند</button>
+    <button type="button" id="nav-btn-ai" class="nav-link" onclick="switchMainPane('pane-ai')">دستیار Dots</button>
     <button type="button" id="nav-btn-guide" class="nav-link" onclick="switchMainPane('pane-guide')">📘 راهنما</button>
   </nav>
 
@@ -1366,8 +1362,7 @@
 
       <div class="office-shortcuts" role="navigation" aria-label="دسترسی به بخش‌های پیشخوان">
         <a href="#office-filter">جست‌وجوی پرونده</a>
-        <a href="#office-section-actions">مراحل پرونده</a>
-        <a href="#office-section-stats">آمار و میان‌برها</a>
+          <a href="#office-section-stats">وضعیت دفتر</a>
         <a href="#office-section-groups">گروه‌های تخصصی</a>
       </div>
       <!-- فهرست سریع دسترسی فوری به پرونده‌های در جریان (صفحه ۲ راهنما - آیتم ۲) -->
@@ -1378,8 +1373,8 @@
             <div class="small text-muted">اگر فقط یک نتیجه پیدا شد، با کلید Enter پرونده را باز کنید.</div>
           </div>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-success" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-list');">🔍 جستجو و فیلتر</button>
-            <button type="button" class="btn btn-sm btn-primary" onclick="switchMainPane('pane-croquis')">🗺️ استودیو نقشه‌کشی UTM</button>
+              <button type="button" class="btn btn-sm btn-success" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-list');">همه پرونده‌ها</button>
+              <a class="btn btn-sm btn-outline-success" href="#office-section-groups">ثبت پرونده جدید</a>
           </div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap mb-2 office-tools">
@@ -1410,36 +1405,6 @@
           </table>
         </div>
       </div>
-      <!-- نوار بصری قانون پایه سامانه و چرخه کار یکپارچه (صفحه ۳ و ۱۴ راهنمای PDF) -->
-      <div id="office-section-actions" class="workflow-law-strip d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-dark px-2 py-1">مراحل پرونده</span>
-          <span class="small fw-bold text-dark">ابتدا پرونده متقاضی را انتخاب یا ثبت کنید.</span>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <span class="workflow-step-pill" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-info');">
-            <span>👤 ۱. پروفایل متقاضی</span>
-
-          </span>
-          <span class="fw-bold text-muted">⬅️</span>
-          <span class="workflow-step-pill" onclick="switchMainPane('pane-croquis')">
-            <span>📍 ۲. نقشه کروکی</span>
-
-          </span>
-          <span class="fw-bold text-muted">⬅️</span>
-          <span class="workflow-step-pill" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-matrix');">
-            <span>🔍 ۳. ماتریس ۷ استعلام</span>
-
-          </span>
-          <span class="fw-bold text-muted">⬅️</span>
-          <span class="workflow-step-pill" onclick="switchMainPane('pane-letters')">
-            <span>✉️ ۴. صدور مکاتبات</span>
-
-          </span>
-        </div>
-      </div>
-
-      <!-- بخش اول داشبورد: آمار کلان مرکز (۴ کارت گرافیکی) + منوی عملیات اصلی (۶ کاشی برداری) مطابق صفحه ۲ راهنمای PDF -->
       <div class="row mb-3" id="office-section-stats">
         <!-- ستون آمار کلان مرکز (صفحه ۲ راهنما - آیتم ۳) -->
         <div class="col-md-5 mb-2">
@@ -1505,91 +1470,12 @@
           </div>
         </div>
 
-        <!-- ستون منوی عملیات اصلی (صفحه ۲ راهنما - آیتم ۴) -->
-        <div class="col-md-7 mb-2">
-          <div class="card-clean h-100 mb-0">
-            <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-              <strong class="text-primary">🧭 دسترسی سریع</strong>
-              <span class="small text-muted">دسترسی مستقیم به ابزارهای تخصصی</span>
-            </div>
-            <div class="cmd-tile-grid">
-              <!-- کاشی ۱: جستجو و فیلتر -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-list');">
-                <div class="cmd-tile-icon" style="background:#e6efe9;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <circle cx="10.5" cy="10.5" r="6.5" fill="#a3b8b0" stroke="#263849" stroke-width="1.8"/>
-                    <path d="M15.5 15.5L21 21" stroke="#263849" stroke-width="2.2" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">جستجو و فیلتر</strong>
-                <span style="font-size:11px;" class="text-muted">کدملی / کلاسه / تلفن</span>
-              </div>
-
-              <!-- کاشی ۲: نقشه‌کشی UTM -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-croquis')">
-                <div class="cmd-tile-icon" style="background:#e8eff5;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <path d="M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21V6Z" fill="#a3b8b0" stroke="#263849" stroke-width="1.7"/>
-                    <circle cx="15" cy="9" r="3" fill="#3d5a80" stroke="#263849" stroke-width="1.5"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">نقشه‌کشی UTM</strong>
-                <span style="font-size:11px;" class="text-muted">استودیو چندلایه زمین</span>
-              </div>
-
-              <!-- کاشی ۳: صدور نامه -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-letters')">
-                <div class="cmd-tile-icon" style="background:#f9ebe6;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <rect x="3" y="5" width="18" height="14" rx="2" fill="#e9c46a" stroke="#263849" stroke-width="1.7"/>
-                    <path d="M3 7L12 13L21 7" stroke="#263849" stroke-width="1.7"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">صدور نامه</strong>
-                <span style="font-size:11px;" class="text-muted">مکاتبات A4 و A5</span>
-              </div>
-
-              <!-- کاشی ۴: دستیار هوشمند -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-ai')">
-                <div class="cmd-tile-icon" style="background:#e6efe9;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <rect x="4" y="6" width="16" height="12" rx="3" fill="#6b9080" stroke="#263849" stroke-width="1.7"/>
-                    <circle cx="9" cy="12" r="1.5" fill="#fff"/>
-                    <circle cx="15" cy="12" r="1.5" fill="#fff"/>
-                    <path d="M12 2V6" stroke="#c86d51" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">دستیار هوشمند</strong>
-                <span style="font-size:11px;" class="text-muted">OCR و مشاور Gemini</span>
-              </div>
-
-              <!-- کاشی ۵: مدیریت متقاضیان -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-cases'); switchCaseSubTab('sub-info');">
-                <div class="cmd-tile-icon" style="background:#e8eff5;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <circle cx="9" cy="8" r="3.5" fill="#3d5a80" stroke="#263849" stroke-width="1.7"/>
-                    <path d="M3 19C3 15.8 5.7 14 9 14C12.3 14 15 15.8 15 19" fill="#98c1d9" stroke="#263849" stroke-width="1.7"/>
-                    <path d="M19 8V14M16 11H22" stroke="#2d6a4f" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">مدیریت متقاضیان</strong>
-                <span style="font-size:11px;" class="text-muted">تشکیل و ویرایش پرونده</span>
-              </div>
-
-              <!-- کاشی ۶: تنظیمات و کارتابل -->
-              <div class="cmd-tile" onclick="switchMainPane('pane-office')">
-                <div class="cmd-tile-icon" style="background:#fcf4d9;">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="3.5" fill="#c86d51" stroke="#263849" stroke-width="1.7"/>
-                    <path d="M12 3V6M12 18V21M3 12H6M18 12H21M5.6 5.6L7.8 7.8M16.2 16.2L18.4 18.4M18.4 5.6L16.2 7.8M7.8 16.2L5.6 18.4" stroke="#263849" stroke-width="1.8" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <strong class="small text-dark">تنظیمات و پشتیبان</strong>
-                <span style="font-size:11px;" class="text-muted">سربرگ و فایل JSON</span>
-              </div>
-            </div>
+          <div class="col-md-7 mb-2">
+            <section id="office-section-actions" class="card-clean h-100 mb-0">
+              <strong class="text-success d-block mb-3">نیازمند پیگیری</strong>
+              <div id="nezam-ops-suite"></div>
+            </section>
           </div>
-        </div>
       </div>
 
       <!-- کارت‌های ۳ گروه تخصصی متقاضیان (مطابق صفحه ۳ راهنمای PDF) -->
@@ -2971,12 +2857,45 @@
          PANE 6: مدیریت اطلاعات ابری Google Drive و تنظیمات (مطابق صفحه ۱۳ راهنمای PDF)
          ===================================================================== -->
     <section id="pane-office" class="sec-pane">
-      <section id="office-management-calendar" class="card-clean mb-3" aria-label="تقویم مدیریتی"></section>
-      <section id="office-sms-inbox" class="card-clean mb-3" aria-label="صندوق پیامک دفتر" hidden></section>
+        <nav class="desk-links desk-nav" aria-label="بخش‌های کارتابل">
+          <a href="#office-management-calendar">تقویم</a><a href="#office-tasks">پیگیری‌ها</a>
+          <a href="#office-sms">ارسال و دریافت پیامک</a><a href="#nezam-safety-panel">اتصال به Drive</a>
+          <a href="#office-settings">تنظیمات سربرگ</a>
+        </nav>
+        <section id="office-management-calendar" class="card-clean mb-3" aria-label="تقویم مدیریتی"></section>
+        <div class="desk-grid" id="office-sms">
+          <section id="sms-composer" class="card-clean">
+            <h3>پیامک متقاضی</h3>
+            <label for="sms-case">پروندهٔ فعال و ذخیره‌شده</label>
+            <select id="sms-case" class="form-select"></select>
+            <p id="sms-recipient" class="desk-note"></p>
+            <div class="desk-links">
+              <button id="sms-remind" class="btn btn-sm btn-outline-success">یادآوری پیگیری</button>
+              <button id="sms-visit" class="btn btn-sm btn-outline-success">هماهنگی بازدید</button>
+              <button id="sms-docs" class="btn btn-sm btn-outline-success">مدارک مرحله</button>
+            </div>
+            <div id="sms-checklist" hidden></div>
+            <label for="sms-text">متن پیام</label>
+            <textarea id="sms-text" rows="4" class="form-control" maxlength="480" placeholder="پیش از ارسال، گیرنده و متن را کنترل کنید."></textarea>
+            <div id="sms-counter" class="desk-note"></div>
+            <div class="desk-links">
+              <button class="btn btn-outline-success" id="sms-check">اتصال و سوابق</button>
+              <button class="btn btn-success" id="sms-send" disabled>بازبینی و ارسال</button>
+              <button class="btn btn-outline-secondary" id="sms-copy">کپی متن</button>
+              <button class="btn btn-outline-secondary" id="sms-clear">پاک کردن</button>
+            </div>
+            <p class="desk-status" role="status" id="sms-status"></p>
+            <div id="sms-history"></div>
+          </section>
+          <div id="office-sms-tools">
+            <section id="office-sms-inbox" class="card-clean mb-3" aria-label="صندوق پیامک دفتر" hidden></section>
+            <p id="sms-login" class="card-clean">برای دسترسی به پنل پیامک، با حساب مجاز دفتر وارد شوید.</p>
+          </div>
+        </div>
       <div class="row">
         <!-- ستون راست: کارتابل وظایف و مدیریت پایگاه مرکزی Google Drive -->
         <div class="col-md-6 mb-3">
-          <div class="card-clean mb-3">
+          <div class="card-clean mb-3" id="office-tasks">
             <strong class="text-primary d-block mb-2">📅 کارتابل وظایف، پیگیری استعلام‌ها و نوبت بازدید</strong>
             <div class="row g-2 mb-2">
               <div class="col-md-5">
@@ -2994,33 +2913,17 @@
                 <input type="text" id="tsk-due" class="form-control form-control-sm" placeholder="۱۴۰۵/۰۲/۲۰" aria-label="سررسید" />
               </div>
               <div class="col-md-1">
-                <button type="button" class="btn btn-sm btn-primary w-100" onclick="addOfficeTask()">➕</button>
+                <button type="button" class="btn btn-sm btn-primary w-100" aria-label="ثبت پیگیری" onclick="addOfficeTask()">➕</button>
               </div>
             </div>
             <div id="tasks-list-holder" class="row g-2"></div>
           </div>
 
-          <div class="card-clean">
-            <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-              <strong class="text-success" style="font-size:1rem;">☁️ مدیریت اطلاعات در Google Drive</strong>
-              <span class="badge bg-success">مرجع اصلی اطلاعات</span>
-            </div>
-            <p class="small text-muted mb-3">
-              پرونده‌ها، نامه‌ها و سوابق در پایگاه مرکزی Google Drive همگام‌سازی می‌شوند. پیوست‌ها نیز مستقیماً در پوشه اختصاصی هر پرونده در Drive نگهداری می‌شوند.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="window.loadFromDriveOnStartup(true)">🔄 بازخوانی آخرین اطلاعات از Drive</button>
-              <button type="button" class="btn btn-sm btn-success fw-bold" onclick="window.syncAllDataToDrive(true)">☁️ ذخیره و همگام‌سازی در Drive</button>
-            </div>
-            <div class="small text-muted mt-2">
-              گزینه‌های پشتیبان‌گیری محلی و بازیابی فایل JSON حذف شده‌اند. مرورگر همچنان حافظه کاری سامانه است و تغییرات را با همگام‌سازی خودکار به Google Drive می‌فرستد؛ نسخه مرجع و بایگانی پیوست‌ها در Google Drive قرار دارد.
-            </div>
-          </div>
         </div>
 
         <!-- ستون چپ: تنظیمات سربرگ و قالب نامه‌ها -->
         <div class="col-md-6 mb-3">
-          <div class="card-clean mb-3">
+          <div class="card-clean mb-3" id="office-settings">
             <strong class="text-success d-block mb-2">⚙️ تنظیمات سربرگ رسمی مرکز ۶۳۶ (محل مهر و امضا به صورت پیش‌فرض خالی است)</strong>
             <div class="row">
               <div class="col-md-6 mb-2">
@@ -3089,166 +2992,55 @@
       </div>
     </section>
 
-    <!-- =====================================================================
-         PANE 7: ادغام هوش مصنوعی: استخراج هوشمند، خلبان خودکار و مشاور فنی آنلاین (صفحات ۱۰ و ۱۱ راهنمای PDF)
-         ===================================================================== -->
-    <section id="pane-ai" class="sec-pane">
-
-      <!-- ۳ کارت گرافیکی بالای بخش هوش مصنوعی مطابق صفحه ۱۰ راهنمای PDF -->
-      <div class="row mb-3">
-        <div class="col-md-4 mb-2">
-          <div class="card-clean h-100 mb-0" style="border-top: 5px solid #2d6a4f;">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-success">۱</span>
-              <strong class="text-success">خوانش اسناد و نقشه‌ها (OCR / GIS)</strong>
-            </div>
-            <div class="small text-muted">آپلود عکس سند مالکیت، قولنامه، PDF، فایل‌های KML/KMZ، GPX یا نقشه اتوکد (DXF/DWG) برای استخراج خودکار متن و مختصات چپ‌به‌راست <code>X,Y,Z,39</code>.</div>
-          </div>
-        </div>
-        <div class="col-md-4 mb-2">
-          <div class="card-clean h-100 mb-0" style="border-top: 5px solid #3d5a80;">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-primary">۲</span>
-              <strong class="text-primary">پشتیبانی ۱۰۰٪ آفلاین</strong>
-            </div>
-            <div class="small text-muted">استخراج اطلاعات متقاضی (نام، کدملی، متراژ، طرح) و تبدیل مختصات جغرافیایی و UTM از متن‌های کپی‌شده و فایل‌های KML/GPX بدون نیاز به اینترنت.</div>
-          </div>
-        </div>
-        <div class="col-md-4 mb-2">
-          <div class="card-clean h-100 mb-0" style="border-top: 5px solid #c86d51;">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-danger">۳</span>
-              <strong style="color:#9a3412;">خلبان خودکار (Auto-Pilot)</strong>
-            </div>
-            <div class="small text-muted">تشکیل پرونده جدید متقاضی، درج نقاط UTM چپ‌به‌راست و آماده‌سازی نامه استعلام تنها با یک کلیک بر روی داده‌های استخراج‌شده.</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card-clean mb-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-3" style="border-right:5px solid #2d6a4f;background:#f7faf7;">
-        <div>
-          <strong class="text-success d-block">📚 مخزن دانش قوانین و دستورالعمل‌های دفتر</strong>
-          <div class="small text-muted">منبع مشترک دستیار هوشمند، راهنمای فیلدها و مشاور ضوابط پرونده؛ با ارجاع به نام سند و بخش بازیابی‌شده.</div>
-          <div class="small text-muted mt-1">پس از ورود به مخزن، از «بازیابی پشتیبان» بسته قوانین دفتر را یک‌بار وارد کنید.</div>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-success fw-bold" onclick="if(window.Nezaam636Knowledge) window.Nezaam636Knowledge.open(); else alert('مخزن دانش هنوز بارگذاری نشده است. صفحه را با Ctrl+F5 تازه‌سازی کنید.');">بازکردن مخزن دانش</button>
-          <button type="button" class="btn btn-outline-success fw-bold" onclick="if(window.Nezaam636Knowledge) window.Nezaam636Knowledge.buildContext('گلخانه دامداری گیاهپزشکی مراحل صدور مجوز شرایط مدارک',9000).then(function(r){alert(r.context ? r.context.slice(0,7000) : 'هنوز سند قابل جستجویی وارد نشده است.');});">آزمایش جستجوی قوانین</button>
-        </div>
-      </div>
-
-      <!-- نوار اتصال مستقیم به Google Gemini API با انتخابگر تمامی مدل‌ها -->
-      <div class="card-clean mb-3 p-3" style="background: linear-gradient(to left, #e6efe9, #ffffff); border: 2px solid #52796f;">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
-          <div class="d-flex align-items-center gap-2">
-            <span style="font-size: 1.5rem;">🔑</span>
-            <div>
-              <strong class="text-success" style="font-size: 1.05rem;">اتصال به کلید اختصاصی Google Gemini API (هوش مصنوعی آنلاین مرکز ۶۳۶)</strong>
-              <div class="small text-muted">پشتیبانی از تمامی نسخه‌های Gemini (کلیدهای AQ. و AIza) جهت پاسخگویی به ضوابط جهاد کشاورزی و خوانش خودکار اسناد</div>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <span id="gemini-key-status-pill" class="badge bg-secondary p-2">در حال بررسی کلید...</span>
-          </div>
-        </div>
-
-        <div class="row g-2 align-items-center">
-          <div class="col-md-5">
-            <div class="input-group input-group-sm">
-              <span class="input-group-text fw-bold text-success">کلید Gemini API:</span>
-              <input type="password" id="gemini-custom-api-key" class="form-control font-monospace fw-bold" dir="ltr" placeholder="AQ... یا AIzaSy... (کلید Google AI Studio)" />
-              <button type="button" class="btn btn-outline-secondary" onclick="toggleGeminiKeyVisibility()" title="نمایش / مخفی‌سازی کلید">👁️</button>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <select id="gemini-model-select" class="form-select form-select-sm fw-bold" dir="ltr" onchange="if(window.changeGeminiModel) window.changeGeminiModel(this.value)" aria-label="انتخاب نسخه موتور Gemini">
-              <option value="gemini-2.5-flash">Gemini 2.5 Flash (پیشنهادی)</option>
-              <option value="gemini-2.5-pro">Gemini 2.5 Pro (تحلیل پیشرفته)</option>
-              <option value="gemini-2.0-flash">Gemini 2.0 Flash (پایدار)</option>
+      <section id="pane-ai" class="sec-pane">
+        <header class="desk-head">
+          <div><h2>دستیار دفتر <bdi dir="ltr">Dots · Keshavarzi</bdi></h2>
+          <p id="dots-context" role="status"></p></div>
+          <div class="desk-links"><button type="button" class="btn btn-outline-success" id="dots-library">مخزن قوانین</button>
+          <button type="button" class="btn btn-outline-secondary" id="dots-clear">پاک کردن میز کار</button></div>
+        </header>
+        <div class="desk-grid">
+          <section class="card-clean">
+            <h3>۱. آماده‌سازی درخواست</h3>
+            <label for="dots-mode">موضوع</label>
+            <select id="dots-mode" class="form-select">
+              <option value="review">بررسی مدارک و مرحله مجوز</option>
+              <option value="rules">تطبیق برآوردها با ضوابط</option>
+              <option value="letter">پیش‌نویس مکاتبه اداری</option>
+              <option value="sms">پاسخ کوتاه به متقاضی</option>
+              <option value="tasks">اولویت‌بندی پیگیری‌های دفتر</option>
+              <option value="fields">خواندن سند و پیشنهاد فیلدها</option>
             </select>
-          </div>
-          <div class="col-md-4 d-flex gap-1 flex-wrap">
-            <button type="button" class="btn btn-sm btn-success fw-bold flex-grow-1" onclick="saveCustomGeminiKey()">💾 ذخیره و اتصال</button>
-            <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="testCustomGeminiKey()">🧪 تست اتصال زنده</button>
-            <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearCustomGeminiKey()" title="حذف کلید ذخیره‌شده">🗑️</button>
-          </div>
+            <div class="desk-links"><button id="dots-build" class="btn btn-success">ساخت درخواست</button>
+            <button id="dots-docs" class="btn btn-outline-success">مشاهده چک‌لیست</button></div>
+            <label for="dots-prompt">متن قابل ویرایش برای Dots</label>
+            <textarea id="dots-prompt" class="form-control" rows="8" placeholder="موضوع را انتخاب کنید و درخواست بسازید."></textarea>
+            <p class="desk-note">پیش از انتقال، متن را بررسی کنید. اطلاعات هویتی و اسناد خصوصی را وارد نکنید. انتقال و دریافت پاسخ دستی است.</p>
+            <div class="desk-links"><button class="btn btn-success" id="dots-copy">کپی درخواست</button>
+              <a class="btn btn-outline-success" href="https://chatgpt.com/dots" target="_blank" rel="noopener noreferrer">باز کردن Dots ↗</a></div>
+            <details><summary>تنظیم Dotmail برای این نشست</summary>
+              <label for="dots-address">نشانی تأییدشدهٔ Keshavarzi در Dots</label>
+              <input id="dots-address" type="email" dir="ltr" autocomplete="off" class="form-control" placeholder="…@dotmail.com">
+              <button id="dots-compose" class="btn btn-outline-success mt-2">پیش‌نویس در برنامه ایمیل</button>
+            </details>
+            <p class="desk-status" id="dots-status" role="status"></p>
+          </section>
+          <section class="card-clean">
+            <h3>۲. بازبینی و استفاده از پاسخ</h3>
+            <label for="dots-answer">پاسخ Dots یا متن سند</label>
+            <textarea class="form-control" rows="7" id="dots-answer" placeholder="نام متقاضی، کد ملی، تلفن همراه، مساحت زمین به مترمربع یا ظرفیت را با برچسب جداگانه وارد کنید."></textarea>
+            <label for="dots-file">خواندن محلی متن یا نقشه</label>
+            <input id="dots-file" class="form-control" type="file" accept=".txt,.json,.kml,.kmz,.gpx,.dxf">
+            <p class="desk-note">برای عکس یا PDF متن خوانده‌شده را وارد کنید. مختصات بدون زون را با زون ۳۹ تطبیق دهید.</p>
+            <div class="desk-links"><button class="btn btn-success" id="dots-preview">پیشنهاد فیلدها</button>
+              <button class="btn btn-outline-success" id="dots-task">پیش‌نویس پیگیری</button>
+              <button class="btn btn-outline-success" id="dots-sms">پیش‌نویس پیامک</button></div>
+            <div id="dots-options"></div>
+            <button class="btn btn-success mt-2" id="dots-apply" hidden>درج موارد انتخابی در فرم</button>
+            <p class="desk-status" id="dots-result" role="status"></p>
+          </section>
         </div>
-
-        <div id="gemini-key-feedback" class="small mt-2" style="display:none;"></div>
-
-        <div class="small text-muted mt-2 pt-2 border-top d-flex justify-content-between flex-wrap gap-1">
-          <span>💡 <b>راهنمای دریافت کلید:</b> کلید رایگان خود را از کنسول رسمی <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-primary fw-bold text-decoration-underline">Google AI Studio (aistudio.google.com/apikey)</a> دریافت و ثبت نمایید.</span>
-          <span class="text-secondary fw-bold">✓ استعلام خودکار مدل‌های فعال حساب شما</span>
-        </div>
-      </div>
-
-      <div class="row">
-        <!-- ستون سمت راست: استخراج اطلاعات سند و OCR و فایل‌های نقشه‌برداری -->
-        <div class="col-md-7 mb-3">
-          <div class="card-clean h-100">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <strong class="text-primary">🤖 ۱. خوانش اسناد (OCR) و فایل‌های مهندسی (PDF, KML, KMZ, GPX, AutoCAD)</strong>
-              <span id="ai-connection-badge" class="badge bg-success px-3 py-2 shadow-sm">🌐 در حال بررسی وضعیت هوش مصنوعی...</span>
-            </div>
-
-            <div id="ai-online-status-desc" class="alert alert-success small mb-3 border-success">
-              ✨ <b>هوش مصنوعی پیشرفته آنلاین فعال:</b> مجهز به مدل‌های منتخب Gemini به همراه جستجوی زنده قوانین (Google Search Grounding). در صورت قطعی شبکه، سیستم خودکار به موتور آفلاین تغییر وضعیت می‌دهد.
-            </div>
-
-            <div class="p-3 bg-light rounded border mb-3">
-              <div class="fw-bold small mb-2 text-dark">🖼️ خوانش و تحلیل هوشمند تصویر سند، قولنامه، پروانه یا نقشه UTM (پشتیبانی از تصویر، PDF، KML/KMZ، GPX و اتوکد DXF/DWG):</div>
-              <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-                <input type="file" id="ai-ocr-file-input" class="form-control form-control-sm" style="max-width:340px;" accept="image/*,.pdf,.kml,.kmz,.gpx,.dxf,.dwg,.csv,.txt" onchange="aiHandleImageSelect(this)" />
-                <button type="button" class="btn btn-sm btn-primary" onclick="aiReadDocumentImagePro()">خوانش سند</button>
-              </div>
-              <div class="small text-muted mb-1">
-                📌 فرمت خروجی نقاط UTM: <b>چپ‌به‌راست</b> به صورت <code dir="ltr">X,Y,Z,Zone</code> (مثال: <code dir="ltr">645120.5,3198450.2,1150,39</code>)
-              </div>
-              <div id="ai-ocr-preview-box" class="mt-2 text-center" style="display:none; max-height:220px; overflow:hidden; border-radius:6px; border:1.5px dashed #3d5a80; background:#fff; padding:6px;">
-                <img id="ai-ocr-preview-img" src="" alt="پیش‌نمایش تصویر سند" style="max-height:200px; max-width:100%; object-fit:contain;" />
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label class="small fw-bold mb-1" for="ai-raw-text-input">📋 مشخصات استخراج‌شده سند / متن خام / ردیف‌های مختصات (X,Y,Z,39):</label>
-              <textarea id="ai-raw-text-input" class="form-control form-control-sm font-monospace" rows="6" placeholder="متن سند، قولنامه، پیامک، یا ردیف‌های مختصات X,Y,Z,39 را اینجا قرار دهید یا از فایل بالا استخراج کنید..."></textarea>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="btn btn-success" onclick="aiExtractFromRawText()">⚡ استخراج مشخصات و انتقال به فرم پرونده</button>
-              <button type="button" class="btn btn-outline-primary" onclick="aiRunFullAutopilotPipeline()">🚀 خلبان خودکار (Auto-Pilot: تشکیل پرونده و آماده سازی نامه)</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ستون سمت چپ: مشاور فنی آنلاین مجهز به Gemini (صفحه ۱۱ راهنمای PDF) -->
-        <div class="col-md-5 mb-3">
-          <div class="card-clean h-100 d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-              <div>
-                <strong class="text-success">💬 مشاور فنی آنلاین ضوابط و مقررات مرکز ۶۳۶</strong>
-                <div class="small text-muted">دسترسی زنده به قوانین جهاد کشاورزی (Google Search Grounding)</div>
-              </div>
-              <span id="ai-chat-mode-tag" class="badge bg-success">آنلاین (Gemini)</span>
-            </div>
-            <p class="small text-muted mb-2">
-              تحلیل آنی حریم چاه، ظرفیت گلخانه و قارچ، فواصل بهداشتی دام و طیور و ضوابط کلینیک‌های گیاهپزشکی:
-            </p>
-
-            <div id="ai-chat-history" class="p-2 mb-2 bg-light rounded border flex-grow-1" style="min-height:280px; max-height:420px; overflow-y:auto; font-size:12px;">
-              <div class="p-2 mb-2 rounded bg-white border text-dark shadow-sm">
-                <b>🤖 مشاور فنی مرکز ۶۳۶:</b> سلام و درود. سامانه هوش مصنوعی آنلاین مرکز ۶۳۶ خفر با قابلیت انتخاب نسخه‌های <code>Gemini</code> و جستجوی زنده در مقررات وزارت جهاد کشاورزی آماده خدمت‌رسانی است. هر سوالی در رابطه با حداقل متراژ زمین، سهمیه آب، فواصل مرغداری و دامداری، حریم چاه یا ضوابط کلینیک گیاهپزشکی دارید بفرمایید.
-              </div>
-            </div>
-
-            <div class="input-group input-group-sm">
-              <input type="text" id="ai-chat-input" class="form-control" placeholder="سوال خود را بپرسید (مثال: حداقل متراژ زمین برای گلخانه چقدر است؟)..." onkeydown="if(event.key==='Enter') aiSendChatMessage()" />
-              <button type="button" class="btn btn-success" onclick="aiSendChatMessage()">ارسال ↵</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      </section>
 
     <!-- =====================================================================
          PANE 8: راهنمای جامع تصویری سامانه اتوماسیون مرکز ۶۳۶ خفر (مطابق صفحات ۱ تا ۱۴ فایل PDF)
@@ -3269,7 +3061,7 @@
             <div class="guide-card h-100">
               <h6 class="fw-bold text-success mb-2">۱. قانون پایه سامانه و دسته‌بندی سه‌گانه متقاضیان</h6>
               <ul class="small pe-3 mb-0" style="line-height:1.9;">
-                <li><b>قانون پایه سامانه:</b> هیچ اقدام اداری (کروکی، نامه، چاپ) بدون انتخاب یا ثبت متقاضی فعال امکان‌پذیر نیست.</li>
+                <li>برای کروکی و فرم متقاضی ابتدا پرونده انتخاب کنید. نامه اداری مستقل را می‌توانید در دبیرخانه بسازید.</li>
                 <li><b>گروه اول (گلخانه و قارچ):</b> گلخانه سبزی، صیفی، زینتی، گیاهان دارویی، نشاء و نهال و واحدهای قارچ؛ شرایط عرصه طبق سند و نوع طرح بررسی می‌شود..</li>
                 <li><b>گروه دوم (دام، طیور و شیلات):</b> دام (گوسفند، گاو)، طیور (صنعتی، بومی) و شیلات (سردابی، گرمابی).</li>
                 <li><b>گروه سوم (کلینیک و داروخانه گیاهپزشکی):</b> ثبت مشخصات مسئول فنی، امکانات و گزارش بازدید متناسب با نوع واحد و مرحله مجوز..</li>
@@ -3321,11 +3113,11 @@
           <!-- کارت ۵ -->
           <div class="col-md-6">
             <div class="guide-card h-100" style="border-right-color:#52796f;">
-              <h6 class="fw-bold text-success mb-2">۵. ادغام هوش مصنوعی، خوانش اسناد (OCR/GIS) و خلبان خودکار</h6>
-              <ul class="small pe-3 mb-0" style="line-height:1.9;">
-                <li><b>پشتیبانی از فرمت‌های متنوع:</b> بارگذاری تصویر سند، PDF، فایل‌های KML/KMZ گوگل ارث، GPX و نقشه اتوکد (DXF/DWG) با استخراج مختصات چپ‌به‌راست <code>X,Y,Z,39</code>.</li>
-                <li><b>خلبان خودکار (Auto-Pilot):</b> تشکیل پرونده جدید و آماده‌سازی نامه تنها با یک کلیک بر روی داده‌های استخراج‌شده.</li>
-                <li><b>مشاور فنی آنلاین:</b> پاسخگویی تخصصی به ضوابط جهاد کشاورزی با قابلیت انتخاب تمامی مدل‌های Gemini.</li>
+                <h6 class="fw-bold text-success mb-2">۵. دستیار Dots و پیامک دفتر</h6>
+                <ul class="small pe-3 mb-0" style="line-height:1.9;">
+                  <li>برای بررسی مدارک، پرونده را انتخاب و موضوع درخواست را در دستیار مشخص کنید. متن را بازبینی و به Keshavarzi منتقل کنید.</li>
+                  <li>متن پاسخ یا نقشه را بررسی کنید. فقط فیلدهای خالی انتخاب‌شده به فرم منتقل می‌شوند. ذخیره با کاربر است.</li>
+                  <li>در کارتابل، برای پرونده همگام‌شده اتصال پیامک را بررسی کنید. ارسال هزینه دارد و پس از تأیید انجام می‌شود.</li>
               </ul>
             </div>
           </div>
@@ -3401,21 +3193,21 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=permit-sources-r1"></script>
-  <script src="./nezam-regulatory-case.js?v=permit-sources-r1"></script>
-  <script src="./nezam-drive-documents.js?v=applicant-portal-r2"></script>
-  <script src="./nezam-office-calendar.js?v=1"></script>
-  <script src="./nezam-office-sms-inbox.js?v=1"></script>
+  <script src="./nezam-core.js?v=office-dots-3"></script>
+  <script src="./nezam-regulatory-case.js?v=office-dots-3"></script>
+  <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
+  <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
+  <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
+    <script defer src="./nezam-sms.js?v=office-dots-3"></script>
   <script src="./applicant-portal-office.js?v=2"></script>
   <script src="./nezam-beneficiary-information.js?v=print-r5"></script>
   <script src="./nezam-letter-attachments.js?v=20261104-letter-attachments-r2"></script>
-  <script src="./nezam-customizer.js?v=case-draft-r2"></script>
+  <script src="./nezam-customizer.js?v=office-dots-3"></script>
   <script src="./nezam-croquis-enhancements.js?v=20261125-placement-rotation-r1"></script>
   <script src="./nezam-croquis-print-declaration.js?v=20261125-layer-print-selection-r1"></script>
   <script src="./nezam-cad-view-tools.js?v=20261125-cad-view-r6"></script>
   <script src="./nezam-cad-file-io.js?v=office-r4"></script>
   <script src="./nezam-cad-offline-tools.js?v=20261125-offline-tools-r2"></script>
-  <script src="./nezam-ai-assistant.js?v=20261205-legal-rag-r1"></script>
 
   <!-- ماژول اصلاح‌شده و دوطرفه اتصال سامانه ۶۳۶ خفر به گوگل درایو (ذخیره و بازخوانی ۱۰۰٪ اطلاعات) -->
   <script>
@@ -3457,7 +3249,7 @@
 
     // ۱. افزودن دکمه‌های «ذخیره در درایو» و «بازخوانی از درایو» در نوار بالای سایت
     function createCloudStatusUI() {
-      const headerRight = document.querySelector('.top-hero-bar .d-flex.flex-wrap.align-items-center.gap-2');
+      const headerRight = document.getElementById('office-top-tools');
       if (!headerRight || document.getElementById('gdrive-status-btn')) return;
 
       const restoreBtn = document.createElement('button');
@@ -5627,11 +5419,9 @@
 }
 </style>
 
-  <script defer src="./nezam-operations.js?v=20261108-drive-only-r3"></script>
-  <script defer src="./nezam-agent-engine.js?v=case-draft-r2"></script>
-  <script defer src="./nezam-agent-knowledge.js?v=20261205-legal-import-r2"></script>
-  <script defer src="./nezam-rule-advisor.js?v=20261101-rule-advisor-r2"></script>
-  <script defer src="./nezam-agent-field-guide.js?v=20261102-field-guide-r3"></script>
+  <script defer src="./nezam-operations.js?v=office-dots-3"></script>
+  <script defer src="./nezam-agent-knowledge.js?v=office-dots-3"></script>
+    <script defer src="./nezam-ai-assistant.js?v=office-dots-3"></script>
 <style id="nezam-ui-modern-2026-r1">
 /* Modern office workspace — visual-only layer. Print and application logic remain unchanged. */
 @media screen {
@@ -6634,8 +6424,9 @@
 </style>
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
-<link rel="stylesheet" media="screen" href="./office-workspace.css?v=965119f-1">
-<script src="./nezam-case-center.js?v=case-draft-r2"></script>
+<link rel="stylesheet" media="screen" href="./office-workspace.css?v=office-dots-3">
+<script src="./nezam-case-center.js?v=office-dots-3"></script>
+    <link rel="stylesheet" media="screen" href="./office-desk.css?v=office-dots-3">
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">
 (function () {

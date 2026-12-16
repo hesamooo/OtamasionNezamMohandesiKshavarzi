@@ -22,7 +22,7 @@ test('package and TypeScript configuration are valid JSON', () => {
 });
 
 test('main JavaScript modules have valid syntax', () => {
-  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-beneficiary-information.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-agent-engine.js']) {
+  for (const file of ['nezam-core.js', 'nezam-case-workflow.js', 'nezam-case-redesign.js', 'nezam-case-center.js', 'nezam-regulatory-case.js', 'nezam-drive-documents.js', 'nezam-beneficiary-information.js', 'nezam-customizer.js', 'nezam-croquis-enhancements.js', 'nezam-croquis-print-declaration.js', 'nezam-cad-view-tools.js', 'nezam-cad-file-io.js', 'nezam-ai-assistant.js', 'nezam-operations.js', 'nezam-sms.js', 'nezam-agent-knowledge.js']) {
     assert.doesNotThrow(() => new Function(read(file)), file);
   }
 });
@@ -77,18 +77,14 @@ test('literal HTML ids are unique', () => {
   assert.deepEqual([...new Set(duplicates)], []);
 });
 
-test('Gemini model fallback preserves valid saved models and replaces the retired 2.0 model', () => {
-  const ai = read('nezam-ai-assistant.js');
-  const match = ai.match(/function getStoredGeminiModel\(\)\s*\{[\s\S]*?\n\}/);
-  assert.ok(match, 'getStoredGeminiModel must exist');
-
-  const getterFactory = new Function('localStorage', 'return (' + match[0] + ')');
-  const readModel = (saved) => getterFactory({ getItem: () => saved })();
-
-  assert.equal(readModel(''), 'gemini-3.8-flash');
-  assert.equal(readModel('gemini-2.0-flash'), 'gemini-3.8-flash');
-  assert.equal(readModel('models/gemini-3.6-flash'), 'gemini-3.6-flash');
-  assert.equal(readModel('gemini-2.5-flash'), 'gemini-2.5-flash');
+test('the office uses one reviewed Dots handoff without legacy assistant endpoints', () => {
+  const html = read('index.html');
+  assert.match(html, /href="https:\/\/chatgpt\.com\/dots"/);
+  assert.equal((html.match(/<script[^>]+nezam-ai-assistant\.js/g)||[]).length,1);
+  assert.doesNotMatch(html, /<script[^>]+nezam-(agent-engine|master-agent|rule-advisor|agent-field-guide)\.js|gemini-key/);
+  for (const name of ['nezam-ai-assistant.js','nezam-agent-knowledge.js','nezam-regulatory-case.js','nezam-operations.js']) {
+    assert.doesNotMatch(read(name), /fetchDirectGemini|generativelanguage\.googleapis|aiRunFullAutopilot/);
+  }
 });
 
 test('database writes continue independently and report localStorage failures', () => {
@@ -154,7 +150,7 @@ test('interface navigation and dashboard use the compact responsive layout', () 
   assert.ok(labels.includes('📊 پیشخوان'));
   assert.ok(labels.includes('📁 پرونده‌ها'));
   assert.ok(labels.includes('🗺️ کروکی UTM'));
-  assert.ok(labels.includes('🤖 دستیار هوشمند'));
+  assert.ok(labels.includes('دستیار Dots'));
 
   const styleMatch = html.match(/<style id="nezam-clean-layout-2026">([\s\S]*?)<\/style>/);
   assert.ok(styleMatch, 'clean responsive layout stylesheet must exist');
@@ -162,8 +158,8 @@ test('interface navigation and dashboard use the compact responsive layout', () 
   assert.match(css, /width:194px!important/);
   assert.match(css, /@media\(max-width:991px\)/);
   assert.match(css, /@media\(max-width:560px\)/);
-  assert.match(css, /workflow-law-strip>div:last-child\{display:none!important\}/);
-  assert.match(css, /cmd-tile:nth-child\(1\),\.cmd-tile:nth-child\(5\)\{display:none!important\}/);
+  assert.equal((html.match(/id="nezam-ops-suite"/g)||[]).length,1);
+  assert.doesNotMatch(html, /class="(?:workflow-step-pill|cmd-tile)/);
 });
 
 test('standalone Windows export keeps script order and matches the BAT filename', () => {
@@ -222,12 +218,14 @@ test('local offline extraction does not fabricate a default location or land are
   assert.equal(measured.land, '2450');
 });
 
-test('ambiguous OCR activity does not force a default activity into a case', () => {
-  const ai = read('nezam-ai-assistant.js');
-  const apply = ai.slice(ai.indexOf('function applyOcrDataToCase'), ai.indexOf('function aiExtractFromRawText'));
-  const offline = ai.slice(ai.indexOf('function aiExtractFromRawText'), ai.indexOf('function aiRunFullAutopilotPipeline'));
-  assert.match(apply, /if\(d\.mainGroup&&d\.actType&&document\.getElementById\('c-main-group'\)\)/);
-  assert.match(offline, /if\(data\.mainGroup&&data\.actType&&document\.getElementById\('c-main-group'\)\)/);
+test('ambiguous text never implies an activity, identity, or measured area', () => {
+  const ai=read('nezam-ai-assistant.js');
+  const extract=new Function(ai.slice(0,ai.indexOf('(function(root){'))+'\nreturn localOfflineExtractFields;')();
+  for(const sample of ['موضوع طرح: شترمرغ','موضوع طرح: گاو شیری و پرواربندی بره','پیگیری ۱۲۳۴۵۶۷۸۹۰','مساحت زمین: ۲۰ هکتار']) {
+    const data=extract(sample);
+    assert.deepEqual([data.mainGroup,data.actType,data.nid,data.land],['','','','']);
+  }
+  assert.doesNotMatch(ai,/getElementById\('c-(main-group|act-type|land)'\)|saveActiveCaseChanges/);
 });
 
 test('OCR fallback does not invent an area or a location', () => {
@@ -489,7 +487,7 @@ test('navigation and printing have one clear control path', () => {
   assert.match(customizer, /askToContinueWithMissingAssets/);
   assert.match(customizer, /afterprint\", releasePrintLock/);
   assert.match(html, /mapEnhancementRetry = setInterval/);
-  assert.match(html, /<script defer src="\.\/nezam-agent-engine\.js/);
+  assert.match(html, /<script defer src="\.\/nezam-ai-assistant\.js/);
   assert.doesNotMatch(operations, /پرونده‌های ثبت‌شده|نامه‌های ثبت‌شده:/);
   assert.match(operations, /پیگیری‌های عقب‌افتاده/);
   assert.match(operations, /استعلام‌های غیرقطعی/);
@@ -707,7 +705,7 @@ test('Drive save failures expose the backend error instead of a generic connecti
   const html = read('index.html');
   assert.ok(html.includes("setCloudStatus('⚠️ خطا: ' + driveErrorText.slice(0, 28)"));
   assert.ok(html.includes("statusButton.title = 'جزئیات خطای ذخیره‌سازی Google Drive: ' + driveErrorText"));
-  assert.ok(html.includes('20261108-drive-only-r3'));
+  assert.match(html, /nezam-operations\.js\?v=[\w-]+"/);
 });
 
 test('old Apps Script IndexedDB validation errors point to the required backend deployment', () => {

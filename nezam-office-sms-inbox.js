@@ -42,7 +42,7 @@
     return prefix+(kind==='both'?doc+' '+timing:kind==='document'?doc:kind==='schedule'?timing:
       'لطفاً موضوع درخواست خود را کوتاه توضیح دهید. کد ملی یا تصویر مدرک نفرستید.');
   }
-  root.NezamOfficeSmsInbox={intent,match,draft,candidateDays};
+  root.NezamOfficeSmsInbox={mobile,intent,match,draft,candidateDays};
   const doc=root.document;
   if(!doc)return;
   function init() {
@@ -60,7 +60,7 @@
     let generation=0;
     const reload=btn('خواندن پیامک‌های دریافتی',load);
     panel.append(el('h3','صندوق پیامک دفتر','h5'),el('p',
-      'نمایش حداکثر ۲۵ پیام اخیر پنل. پیشنهادها فقط پیش‌نویس‌اند؛ اینجا پیام ارسال نمی‌شود و پرونده یا نوبت تغییر نمی‌کند.','small text-muted'),reload,status,list);
+      '۲۵ پیام اخیر پنل • برای پاسخ، ابتدا پیش‌نویس را بررسی کنید. تاریخ پیشنهادی نوبت ثبت‌شده نیست.','small text-muted'),reload,status,list);
     function reset() {
       generation++;list.replaceChildren();status.textContent='';reload.disabled=false;
       panel.hidden=!docs.getAccessKey();
@@ -107,6 +107,11 @@
         box.value=draft(type,'');box.hidden=false;box.focus();
       }));
       select.addEventListener('change',()=>{box.value=draft(type,select.value);});
+      if(open) buttons.append(btn('انتقال به بخش ارسال',()=>{
+        const current=match(m.mobile,root.casesDB);
+        if(current.state!=='matched'||current.id!==association.id){description.textContent='تطبیق تغییر کرده است. صندوق را تازه کنید.';return;}
+        if(root.NezamSms)root.NezamSms.open(current.id,box.value||draft(type,''));
+      }));
       item.append(buttons,description,select,box);
       return item;
     }
