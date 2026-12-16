@@ -404,6 +404,7 @@
   function updateGroups(){
     const order=orderFor(kind);
     $('quick').hidden=kind!=='greenhouse';
+    root.NezamCapacityQuick?.setKind(kind);
     $('category').replaceChildren(...order.map(k=>elOption(k,groups[k])));$('category').value=group;render();
   }
   function move(direction){
