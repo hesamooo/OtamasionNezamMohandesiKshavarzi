@@ -31,3 +31,19 @@ button:focus-visible,.pick:focus-within,input:focus-visible {outline:3px solid #
 .sendbar {background:#e2f1e8;border-radius:12px;padding:12px;margin-top:15px}
 .sendbar button {width:100%}
 #batch-status,#gate-status {margin:6px 0;min-height:1em}
+.file-actions {display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.file-actions button {min-height:44px}
+#photo-editor {width:min(520px,calc(100% - 20px));max-height:calc(100dvh - 20px);overflow:auto;padding:14px;border:1px solid #759b87;border-radius:16px;color:inherit;background:#fff}
+#photo-editor::backdrop {background:#132b25b3}
+#photo-editor-preview {display:block;margin:auto;max-width:100%;max-height:32vh;object-fit:contain;border:1px solid #b9cfc4;background:#f3f7f5}
+#photo-editor-status {color:#891d18;margin:4px 0}
+.editor-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.editor-grid label {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;font-size:.88rem}
+.editor-grid input {grid-column:1/-1;width:100%;direction:ltr;min-height:28px}
+.editor-grid output {grid-column:2;grid-row:1}
+.editor-tools,.editor-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+.editor-tools select {min-height:44px;max-width:100%;font:inherit}
+.editor-actions {position:sticky;bottom:0;background:#fff;padding-block:5px}
+.editor-actions button {flex:1}
+#photo-editor-cancel {background:#e9f2ed;color:#183b33}
+@media(max-width:420px){.file {grid-template-columns:1fr}.file-actions {justify-content:flex-start}}
