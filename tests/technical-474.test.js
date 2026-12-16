@@ -46,3 +46,32 @@ test('separate calculators work in every group with no preset legal threshold',(
   assert.equal(values('bee-honey',{n:20,yield:15})[0],300);
   assert.deepEqual(values('wild-enclosure',{length:20,width:10,usable:150,n:5}),[200,30]);
 });
+
+test('quick greenhouse: one land value computes footprint and remainder, with no fictional water',()=>{
+  const q=env.NezamTechnical474.quickGreenhouse('۱٬۰۰۰');
+  assert.equal(q.land,1000); assert.equal(q.cover,60);
+  assert.equal(q.footprint,600); assert.equal(q.remainder,400);
+  assert.equal(q.crop,null); assert.equal(q.daily,null); assert.equal(q.total,null);
+  assert.throws(()=>env.NezamTechnical474.quickGreenhouse('۰'),/زمین/);
+  assert.throws(()=>env.NezamTechnical474.quickGreenhouse('۱۰۰۰',{cover:'۱۰۱'}),/سازه/);
+  assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{cover:'50'}).footprint,500);
+});
+test('quick greenhouse: explicit plan inputs are chained and never treat footprint as cultivated area',()=>{
+  const q=env.NezamTechnical474.quickGreenhouse('۱۰۰۰',{cropShare:'۸۰',waterRate:'۳٫۵',days:'۱۲۰'});
+  assert.equal(q.crop,480); assert.equal(q.daily,1680); assert.equal(q.total,201600);
+  assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{waterRate:'3.5'}).daily,null);
+  assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{cropShare:'80',days:'120'}).total,null);
+  assert.throws(()=>env.NezamTechnical474.quickGreenhouse('1000',{cropShare:'80',waterRate:'3.5',days:'1.5'}),/روز/);
+});
+
+test('guided crop water distinguishes a sourced peak from the locally weighted average',()=>{
+  const {cropIrrigation}=env.NezamTechnical474;
+  assert.equal(cropIrrigation({crop:'tomato',basis:600,mode:'reference'}).litres,6300);
+  assert.throws(()=>cropIrrigation({crop:'cucumber',basis:600,mode:'reference'}),/مرجع/);
+  assert.throws(()=>cropIrrigation({crop:'tomato',basis:null,mode:'reference'}),/سطح/);
+  const local=cropIrrigation({crop:'tomato',basis:600,mode:'cycle',phases:'۳۰؛۳؛۰٫۸؛۱۰\n۱۰؛۴؛۱؛۱۰'});
+  assert.equal(local.days,40);
+  near(local.litres,73920); near(local.daily,1848);
+  assert.equal(local.stages.length,2);
+  assert.throws(()=>cropIrrigation({crop:'tomato',basis:600,mode:'cycle',phases:''}),/مرحله/);
+});

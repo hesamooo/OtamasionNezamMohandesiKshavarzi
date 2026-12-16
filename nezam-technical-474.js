@@ -168,10 +168,34 @@
   addGeneral('wild-monitor','wildlife','ثبت مصرف مشاهده‌شده در نگهداری مجاز','خوراک یا آب روزانه = مجموع مشاهده‌شده ÷ روزها؛ سرانه = روزانه ÷ شمار ثابت',[kg('feed','خوراک مصرف‌شده در کل دوره'),p('water','آب مصرف‌شده در کل دوره','لیتر'),count('n','تعداد ثابت و ثبت‌شده افراد'),days()],x=>[v(x.feed/x.days/x.n,'کیلوگرم/فرد/روز','خوراک مشاهده‌شده'),v(x.water/x.days/x.n,'لیتر/فرد/روز','آب مشاهده‌شده')],'دستور خوراک‌دهی یا تصمیم دربارهٔ انتقال/نگهداری نیست. گونه و شرایط را متخصص و مرجع ذی‌صلاح تعیین می‌کنند.','wildlife');
 
   function numeric(raw){
+    if(typeof raw==='number')return raw;
     let t=String(raw??'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
       .replace(/−/g,'-').replace(/٫/g,'.').replace(/[٬،]/g,',');
     if(!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(t))return NaN;
     return Number(t.replace(/,/g,''));
+  }
+  const defaultCover=60; // Editable design scenario requested by the office; not a legal limit.
+  function quickGreenhouse(rawLand, options={}){
+    function read(raw,label,max,whole=false){
+      const n=numeric(raw);
+      if(!Number.isFinite(n)||n<=0||n>max||(whole&&!Number.isSafeInteger(n)))
+        throw Error('«'+label+'» را با عدد مثبت و در دامنهٔ نوشته‌شده وارد کنید.');
+      return n;
+    }
+    function optional(key,label,max,whole=false){
+      const raw=options[key];
+      return String(raw??'').trim()==='' ? null : read(raw,label,max,whole);
+    }
+    const land=read(rawLand,'مساحت کل زمین',1e9);
+    const cover=optional('cover','درصد اشغال سازه (تا ۱۰۰)',100)??defaultCover;
+    const footprint=land*(cover/100), remainder=land-footprint;
+    const cropShare=optional('cropShare','درصد سطح زیر کشت از سازه (تا ۱۰۰)',100);
+    const waterRate=optional('waterRate','نرخ آب آبیاری طرح',1e6);
+    const days=optional('days','روزهای دوره (حداکثر ۳۶۶۰، عدد صحیح)',3660,true);
+    const crop=cropShare===null?null:footprint*(cropShare/100);
+    const daily=crop===null||waterRate===null?null:crop*waterRate;
+    const total=daily===null||days===null?null:daily*days;
+    return {land,cover,footprint,remainder,cropShare,waterRate,days,crop,daily,total};
   }
   function parsePhases(str) {
     const rows=String(str??'').split(/\r?\n/).filter(x=>x.trim());
@@ -198,7 +222,30 @@
     if(result.some(r=>!Number.isFinite(r.value)||Math.abs(r.value)>1e15))throw Error('نتیجه خارج از محدودهٔ این برگه است.');
     return result;
   }
-  root.NezamTechnical474={groups,models,numeric,run};
+  const crops=Object.freeze({
+    tomato:{name:'گوجه‌فرنگی',peak:10.5},
+    cucumber:{name:'خیار'},
+    pepper:{name:'فلفل دلمه‌ای'},
+    lettuce:{name:'کاهو'},
+    eggplant:{name:'بادمجان'},
+    melon:{name:'طالبی'},
+    rose:{name:'رز',peak:29.5},
+    other:{name:'محصول دیگر'}
+  });
+  function cropIrrigation({crop,basis,mode,phases}){
+    if(!Object.hasOwn(crops,crop))throw Error('محصول طرح را انتخاب کنید.');
+    if(!Number.isFinite(basis)||basis<=0)throw Error('ابتدا سطح زیر کشت را از روی سهم آن در کف سازه مشخص کنید.');
+    if(mode==='reference'){
+      const peak=crops[crop].peak;
+      if(!peak)throw Error('برای این محصول نرخ اوجِ قابل استفاده در این مرجع ثبت نشده است.');
+      return {rate:peak,litres:basis*peak};
+    }
+    if(mode!=='cycle')throw Error('روش محاسبه را انتخاب کنید.');
+    const values=run('cycle-water',{crop:basis,phases});
+    return {days:values[0].value,net:values[1].value,litres:values[2].value,daily:values[3].value,
+      stages:parsePhases(phases).map(([d,pet,kc,loss])=>({d,pet,kc,loss,litres:basis*d*pet*kc*(1+loss/100)}))};
+  }
+  root.NezamTechnical474={groups,models,numeric,run,quickGreenhouse,cropIrrigation};
   if(typeof document==='undefined')return;
   const $=s=>document.getElementById('technical474-'+s);
   const labelNum=n=>n.toLocaleString('fa-IR',{maximumFractionDigits:5});
@@ -209,14 +256,140 @@
   let cache={};
   function elOption(value,label){const e=make('option',label);e.value=value;return e;}
   function visibleModels(){return models.filter(x=>x.group===group);}
+  const quickInputs={cover:'quick-cover',cropShare:'quick-crop',waterRate:'quick-rate',days:'quick-days'};
+  function appendEquation(out,name,formula,unit){
+    const li=make('li',null,'mb-1');
+    const eq=make('bdi',formula,'fw-bold');eq.dir='ltr';
+    li.append(make('span',name+': '),eq,make('span',' '+unit));out.append(li);
+  }
+  const phaseFields=[['روزهای مرحله','numeric'],['PET داخل، میلی‌متر در روز','decimal'],['ضریب محصول مرحله (Kc)','decimal'],['اتلاف افزوده (درصد)','decimal']];
+  function addPhase(){
+    const host=$('crop-phases');
+    if(host.children.length>=36)return;
+    const row=make('fieldset',null,'border rounded p-2 mb-2');
+    row.append(make('legend','مرحلهٔ '+labelNum(host.children.length+1),'float-none w-auto fs-6 mb-1'));
+    const fields=make('div',null,'row g-2');
+    for(const [name,mode] of phaseFields){
+      const label=make('label',name,'col-6 col-lg-3');
+      const input=make('input',null,'form-control form-control-sm');
+      input.inputMode=mode;input.dir='ltr';
+      input.addEventListener('input',renderQuick);
+      label.append(input);fields.append(label);
+    }
+    const remove=make('button','حذف این مرحله','btn btn-sm btn-outline-secondary mt-2');remove.type='button';
+    remove.addEventListener('click',()=>{
+      row.remove();
+      if(!host.children.length)addPhase();
+      Array.from(host.children).forEach((el,i)=>{el.querySelector('legend').textContent='مرحلهٔ '+labelNum(i+1);});
+      $('crop-add').disabled=false;
+      renderQuick();$('crop-add').focus();
+    });
+    row.append(fields,remove);host.append(row);
+    $('crop-add').disabled=host.children.length>=36;
+  }
+  function resetPhases(){
+    $('crop-phases').replaceChildren();addPhase();
+  }
+  function renderCrop(q){
+    const out=$('crop-result'), hint=$('crop-hint'), crop=$('crop-product').value;
+    const mode=$('crop-mode').value;
+    out.replaceChildren();
+    $('crop-guide').hidden=!q;
+    const selected=Object.hasOwn(crops,crop)?crops[crop]:null;
+    const peak=$('crop-mode').querySelector('[value="reference"]');
+    peak.disabled=!selected?.peak;
+    if(mode==='reference'&&!selected?.peak)$('crop-mode').value='cycle';
+    const current=$('crop-mode').value;
+    $('crop-phase-box').hidden=current!=='cycle'||!selected||q?.crop==null;
+    $('crop-measured-box').hidden=current!=='measured'||!selected||q?.crop==null;
+    if(!q)return;
+    if(!selected){hint.textContent='گام ۲: محصول را انتخاب کنید.';return;}
+    if(q.crop===null){hint.textContent='گام ۳: سهم زیر کشت از سطح سازه را وارد کنید. راهرو و فضاهای بدون کشت ممکن است بخشی از کف سازه باشند.';return;}
+    const name=selected.name,n=labelNum;
+    if(current==='measured'){
+      hint.textContent='گام ۴: نرخ معتبر همین محصول و دوره را وارد کنید. اگر نرخ ندارید، روش محاسبهٔ مرحله‌ای را انتخاب کنید.';
+      try{
+        const data=quickGreenhouse(q.land,{cover:q.cover,cropShare:q.cropShare,waterRate:$('quick-rate').value,days:$('quick-days').value});
+        if(data.daily!==null){
+          appendEquation(out,'میانگین روزانهٔ آبیاری '+name,n(q.crop)+' × '+n(data.waterRate)+' = '+n(data.daily),'لیتر در روز');
+          if(data.total!==null)appendEquation(out,'آب کل دوره',n(data.daily)+' × '+n(data.days)+' = '+n(data.total),'لیتر');
+        }
+      }catch(e){hint.textContent=e.message;}
+      return;
+    }
+    if(current==='reference'){
+      const estimate=cropIrrigation({crop,basis:q.crop,mode:current});
+      appendEquation(out,'برآورد مقایسه‌ای اوج '+name,n(q.crop)+' × '+n(estimate.rate)+' = '+n(estimate.litres),'لیتر در روز');
+      hint.textContent='گام ۴: این مقایسه از جدول اوج منبع است و برای خفر کالیبره نشده؛ میانگین دوره یا دبی مجوز نیست.';
+      return;
+    }
+    const rows=Array.from($('crop-phases').children,row=>Array.from(row.querySelectorAll('input'),input=>input.value.trim()));
+    const phases=rows.flatMap((row,i)=>row.every(value=>value==='')&&i===0&&rows.length===1?[]:[row.join('؛')]).join('\n');
+    if(!phases){hint.textContent='گام ۴: داده‌های معتبر هر مرحلهٔ '+name+' را وارد کنید: تعداد روز، PET روزانهٔ داخل گلخانه، ضریب محصول همان مرحله (Kc) و درصد اتلاف.';return;}
+    try{
+      const data=cropIrrigation({crop,basis:q.crop,mode:current,phases});
+      data.stages.forEach(({d,pet,kc,loss,litres},i)=>appendEquation(out,'آب مرحلهٔ '+n(i+1),
+        n(q.crop)+' × '+n(d)+' × '+n(pet)+' × '+n(kc)+' × (۱ + '+n(loss)+' ÷ ۱۰۰) = '+n(litres),'لیتر'));
+      appendEquation(out,'میانگین روزانهٔ کل دورهٔ '+name,n(data.litres)+' ÷ '+n(data.days)+' = '+n(data.daily),'لیتر در روز');
+      hint.textContent='جمع آب آبیاری '+n(data.days)+' روز: '+n(data.litres)+' لیتر. این نتیجه در پرونده ذخیره نمی‌شود.';
+    }catch(e){hint.textContent=e.message;}
+  }
+  function renderQuick(){
+    const output=$('quick-result'), status=$('quick-status');
+    output.replaceChildren();
+    $('quick-assumption').textContent='نسبت سازه: '+($('quick-cover').value.trim()||labelNum(defaultCover))+'٪، فرض قابل تغییر طرح؛ نه ضابطهٔ مجوز.';
+    if(!$('quick-land').value.trim()){status.textContent='گام ۱: مساحت کل زمین را وارد کنید.';renderCrop(null);return;}
+    try{
+      const q=quickGreenhouse($('quick-land').value,{cover:$('quick-cover').value,cropShare:$('quick-crop').value});
+      const n=labelNum;
+      appendEquation(output,'سطح برآوردی سازه',n(q.land)+' × '+n(q.cover)+' ÷ ۱۰۰ = '+n(q.footprint),'مترمربع');
+      appendEquation(output,'باقیماندهٔ هندسی قطعه',n(q.land)+' − '+n(q.footprint)+' = '+n(q.remainder),'مترمربع');
+      if(q.crop!==null)appendEquation(output,'سطح برآوردی زیر کشت',n(q.footprint)+' × '+n(q.cropShare)+' ÷ ۱۰۰ = '+n(q.crop),'مترمربع');
+      status.textContent='گام ۱ انجام شد؛ برای آب، از گام ۲ ادامه دهید.';
+      renderCrop(q);
+    }catch(e){
+      status.textContent=e.message;
+      // Preserve the valid land calculation and keep dependent inputs accessible.
+      try{
+        const q=quickGreenhouse($('quick-land').value,{cover:$('quick-cover').value});
+        const n=labelNum;
+        appendEquation(output,'سطح برآوردی سازه',n(q.land)+' × '+n(q.cover)+' ÷ ۱۰۰ = '+n(q.footprint),'مترمربع');
+        appendEquation(output,'باقیماندهٔ هندسی قطعه',n(q.land)+' − '+n(q.footprint)+' = '+n(q.remainder),'مترمربع');
+        $('crop-guide').hidden=false;
+        $('crop-result').replaceChildren();$('crop-hint').textContent='برای ادامه، عدد نامعتبر را اصلاح کنید.';
+      }catch{renderCrop(null);}
+    }
+  }
   function init(){
     if(!$('root'))return;
     if(!$('category'))return;
+    $('quick-cover').placeholder=labelNum(defaultCover);
+    $('crop-product').append(...Object.entries(crops).map(([key,c])=>elOption(key,c.name)));
+    for(const id of ['quick-land',...Object.values(quickInputs)])$(id).addEventListener('input',renderQuick);
+    $('crop-add').addEventListener('click',()=>{addPhase();$('crop-phases').lastElementChild.querySelector('input').focus();renderQuick();});
+    resetPhases();
+    $('crop-product').addEventListener('change',()=>{resetPhases();$('quick-rate').value='';$('quick-days').value='';renderQuick();});
+    $('crop-mode').addEventListener('change',renderQuick);
+    $('crop-all').addEventListener('click',()=>{$('quick-crop').value='۱۰۰';renderQuick();});
+    $('quick-reset').addEventListener('click',()=>{
+      for(const id of ['quick-land',...Object.values(quickInputs),'crop-product'])$(id).value='';
+      resetPhases();
+      $('crop-mode').value='cycle';
+      renderQuick();$('quick-land').focus();
+    });
+    renderQuick();
     $('kind').addEventListener('change',()=>{kind=$('kind').value; group=kind==='greenhouse'?'water':kind;step=0;updateGroups();});
     root.NezamTechnical474.openFromCase=()=>{
       const key=document.getElementById('c-act-type')?.value || '';
       kind=key.startsWith('mushroom_')?'mushroom':key.startsWith('fish_')?'fish':key.startsWith('poultry_')?'poultry':
         ['calf','cow','lamb','goat','sheep_high','camel'].includes(key)?'livestock':'greenhouse';
+      if(kind==='greenhouse'){
+        for(const id of [...Object.values(quickInputs),'crop-product'])$(id).value='';
+        resetPhases();
+        $('crop-mode').value='cycle';
+        const land=key.startsWith('greenhouse_')?document.getElementById('c-actual-land')?.value:'';
+        $('quick-land').value=land||'';renderQuick();
+      }
       $('kind').value=kind;group=kind==='greenhouse'?'water':kind;step=0;updateGroups();
       root.switchMainPane('pane-technical');
     };
@@ -230,6 +403,7 @@
   }
   function updateGroups(){
     const order=orderFor(kind);
+    $('quick').hidden=kind!=='greenhouse';
     $('category').replaceChildren(...order.map(k=>elOption(k,groups[k])));$('category').value=group;render();
   }
   function move(direction){
@@ -242,7 +416,16 @@
     $('result').replaceChildren();
     try{
       const data=run(m.id,cache[m.id]||{});
-      $('result').append(...data.map(x=>make('p',x.label+': '+labelNum(x.value)+' '+x.unit,'mb-1 fw-bold')));
+      const substitution=make('details',null,'mb-2');
+      substitution.append(make('summary','اعداد جای‌گذاری‌شده در رابطه'));
+      for(const field of m.fields){
+        const raw=cache[m.id][field.id];
+        const shown=field.multiline?raw:labelNum(numeric(raw));
+        const el=make('div',field.label+' = '+shown+' ('+field.unit+')','text-break');
+        el.style.whiteSpace='pre-line';
+        substitution.append(el);
+      }
+      $('result').append(...data.map(x=>make('p',x.label+': '+labelNum(x.value)+' '+x.unit,'mb-1 fw-bold')),substitution);
       $('status').textContent='محاسبه انجام شد؛ هیچ مقداری در پرونده ثبت نشد.';
     }catch(e){$('status').textContent=e.message;}
   }
