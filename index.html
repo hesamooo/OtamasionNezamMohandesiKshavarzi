@@ -2993,38 +2993,48 @@
               <div id="technical474-root" class="card-clean mt-3 border rounded p-3">
                 <p class="small text-muted">نوع طرح، دسته و گام را انتخاب کنید. اعداد را با واحد مشخص وارد کنید. خروجی برآورد طراحی است، نه ضابطهٔ جاری، تأیید مجوز یا حقابه. محاسبه در مرورگر انجام می‌شود و چیزی در پرونده ذخیره نمی‌شود.</p>
                 <div class="row g-2">
-                  <label class="col-md-3 small fw-bold">نوع طرح<select id="technical474-kind" class="form-select form-select-sm"><option value="greenhouse">گلخانه</option><option value="mushroom">قارچ خوراکی</option><option value="livestock">دام</option><option value="poultry">طیور</option><option value="fish">شیلات</option><option value="bee">زنبور عسل</option><option value="wildlife">حیات‌وحش در نگهداری مجاز</option></select></label>
-                  <label class="col-md-3 small fw-bold">دسته<select id="technical474-category" class="form-select form-select-sm"></select></label>
-                  <label class="col-md-6 small fw-bold">انتخاب مستقیم گام<select id="technical474-jump" class="form-select form-select-sm"></select></label>
+                  <label class="col-md-3 small fw-bold">نوع طرح<select id="technical474-kind" data-tech-guide="project" class="form-select form-select-sm"><option value="greenhouse">گلخانه</option><option value="mushroom">قارچ خوراکی</option><option value="livestock">دام</option><option value="poultry">طیور</option><option value="fish">شیلات</option><option value="bee">زنبور عسل</option><option value="wildlife">حیات‌وحش در نگهداری مجاز</option></select></label>
+                  <label class="col-md-3 small fw-bold">دسته<select id="technical474-category" data-tech-guide="category" class="form-select form-select-sm"></select></label>
+                  <label class="col-md-6 small fw-bold">انتخاب مستقیم گام<select id="technical474-jump" data-tech-guide="formula" class="form-select form-select-sm"></select></label>
                 </div>
                 <section id="technical474-quick" class="border border-success rounded p-3 mt-3" aria-labelledby="technical474-quick-title">
                   <h3 id="technical474-quick-title" class="fs-6 fw-bold">محاسبهٔ سریع گلخانه از یک عدد</h3>
+                  <details class="small mb-2" id="technical474-quick-formulas">
+                    <summary class="fw-bold">فرمول‌های این بخش</summary>
+                    <ul class="mb-1 mt-1">
+                      <li>مساحت سازه = زمین کل × درصد اشغال ÷ ۱۰۰؛ سطح باقیمانده = زمین کل − مساحت سازه.</li>
+                      <li>سطح خالص کشت = درصد کشت ÷ ۱۰۰ × مبنای انتخابی (زمین کل یا کف سازه).</li>
+                      <li>آب آبیاری هر مرحله (لیتر) = سطح خالص کشت × PET روزانه × Kc × روزهای مرحله × (۱ + درصد اتلاف ÷ ۱۰۰). میانگین روزانه = مجموع حجم مراحل ÷ مجموع روزها.</li>
+                      <li>اگر سند نرخ مصرف سرانه را داده: مصرف روزانه = سطح خالص کشت × نرخ روزانه بر مترمربع.</li>
+                      <li>اگر سند دبی به‌ازای مساحت سازه را داده: دبی طرح = ضریب × مساحت سازه ÷ مساحت مبنای سند. حجم آب تأمین‌شده (مترمکعب) = دبی کل (لیتر بر ثانیه) × ساعت کارکرد × ۳٫۶. دبی کلِ واردشده دوباره در مساحت ضرب نمی‌شود.</li>
+                    </ul>
+                  </details>
                   <label class="small fw-bold">مساحت کل زمین (مترمربع)
-                    <input id="technical474-quick-land" type="text" inputmode="decimal" dir="ltr" class="form-control form-control-sm" placeholder="۱۰۰۰">
+                    <input id="technical474-quick-land" data-tech-guide="land" type="text" inputmode="decimal" dir="ltr" class="form-control form-control-sm" placeholder="۱۰۰۰">
                   </label>
                   <p id="technical474-quick-assumption" class="small text-muted mt-2 mb-1"></p>
                   <ul id="technical474-quick-result" class="small mb-1"></ul>
                   <p id="technical474-quick-status" class="small mb-2" role="status"></p>
                   <ul id="technical474-quick-preview" class="small mb-1"></ul>
-                  <details class="small">
+                  <details class="small" id="technical474-quick-cover-settings">
                     <summary class="fw-bold">تغییر فرض سطح اشغال سازه (اختیاری)</summary>
                     <label class="mt-2">نسبت سطح سازه به کل زمین (٪)
-                      <input id="technical474-quick-cover" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                      <input id="technical474-quick-cover" data-tech-guide="cover" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
                     </label>
                   </details>
                   <section id="technical474-crop-guide" class="border-top mt-3 pt-2" aria-label="راهنمای محاسبهٔ آب گلخانه" hidden>
                     <div class="row g-2">
                       <label class="col-md-4 small">گام ۲: محصول
-                        <select id="technical474-crop-product" class="form-select form-select-sm"><option value="">انتخاب محصول</option></select>
+                        <select id="technical474-crop-product" data-tech-guide="crop" class="form-select form-select-sm"><option value="">انتخاب محصول</option></select>
                       </label>
                       <label class="col-md-4 small">مبنای اصلاح سطح زیر کشت (اختیاری)
-                        <select id="technical474-quick-crop-basis" class="form-select form-select-sm">
+                        <select id="technical474-quick-crop-basis" data-tech-guide="cropBasis" class="form-select form-select-sm">
                           <option value="footprint">درصدی از کف سازه</option>
                           <option value="land">درصدی از کل زمین</option>
                         </select>
                       </label>
                       <label class="col-md-4 small">اصلاح سهم زیر کشت (٪، اختیاری)
-                        <input id="technical474-quick-crop" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                        <input id="technical474-quick-crop" data-tech-guide="cropShare" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
                       </label>
                       <div class="col-12 small d-flex flex-wrap gap-2">
                         <button id="technical474-crop-land60" type="button" class="btn btn-sm btn-outline-secondary">فرض دفتر: زیر کشت ۶۰٪ کل زمین</button>
@@ -3032,7 +3042,7 @@
                       </div>
                     </div>
                     <label class="small mt-2">گام ۴: روش برآورد آب
-                      <select id="technical474-crop-mode" class="form-select form-select-sm">
+                      <select id="technical474-crop-mode" data-tech-guide="waterMethod" class="form-select form-select-sm">
                         <option value="cycle">میانگین دوره از مراحل کشت</option>
                         <option value="measured">نرخ مصرف یا دبی از سند همین طرح</option>
                         <option value="reference" disabled>مقایسهٔ اوجِ مرجع (فقط محصولات دارای نرخ)</option>
@@ -3046,7 +3056,7 @@
                     <div id="technical474-crop-measured-box" class="small mt-2" hidden>
                       <div class="row g-2">
                         <label class="col-md-6">واحد و مبنا، عیناً مطابق سند
-                          <select id="technical474-quick-water-unit" class="form-select form-select-sm">
+                          <select id="technical474-quick-water-unit" data-tech-guide="waterUnit" class="form-select form-select-sm">
                             <option value="">انتخاب واحد و مبنا (الزامی)</option>
                             <option value="daily-area">مصرف: لیتر در روز به‌ازای مترمربع زیر کشت</option>
                             <option value="flow-total">دبی کل: لیتر بر ثانیه برای کل طرح</option>
@@ -3055,16 +3065,16 @@
                           </select>
                         </label>
                         <label class="col-md-3">عدد ثبت‌شده در سند
-                          <input id="technical474-quick-rate" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr" disabled>
+                          <input id="technical474-quick-rate" data-tech-guide="rate" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr" disabled>
                         </label>
                         <div id="technical474-quick-days-wrap" class="col-md-3" hidden>
                           <label>طول دورهٔ کشت (روز؛ اختیاری)
-                            <input id="technical474-quick-days" class="form-control form-control-sm" type="text" inputmode="numeric" dir="ltr">
+                            <input id="technical474-quick-days" data-tech-guide="days" class="form-control form-control-sm" type="text" inputmode="numeric" dir="ltr">
                           </label>
                         </div>
                         <div id="technical474-quick-hours-wrap" class="col-md-3" hidden>
                           <label>ساعت کارکرد در روز (اختیاری؛ تا ۲۴)
-                            <input id="technical474-quick-hours" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                            <input id="technical474-quick-hours" data-tech-guide="hours" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
                           </label>
                         </div>
                       </div>
@@ -3077,6 +3087,15 @@
                 </section>
                 <section id="capacity-quick" class="border border-success rounded p-3 mt-3" aria-labelledby="capacity-quick-title" hidden>
                   <h3 id="capacity-quick-title" class="fs-6 fw-bold">محاسبهٔ سریع از ظرفیت</h3>
+                  <details class="small mb-2" id="capacity-formulas">
+                    <summary class="fw-bold">فرمول‌های این بخش</summary>
+                    <ul class="mb-1 mt-1">
+                      <li>آب روزانه، سطح مسقف و سطح غیرمسقف؛ هرکدام = تعداد × نرخ همان ستون جدول. زمین کل ثابت، در تعداد ضرب نمی‌شود.</li>
+                      <li>از زمین کل: تعداد برآوردی = جزء صحیحِ زمین ÷ نرخ معتبر زمین کل سرانه. اگر نرخ معتبر نداریم، زمین ÷ مجموع مسقف و غیرمسقف سرانه فقط سقف هندسی است، نه ظرفیت مجاز.</li>
+                      <li>طیور: وزن کل = تعداد × وزن هر قطعه؛ کف مفید = وزن کل ÷ تراکم وزنی. دان دوره = تعداد × دان تجمعی هر قطعه؛ تخم روزانه = تعداد مرغ زنده × درصد مرغ‌روز ÷ ۱۰۰.</li>
+                      <li>زنبور: تولید دوره = تعداد کلنی × عملکرد هر کلنی. میانگین تاریخی = تولید ثبت‌شدهٔ شهرستان ÷ تعداد ثبت‌شدهٔ کندو در همان سال.</li>
+                    </ul>
+                  </details>
                   <div class="row g-2">
                     <label class="col-md-6 small fw-bold">۱. نوع واحد یا مرجع برآورد
                       <select id="capacity-profile" class="form-select form-select-sm"></select>
@@ -3271,8 +3290,9 @@
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=technical-desk-1"></script>
   <script src="./nezam-regulatory-case.js?v=capacity-workbench-1"></script>
-  <script defer src="./nezam-technical-474.js?v=technical-desk-6"></script>
-  <script defer src="./nezam-capacity-quick.js?v=capacity-desk-2"></script>
+  <script defer src="./nezam-field-guides.js?v=guide-1"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-7"></script>
+  <script defer src="./nezam-capacity-quick.js?v=capacity-desk-3"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>

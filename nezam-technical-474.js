@@ -285,7 +285,9 @@
     li.append(make('span',name+': '),eq,make('span',' '+unit));out.append(li);
   }
   const phaseFields=[['روزهای مرحله','numeric'],['PET داخل، میلی‌متر در روز','decimal'],['ضریب محصول مرحله (Kc)','decimal'],['اتلاف افزوده (درصد)','decimal']];
+  let phaseSequence=0;
   function addPhase(){
+    const phaseKey=++phaseSequence;
     const host=$('crop-phases');
     if(host.children.length>=36)return;
     const row=make('fieldset',null,'border rounded p-2 mb-2');
@@ -295,8 +297,11 @@
       const label=make('label',name,'col-6 col-lg-3');
       const input=make('input',null,'form-control form-control-sm');
       input.inputMode=mode;input.dir='ltr';
+      input.id='technical474-phase-'+phaseKey+'-'+fields.children.length;
       input.addEventListener('input',renderQuick);
+      const key=['phaseDays','phasePet','phaseKc','phaseLoss'][fields.children.length];
       label.append(input);fields.append(label);
+      root.NezamFieldGuides?.addHelp(input,root.NezamFieldGuides.desk[key]);
     }
     const remove=make('button','حذف این مرحله','btn btn-sm btn-outline-secondary mt-2');remove.type='button';
     remove.addEventListener('click',()=>{
@@ -503,9 +508,12 @@
       const wrap=make('label',def.label+' ('+def.unit+')','col-md-6 small fw-bold');
       const el=make(def.multiline?'textarea':'input',null,'form-control form-control-sm');
       el.dir='ltr';if(!def.multiline){el.type='text';el.inputMode=def.integer?'numeric':'decimal';}else{el.rows=3;el.placeholder='۳۰؛۳؛۰٫۸؛۱۰';}
+      el.id='technical474-value-'+def.id;
       el.value=cache[m.id][def.id]||'';
       el.addEventListener('input',()=>{cache[m.id][def.id]=el.value;$('result').replaceChildren();$('status').textContent='';});
       wrap.append(el);$('fields').append(wrap);
+      const guide=root.NezamFieldGuides?.lookup(m.id,def.id);
+      if(guide)root.NezamFieldGuides.addHelp(el,guide);
     }
     $('calculate').disabled=!m.calc;
     const order=orderFor(kind);

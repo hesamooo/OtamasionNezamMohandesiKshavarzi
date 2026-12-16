@@ -22,6 +22,11 @@ try {
   assert.ok(await page.locator('#pane-technical').isVisible());
   assert.match(await page.locator('#technical474-progress').innerText(),/گام/);
   assert.ok(await page.locator('#technical474-quick').isVisible());
+  assert.match(await page.locator('#technical474-quick-land-guide').innerText(),/UTM/);
+  assert.match(await page.locator('#technical474-quick-land').getAttribute('aria-describedby'),/quick-land-guide/);
+  await use('#technical474-quick-formulas summary');
+  assert.match(await page.locator('#technical474-quick-formulas').innerText(),/دبی کل/);
+
   assert.equal(await page.locator('#technical474-quick input:visible').count(),1);
   await page.locator('#technical474-quick-land').fill('۱۰۰۰');
   const quick=()=>page.locator('#technical474-quick-result').innerText();
@@ -46,6 +51,9 @@ try {
   for(const [i,n] of ['۱۰','۴','۱','۱۰'].entries())await inputs.nth(i+4).fill(n);
   assert.match(await water(),/۵۹٬۱۳۶ ÷ ۴۰ = ۱٬۴۷۸٫۴/);
   await page.locator('#technical474-crop-mode').selectOption('measured');
+  assert.match(await page.locator('#technical474-quick-rate-guide').innerText(),/لیتر بر ثانیه/);
+  assert.match(await page.locator('#technical474-quick-water-unit-guide').innerText(),/مخرج/);
+
   const unit=page.locator('#technical474-quick-water-unit'), supplied=page.locator('#technical474-quick-rate');
   assert.equal(await supplied.isDisabled(),true);
   assert.equal(await water(),'');
@@ -76,7 +84,7 @@ try {
   await page.locator('#technical474-quick-days').fill('۱۲۰');
   assert.match(await water(),/۴۸۰ × ۳٫۵ = ۱٬۶۸۰/);
   assert.match(await water(),/۱٬۶۸۰ × ۱۲۰ = ۲۰۱٬۶۰۰/);
-  await use('#technical474-quick > details summary');
+  await use('#technical474-quick-cover-settings summary');
   await page.locator('#technical474-quick-cover').fill('۵۰');
   assert.match(await quick(),/۱٬۰۰۰ × ۵۰ ÷ ۱۰۰ = ۵۰۰/);
   assert.match(await water(),/۴۰۰ × ۳٫۵ = ۱٬۴۰۰/);
@@ -86,6 +94,9 @@ try {
   assert.equal(await page.locator('#technical474-quick-land').inputValue(),'');
   const chosen=await page.evaluate(()=>String(window.NezamTechnical474.models.filter(x=>x.group==='water').findIndex(x=>x.id==='cycle-water')));
   await select('jump',chosen);
+  assert.match(await page.locator('#technical474-value-crop-guide').innerText(),/بسترهای واقعاً زیر کشت/);
+  assert.match(await page.locator('#technical474-value-phases-guide').innerText(),/PET/);
+
   await fields().nth(0).fill('۶۰۰');
   await fields().nth(1).fill('۳۰؛۳؛۰٫۸؛۱۰\n۱۰؛۴؛۱؛۱۰');
   await run();
@@ -120,11 +131,17 @@ try {
   const capacityResult=()=>page.locator('#capacity-results').innerText();
   await select('kind','livestock');
   await page.locator('#capacity-profile').selectOption('sheep_high:ewe');
+  assert.match(await page.locator('#capacity-count-guide').innerText(),/تعداد مولد/);
+  await use('#capacity-formulas summary');
+  assert.match(await page.locator('#capacity-formulas').innerText(),/سقف هندسی/);
+
   await page.locator('#capacity-count').fill('۲۰۰');
   assert.match(await capacityResult(),/۲۰۰ × ۱۰ = ۲٬۰۰۰/);
   assert.match(await capacityResult(),/۲۰۰ × ۲٫۳ = ۴۶۰/);
   assert.match(await capacityResult(),/زمین در جدول[^\n]*۱٬۱۰۰/);
   await page.locator('#capacity-mode').selectOption('land');
+  assert.match(await page.locator('#capacity-count-guide').innerText(),/UTM/);
+
   assert.equal(await page.locator('#capacity-count').inputValue(),'');
   await page.locator('#capacity-count').fill('۲٬۰۰۰');
   assert.match(await capacityResult(),/⌊۲٬۰۰۰ ÷ \(۲٫۳ \+ ۲٫۶۵\)⌋ = ۴۰۴/);
@@ -136,6 +153,9 @@ try {
   await page.locator('#capacity-profile').selectOption('ross35');
   await page.locator('#capacity-count').fill('۱۰۰۰');
   await page.locator('#capacity-house').selectOption('hot');
+  assert.match(await page.locator('#capacity-house-guide').innerText(),/تهویه/);
+  assert.match(await page.locator('#capacity-rate-land-guide').innerText(),/خطی/);
+
   assert.match(await capacityResult(),/۲٬۲۹۶ ÷ ۱۶ = ۱۴۳٫۵/);
   await page.locator('#capacity-rate-land').fill('۰٫۴');
   assert.match(await capacityResult(),/زمین برآوردی[^\n]*۴۰۰/);

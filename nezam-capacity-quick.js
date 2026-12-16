@@ -153,13 +153,14 @@
   const el=(tag,value='')=>{const x=document.createElement(tag);x.textContent=value;return x;};
   let group='', current='', state={};
   const mode=()=> $('mode').value;
-  const refreshBasis=()=>{$('count-label').textContent='۲. '+(mode()==='land'?'مساحت کل زمین (مترمربع)':groups[group].label);$('count').inputMode=mode()==='land'?'decimal':'numeric';};
+  const refreshBasis=()=>{$('count-label').textContent='۲. '+(mode()==='land'?'مساحت کل زمین (مترمربع)':groups[group].label);$('count').inputMode=mode()==='land'?'decimal':'numeric';help($('count'),mode()==='land'?'landInput':'count');};
+  function help(input,key){const h=root.NezamFieldGuides;if(h?.capacity[key])h.addHelp(input,h.capacity[key]);}
   function form(key){
     const l=el('label',formats[key][0]+' ('+formats[key][1]+')');
     l.className='col-sm-6';
     const input=el('input');input.dir='ltr';input.inputMode='decimal';input.className='form-control form-control-sm';
     input.id='capacity-rate-'+key;input.value=state[key]||'';
-    input.addEventListener('input',()=>{state[key]=input.value;render();});l.append(input);return l;
+    input.addEventListener('input',()=>{state[key]=input.value;render();});l.append(input);help(input,key);return l;
   }
   function option(k,v){const x=el('option',v);x.value=k;return x;}
   function configure(){
@@ -170,7 +171,7 @@
       if(ros(current)){
         const label=el('label','۳. نوع سالن برای برآورد کف مفید (اختیاری)');label.className='col-sm-6';
         const s=el('select');s.id='capacity-house';s.className='form-select form-select-sm';s.append(option('','تعیین نشده'),...Object.entries(houses).map(([k,v])=>option(k,v.label)));s.value=state.house||'';
-        s.addEventListener('change',()=>{state.house=s.value;render();});label.append(s);
+        s.addEventListener('change',()=>{state.house=s.value;render();});label.append(s);help(s,'house');
         box.append(label,...['water','roof','open','land'].map(form));
       }else box.append(...(current==='layer'?['water','floor','roof','open','land','eggs']:['water','floor','roof','open','land']).map(form));
     }
@@ -211,6 +212,7 @@
   if(typeof document==='undefined')return;
   function init(){
     if(!$('profile'))return;
+    help($('profile'),'profile');help($('mode'),'mode');
     $('profile').addEventListener('change',()=>{current=$('profile').value;state={};configure();});
     $('count').addEventListener('input',render);
     $('mode').addEventListener('change',()=>{$('count').value='';refreshBasis();render();});
