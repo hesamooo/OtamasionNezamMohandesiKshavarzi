@@ -1155,7 +1155,8 @@ function startNewCaseWizard(presetGroup) {
 }
 
 function saveActiveCaseChanges(goToLetters) {
-  var c = caseDraft ? JSON.parse(JSON.stringify(caseDraft)) : getActiveCase();
+  var currentSaved = getActiveCase();
+  var c = caseDraft ? JSON.parse(JSON.stringify(caseDraft)) : currentSaved && JSON.parse(JSON.stringify(currentSaved));
   if (!c) {
     requireActiveCase("ذخیره تغییرات پرونده");
     return;
@@ -1254,6 +1255,14 @@ function saveActiveCaseChanges(goToLetters) {
     if (regulatoryProfile) c.regulatoryProfile = regulatoryProfile;
   }
 
+  var flow = window.NezamEstablishmentFlow;
+  if (c.caseStatus === "APPROVED" && currentSaved?.caseStatus !== "APPROVED" && flow?.isApplicable(c)) {
+    if (!flow.evaluate(c).marked || !String(c.regulatoryProfile?.establishmentFlow?.permitReference || "").trim()) {
+      alert("برای ثبت وضعیت تأیید، بازبینی نهایی و شماره یا مرجع مجوز صادرشده لازم است. اگر مشخصات طرح را تغییر داده‌اید، ابتدا آن را با وضعیت فعلی ذخیره کنید.");
+      return false;
+    }
+  }
+
   logCaseAction(c, "ویرایش و ذخیره اطلاعات پرونده (" + c.project + " - " + c.cap + ")");
   if (caseDraft) {
     // Only the canonical cases key commits a creation. Reserve the offline dirty
@@ -1286,7 +1295,15 @@ function saveActiveCaseChanges(goToLetters) {
     caseDraft = null;
     setCaseControlHidden("cancel-case-draft", true);
     refreshAllViews();
-  } else if (saveAllDB() === false) return false;
+  } else {
+    var rowIndex = casesDB.indexOf(currentSaved);
+    if (rowIndex < 0) return false;
+    casesDB[rowIndex] = c;
+    if (saveAllDB() === false) {
+      casesDB[rowIndex] = currentSaved;
+      return false;
+    }
+  }
   if (typeof window.updateNezamRegulatoryCaseEstimate === "function") window.updateNezamRegulatoryCaseEstimate();
   if (typeof syncLetterEditorWithActiveCase === "function") syncLetterEditorWithActiveCase();
 
@@ -1524,6 +1541,10 @@ var INQ_STATUS_STYLE = {
 function toggleCaseInquiryStatus(caseId, agencyKey) {
   for (var i = 0; i < casesDB.length; i++) {
     if (casesDB[i].id === caseId) {
+      if (window.NezamEstablishmentFlow?.isApplicable(casesDB[i])) {
+        showToastMsg("استعلام این پرونده را در همان گردش کار پرونده ثبت کنید.", true);
+        return;
+      }
       if (!casesDB[i].inquiries) casesDB[i].inquiries = {};
       var cur = casesDB[i].inquiries[agencyKey] || "NONE";
       var next = INQ_STATUS_ORDER[(INQ_STATUS_ORDER.indexOf(cur) + 1) % INQ_STATUS_ORDER.length];
@@ -1551,6 +1572,16 @@ function renderUnifiedCasesMatrix() {
     var okCount = 0;
     var cells = "";
     var safeId = escapeHtmlCore(c.id);
+    var flow = window.NezamEstablishmentFlow;
+    if (flow?.isApplicable(c)) {
+      var progress = flow.evaluate(c);
+      html += '<tr><td>' + escapeHtmlCore(toFa(c.code)) + '</td><td>' + escapeHtmlCore(c.name) +
+        '</td><td>' + escapeHtmlCore(c.project) + '</td><td colspan="7">استعلام‌ها در گردش کار همین پرونده ثبت می‌شوند.</td><td>' +
+        toFa(progress.keys.length - progress.unresolved.length) + ' / ' + toFa(progress.keys.length) +
+        '</td><td></td><td><button class="btn btn-sm btn-outline-primary" type="button" data-case-action="flow" data-case-id="' +
+        safeId + '">ادامه پرونده</button></td></tr>';
+      continue;
+    }
     for (var a = 0; a < agencies.length; a++) {
       var agencyKey = agencies[a];
       var st = inq[agencyKey] || "NONE";
@@ -1591,6 +1622,7 @@ function renderUnifiedCasesMatrix() {
         selectActiveCase(id);
         if (action === "letters") switchMainPane("pane-letters");
         else if (action === "binder") printOfficialForm("BINDER_LABEL");
+        else if (action === "flow") switchCaseSubTab(window.NezamEstablishmentFlow.evaluate(item).first);
       }
     });
   }
@@ -1697,6 +1729,9 @@ function getCaseChecklistDocumentDefinitions(c) {
       return true;
     });
   }
+  (window.NezamEstablishmentFlow?.extraDocs(c) || []).forEach(function(doc) {
+    if (!docs.some(function(item) { return item.code === doc.code; })) docs.push(doc);
+  });
   return docs;
 }
 
@@ -1750,7 +1785,7 @@ function renderActiveCaseDocsChecklist() {
         (!plantUnitType || doc.unitTypes.indexOf(plantUnitType) < 0)) return false;
     if (Array.isArray(doc.entityTypes) && doc.entityTypes.length &&
         doc.entityTypes.indexOf(String(c.entityType || "INDIVIDUAL")) < 0) return false;
-    if (directExistingOperation) return true;
+    if (directExistingOperation || window.NezamEstablishmentFlow?.isApplicable(c)) return true;
     if (!doc.stage || doc.stage === "همه مراحل" || doc.stage === "حسب مورد") return true;
     if (doc.stage === "شخص حقوقی") return c.entityType === "LEGAL" || c.entityType === "ORG";
     if (!currentStage) return true;

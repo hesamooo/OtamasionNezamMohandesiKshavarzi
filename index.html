@@ -1289,6 +1289,15 @@
 }
 </style>
   <link rel="stylesheet" href="./nezam-office-calendar.css?v=1">
+<style>
+  .est-flow-panel {border:1px solid #d9e8de;border-radius:10px;padding:12px;margin-bottom:12px;background:#f8fcfa}
+  .establishment-managed #sub-guide .case-pane-heading {display:none}
+  .est-flow-panel[hidden] {display:none!important}
+  .est-flow-request,.est-flow-row {display:grid;gap:8px;align-items:end;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:8px}
+  .est-flow-row label,.est-flow-request label {font-size:.82rem}
+  .establishment-managed #est-legacy-matrix,.establishment-managed #case-save-and-letters,.establishment-managed .nrc-case-document-copy {display:none!important}
+  #cc3-nav [hidden] {display:none!important}
+</style>
 </head>
 <body>
 
@@ -1612,25 +1621,19 @@
       <div id="sub-info" class="case-subpane">
         <div class="card-clean">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
-            <strong class="text-success">۲. مشخصات متقاضی و اطلاعات طرح</strong>
+            <strong class="text-success">ثبت یا ویرایش پرونده</strong>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" hidden id="cancel-case-draft" class="btn btn-sm btn-outline-secondary" onclick="discardCaseDraft(); switchCaseSubTab('sub-list')">انصراف از پیش‌نویس</button>
               <button type="button" class="btn btn-sm btn-success" onclick="saveActiveCaseChanges(false)">💾 ذخیره تغییرات پرونده</button>
-              <button type="button" class="btn btn-sm btn-primary" onclick="saveActiveCaseChanges(true)">📨 ذخیره و انتقال به صدور نامه</button>
+              <button type="button" class="btn btn-sm btn-primary" id="case-save-and-letters" onclick="saveActiveCaseChanges(true)">📨 ذخیره و انتقال به صدور نامه</button>
               <button type="button" class="btn btn-sm btn-outline-dark" onclick="addNewActivitySubgroupPrompt()">➕ افزودن زیرگروه فعالیت جدید</button>
               <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteActiveCase()">🗑️ حذف کنترل‌شده متقاضی</button>
             </div>
           </div>
 
-          <div class="row">
-            <div class="col-md-3 mb-2">
-              <label class="small fw-bold" for="c-entity-type">نوع شخصیت متقاضی:</label>
-              <select id="c-entity-type" class="form-select form-select-sm fw-bold" onchange="onEntityTypeChangedInForm()">
-                <option value="INDIVIDUAL">👤 شخص حقیقی</option>
-                <option value="LEGAL">🏢 شخص حقوقی (شرکت / تعاونی)</option>
-                <option value="ORG">🏛️ سازمان / اداره / نهاد</option>
-              </select>
-            </div>
+          <div id="est-intake-activity" class="mb-3 border rounded p-2">
+            <h4 class="fs-6 fw-bold">۱. گروه و نوع طرح</h4>
+            <div class="row">
             <div class="col-md-3 mb-2">
               <label class="small fw-bold" for="c-main-group">گروه اصلی فعالیت (ساختار سه‌گانه):</label>
               <select id="c-main-group" class="form-select form-select-sm fw-bold" onchange="onMainGroupChangedInForm()">
@@ -1642,6 +1645,21 @@
             <div class="col-md-4 mb-2">
               <label class="small fw-bold" for="c-act-type">زیرگروه / نوع فعالیت تخصصی:</label>
               <select id="c-act-type" class="form-select form-select-sm fw-bold" onchange="recalcCaseSpecsFromHeadcount()"></select>
+            </div>
+            </div>
+            <h4 class="fs-6 fw-bold mt-2">۲. نوع درخواست و مرحلهٔ مجوز</h4>
+            <div id="est-intake-request" class="est-flow-request"></div>
+          </div>
+          <h4 class="fs-6 fw-bold">۳. مشخصات متقاضی و محل طرح</h4>
+
+          <div class="row">
+            <div class="col-md-3 mb-2">
+              <label class="small fw-bold" for="c-entity-type">نوع شخصیت متقاضی:</label>
+              <select id="c-entity-type" class="form-select form-select-sm fw-bold" onchange="onEntityTypeChangedInForm()">
+                <option value="INDIVIDUAL">👤 شخص حقیقی</option>
+                <option value="LEGAL">🏢 شخص حقوقی (شرکت / تعاونی)</option>
+                <option value="ORG">🏛️ سازمان / اداره / نهاد</option>
+              </select>
             </div>
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-case-status">وضعیت رسیدگی پرونده:</label>
@@ -1824,6 +1842,13 @@
         </div>
       </div>
 
+      <div id="sub-visit" class="case-subpane">
+        <div id="est-flow-visit" class="card-clean est-flow-panel" hidden></div>
+      </div>
+      <div id="sub-establishment-final" class="case-subpane">
+        <div id="est-flow-final" class="card-clean est-flow-panel" hidden></div>
+      </div>
+
       <!-- زیرتب ۳: راهنمای مرحله‌ای قوانین و فرم نهایی متقاضی -->
       <div id="sub-guide" class="case-subpane">
         <div class="card-clean">
@@ -1834,12 +1859,15 @@
             </div>
             <span class="case-pane-stage">مرحله ۳ از ۶</span>
           </div>
+          <div id="est-flow-technical" class="est-flow-panel" hidden></div>
           <div id="case-regulatory-workspace"></div>
         </div>
       </div>
 
       <!-- زیرتب ۳: ماتریس جامع پیگیری ۷ استعلام (مطابق صفحه ۷ راهنمای PDF) -->
       <div id="sub-matrix" class="case-subpane">
+        <div id="est-flow-inquiries" class="card-clean est-flow-panel" hidden></div>
+        <div id="est-legacy-matrix">
         <!-- هاب مرکزی ۷ استعلام اداری (نمای گرافیکی صفحه ۷ راهنما) -->
         <div class="inquiry-hub-banner">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -1886,12 +1914,15 @@
         </div>
       </div>
 
+        </div>
+
       <!-- زیرتب ۴: چک‌لیست قانونی و بایگانی دیجیتال مدارک پرونده (مطابق صفحه ۴ راهنمای PDF) -->
       <div id="sub-docs" class="case-subpane">
+        <div id="est-flow-docs" class="card-clean est-flow-panel" hidden></div>
         <div class="card-clean">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
-              <strong class="text-success d-block">۴. مدارک موردنیاز و بایگانی پرونده</strong>
+              <strong class="text-success d-block">مدارک موردنیاز و بایگانی پرونده</strong>
               <small class="text-muted" id="drive-folder-label">📁 پوشه اختصاصی متقاضی</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
@@ -3288,8 +3319,9 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=technical-desk-1"></script>
-  <script src="./nezam-regulatory-case.js?v=capacity-workbench-1"></script>
+  <script src="./nezam-core.js?v=est-flow-technical-desk-1"></script>
+  <script src="./nezam-establishment-flow.js?v=linear-establishment-1"></script>
+  <script src="./nezam-regulatory-case.js?v=linear-establishment-1"></script>
   <script defer src="./nezam-field-guides.js?v=guide-1"></script>
   <script defer src="./nezam-technical-474.js?v=technical-desk-7"></script>
   <script defer src="./nezam-capacity-quick.js?v=capacity-desk-3"></script>
@@ -6523,7 +6555,7 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <link rel="stylesheet" media="screen" href="./office-workspace.css?v=office-dots-3">
-<script src="./nezam-case-center.js?v=technical-desk-1"></script>
+<script src="./nezam-case-center.js?v=linear-establishment-1"></script>
     <link rel="stylesheet" media="screen" href="./office-desk.css?v=technical-desk-1">
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">

@@ -7,7 +7,7 @@
   if (window.__nezam636CaseCenterLoaded) return;
   window.__nezam636CaseCenterLoaded = true;
 
-  var STEPS = [
+  var LEGACY_STEPS = [
     { id: 'sub-list', title: 'فهرست پرونده‌ها', desc: 'جستجو، انتخاب، ادامه یا تشکیل پرونده', action: 'برای شروع یک پرونده را انتخاب کنید یا پرونده جدید بسازید.' },
     { id: 'sub-info', title: 'اطلاعات متقاضی و طرح', desc: 'هویت، شخصیت حقوقی، ظرفیت، زمین، آب و مختصات', action: 'اطلاعات پرونده را تکمیل و با دکمه ذخیره ثبت کنید.' },
     { id: 'sub-guide', title: 'راهنمای مجوز', desc: 'مرحله مجوز، نوع درخواست، مدارک و فرم نهایی', action: 'نوع درخواست را تعیین کنید، راهنما را بسازید و نسخه آن را در پرونده ذخیره کنید.' },
@@ -15,6 +15,21 @@
     { id: 'sub-matrix', title: 'استعلام‌ها', desc: 'پیگیری وضعیت هفت مرجع استعلام', action: 'وضعیت هر مرجع را به‌روز کنید و پاسخ‌ها را در سوابق ثبت کنید.' },
     { id: 'sub-history', title: 'سوابق پرونده', desc: 'ثبت پیگیری‌ها، مکاتبات و تغییرات', action: 'هر تماس، مراجعه، دریافت پاسخ و اقدام مهم را ثبت کنید.' }
   ];
+
+  var FLOW_STEPS = [
+    LEGACY_STEPS[0], LEGACY_STEPS[1],
+    {id:'sub-docs',title:'مدارک و بارگذاری',desc:'دریافت فایل و بررسی مدارک در همین پرونده',action:'فایل‌ها را همین‌جا بارگذاری و نتیجهٔ تطبیق را ثبت کنید.'},
+    {id:'sub-visit',title:'بازدید محل',desc:'ثبت زمان و نتیجهٔ بازدید',action:'تاریخ و مستند نتیجهٔ بازدید را ثبت کنید.'},
+    {id:'sub-guide',title:'طرح فنی',desc:'بررسی مشخصات، نقشه و نیاز آب',action:'نتیجهٔ بررسی فنی را با مرجع آن ثبت کنید.'},
+    {id:'sub-matrix',title:'استعلام‌ها',desc:'پاسخ‌ها و مستندات هر مرجع',action:'تأمین آب و حریم آب را جداگانه تعیین تکلیف کنید.'},
+    {id:'sub-establishment-final',title:'بازبینی نهایی',desc:'آمادگی برای اقدام بعدی، نه صدور خودکار',action:'پیش از اقدام رسمی، پرونده و پاسخ‌ها را بازبینی کنید.'},
+    LEGACY_STEPS[5]
+  ];
+  var STEPS = LEGACY_STEPS.concat(FLOW_STEPS.filter(function(s) {
+    return !LEGACY_STEPS.some(function(existing) { return existing.id === s.id; });
+  }));
+  function managed(c) { return !!window.NezamEstablishmentFlow?.isApplicable(c); }
+  function orderedSteps(c) { return managed(c) ? FLOW_STEPS : LEGACY_STEPS; }
 
   var original = {
     switchTab: window.switchCaseSubTab,
@@ -132,6 +147,7 @@
   }
   function suggestedStep(c) {
     if (!c) return 'sub-list';
+    if (managed(c)) return window.NezamEstablishmentFlow.evaluate(c).first;
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
 
@@ -292,7 +308,7 @@
     var rows = Array.prototype.slice.call(card.children).filter(function (node) {
       return node.classList && node.classList.contains('row');
     });
-    if (rows[0]) heading('cc3-info-identity', rows[0], '۱. نوع فعالیت و مشخصات هویتی', 'گروه تخصصی، نوع فعالیت، نوع شخصیت و اطلاعات شناسایی متقاضی را ثبت کنید.');
+    if (rows[0]) heading('cc3-info-identity', rows[0], '۳. مشخصات متقاضی', 'گروه تخصصی، نوع فعالیت، نوع شخصیت و اطلاعات شناسایی متقاضی را ثبت کنید.');
     var legal = byId('c-legal-extra-fields');
     if (legal) heading('cc3-info-legal', legal, '۲. اطلاعات ثبتی شرکت یا سازمان', 'این بخش برای اشخاص حقوقی و سازمان‌ها تکمیل می‌شود.');
     var calculator = byId('case-technical-calculator');
@@ -365,7 +381,7 @@
       var selected = String(c.id) === String(window.activeCaseId || '');
       var st = statusMeta(c);
       var next = suggestedStep(c);
-      var nextName = (STEPS.find(function (s) { return s.id === next; }) || STEPS[1]).title;
+      var nextName = (orderedSteps(c).find(function (s) { return s.id === next; }) || STEPS[1]).title;
       return '<article class="cc3-case-card ' + (selected ? 'is-selected' : '') + '" data-case-card="' + esc(c.id) + '">' +
         '<div class="cc3-card-top"><div class="cc3-card-name"><span class="cc3-case-code">کلاسه ' + esc(fa(c.code || '—')) + (codeCounts.get(window.caseCodeKey(c.code)) > 1 ? ' · کلاسه تکراری' : '') + '</span><h5>' + esc(c.name || 'متقاضی جدید') + '</h5>' +
           '<small>' + esc(entityLabel(c)) + ' · شناسه ' + esc(fa(c.nid || 'ثبت نشده')) + '</small></div>' +
@@ -412,6 +428,12 @@
       return 'ابتدا پرونده انتخاب شود';
     }
     if (id === 'sub-list') return 'پرونده انتخاب شده';
+    if (managed(c)) {
+      var flow = window.NezamEstablishmentFlow.evaluate(c);
+      if (id === 'sub-matrix') return fa(flow.keys.length - flow.unresolved.length) + ' از ' + fa(flow.keys.length) + ' تعیین تکلیف شد';
+      if (id === 'sub-establishment-final') return flow.marked ? 'بازبینی ثبت شده' : 'بازبینی ثبت نشده';
+      if (id in flow.status) return flow.status[id] ? 'تکمیل شده' : 'نیازمند تکمیل';
+    }
     if (id === 'sub-info') return infoComplete(c) ? 'اطلاعات پایه تکمیل' : 'نیازمند تکمیل';
     if (id === 'sub-guide') return guideComplete(c) ? 'فرم بایگانی شده' : 'فرم ساخته نشده';
     if (id === 'sub-docs') {
@@ -442,22 +464,35 @@
     if (!state.mounted) return;
     var c = activeCase();
     var id = currentStep();
-    var index = STEPS.findIndex(function (step) { return step.id === id; });
-    if (index < 0) index = 0;
+    var ordered = orderedSteps(c);
+    var api = window.NezamEstablishmentFlow;
+    var flow = managed(c) ? api.evaluate(c) : null;
+    var index = ordered.findIndex(function (step) { return step.id === id; });
+    if (index < 0) { id = c ? 'sub-info' : 'sub-list'; index = c ? 1 : 0; }
+    if (flow && api.block(c, id)) {
+      id = flow.first;
+      index = ordered.findIndex(function (step) { return step.id === id; });
+    }
     state.current = id;
     renderActiveCase();
     renderDirectory();
 
-    var step = STEPS[index];
-    byId('cc3-step-index').textContent = 'مرحله ' + fa(index + 1) + ' از ' + fa(STEPS.length);
+    var step = ordered[index];
+    byId('cc3-step-index').textContent = 'مرحله ' + fa(index + 1) + ' از ' + fa(ordered.length);
     byId('cc3-step-title').textContent = step.title;
     byId('cc3-step-desc').textContent = step.desc;
     byId('cc3-guidance').textContent = step.action;
 
     refs.nav.querySelectorAll('[data-cc-step]').forEach(function (button) {
       var stepId = button.dataset.ccStep;
+      var at = ordered.findIndex(function(s) { return s.id === stepId; });
+      button.hidden = at < 0;
+      button.style.display = at < 0 ? 'none' : '';
+      if (at < 0) return;
+      button.querySelector('.cc3-step-number').textContent = fa(at + 1);
+      button.querySelector('b').textContent = ordered[at].title;
       button.classList.toggle('is-current', stepId === id);
-      button.classList.toggle('is-locked', !c && stepId !== 'sub-list' && stepId !== 'sub-matrix');
+      button.classList.toggle('is-locked', (flow && api.block(c, stepId)) || (!c && stepId !== 'sub-list' && stepId !== 'sub-matrix'));
       var small = button.querySelector('small');
       if (small) small.textContent = statusForStep(c, stepId);
       var stateText = button.querySelector('.cc3-step-state');
@@ -468,19 +503,26 @@
           stepId === 'sub-docs' ? documentsComplete(c) :
           stepId === 'sub-matrix' ? (isExistingOperationCase(c) ? existingOperationInquiryStatus(c).allApproved : inquiryProgress(c) === 7) :
           stepId === 'sub-history' ? (!!(c && c.history && c.history.length > 1) && (!isExistingOperationCase(c) || (guideComplete(c) && existingOperationLandUseReady(c) && documentsComplete(c) && existingOperationInquiryStatus(c).allApproved))) : false;
+        if (flow && stepId in flow.status) complete = flow.status[stepId];
+        if (flow && stepId === 'sub-establishment-final') complete = flow.marked;
         stateText.textContent = complete ? '✓' : '';
       }
     });
 
+    ordered.forEach(function(item, position) {
+      var element = refs.nav.querySelector('[data-cc-step="' + item.id + '"]');
+      if (refs.nav.children[position] !== element) refs.nav.insertBefore(element, refs.nav.children[position] || null);
+    });
     var previous = byId('cc3-prev'), next = byId('cc3-next');
     if (previous) previous.disabled = index === 0;
-    if (next) next.disabled = index === STEPS.length - 1;
-    if (next) next.textContent = index === STEPS.length - 2 ? 'پایان مراحل' : 'مرحله بعد';
+    if (next) next.disabled = index === ordered.length - 1;
+    if (next) next.textContent = 'مرحله بعد';
     var pane = byId(id);
     STEPS.forEach(function (s) {
       var section = byId(s.id);
       if (section) section.classList.toggle('active', s.id === id);
     });
+    if (api?.render) api.render(c);
     if (!pane) return;
   }
 
@@ -488,6 +530,13 @@
     if (!STEPS.some(function (step) { return step.id === id; })) return;
     if (id !== 'sub-info' && window.caseDraft && !window.confirmCaseDraftExit()) return;
     var currentCase = activeCase();
+    if (!orderedSteps(currentCase).some(function(step) { return step.id === id; })) return;
+    if (managed(currentCase) && window.NezamEstablishmentFlow.block(currentCase, id)) {
+      var first = window.NezamEstablishmentFlow.evaluate(currentCase).first;
+      if (typeof window.showToastMsg === 'function') window.showToastMsg('ابتدا «' + window.NezamEstablishmentFlow.stepLabel(first) + '» را کامل کنید.', true);
+      if (currentStep() !== first) go(first);
+      return;
+    }
     if (currentCase) {
       var navigationBlock = getExistingOperationNavigationBlock(currentCase, id);
       if (navigationBlock) {
@@ -544,13 +593,15 @@
         return;
       }
       if (event.target.closest('#cc3-prev')) {
-        var at = STEPS.findIndex(function (s) { return s.id === currentStep(); });
-        if (at > 0) go(STEPS[at - 1].id);
+        var ordered = orderedSteps(activeCase());
+        var at = ordered.findIndex(function (s) { return s.id === currentStep(); });
+        if (at > 0) go(ordered[at - 1].id);
         return;
       }
       if (event.target.closest('#cc3-next')) {
-        var nextAt = STEPS.findIndex(function (s) { return s.id === currentStep(); });
-        if (nextAt >= 0 && nextAt < STEPS.length - 1) go(STEPS[nextAt + 1].id);
+        var ordered = orderedSteps(activeCase());
+        var nextAt = ordered.findIndex(function (s) { return s.id === currentStep(); });
+        if (nextAt >= 0 && nextAt < ordered.length - 1) go(ordered[nextAt + 1].id);
         return;
       }
       if (event.target.closest('#cc3-clear-filters')) {
@@ -705,6 +756,8 @@
     });
     render();
   };
+
+  window.updateNezamCaseCenter = render;
 
   function init() {
     style();

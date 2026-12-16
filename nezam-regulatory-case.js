@@ -309,7 +309,7 @@
     { value: 'existing_operation', label: 'بهره‌برداری موجود' }
   ];
   var PERMIT_ACTIONS = [
-    { value: 'issue', label: 'صدور' }, { value: 'correction', label: 'اصلاح' },
+    { value: 'issue', label: 'صدور' }, { value: 'renewal', label: 'تمدید' }, { value: 'correction', label: 'اصلاح' },
     { value: 'rename', label: 'تغییر نام' }, { value: 'expansion', label: 'توسعه' },
     { value: 'cancel', label: 'ابطال' }
   ];
@@ -349,8 +349,8 @@
     if (stageControl) stageControl.hidden = group === 'CLINIC_PHARMACY';
     if (group !== 'CLINIC_PHARMACY') {
       var stageSelect = byId('nrc-permit-stage');
-      var stage = saved.requestGroup === group ? (saved.permitStage || 'establishment') : 'establishment';
-      var action = saved.requestGroup === group ? (saved.requestType || 'issue') : 'issue';
+      var stage = (!saved.requestGroup || saved.requestGroup === group) ? (saved.permitStage || 'establishment') : 'establishment';
+      var action = (!saved.requestGroup || saved.requestGroup === group) ? (saved.requestType || 'issue') : 'issue';
       if (stageSelect) {
         stageSelect.innerHTML = PERMIT_STAGES.map(function (x) { return '<option value="' + x.value + '">' + x.label + '</option>'; }).join('');
         stageSelect.value = PERMIT_STAGES.some(function (x) { return x.value === stage; }) ? stage : 'establishment';
@@ -526,17 +526,17 @@
       '<div class="nrc-status" id="nrc-forage-result"></div>' +
       '<div class="nrc-note" id="nrc-metric-basis"></div>' +
       '</div>' +
-      '<div class="nrc-block"><h4 class="nrc-block-title">مدارکی که متقاضی باید آماده کند</h4>' +
+      '<div class="nrc-block nrc-case-document-copy"><h4 class="nrc-block-title">مدارکی که متقاضی باید آماده کند</h4>' +
       '<div class="nrc-status">مدارک بر اساس نوع فعالیت، شخصیت متقاضی و چک‌لیست اختصاصی سامانه فهرست می‌شوند. عنوان و مرحله هر مدرک در فرم چاپی درج خواهد شد.</div>' +
       '<div id="nrc-document-list"></div></div>' +
       '<div class="nrc-block"><h4 class="nrc-block-title">مراحل و راهنمای قانونی</h4>' +
       '<div class="nrc-status">مراحل فرم از چک‌لیست دفتر تنظیم می‌شود. نتایج جست‌وجوی مخزن را پیش از استناد با اصل دستورالعمل تطبیق دهید.</div>' +
       '<label class="nrc-control" style="margin-top:10px">توضیح یا وضعیت خاص پرونده<textarea id="nrc-case-question" placeholder="مثلاً متقاضی زمین دارد، آب از چاه تأمین می‌شود، ظرفیت درخواستی ۲۰۰ رأس است..."></textarea></label>' +
-      '<div class="nrc-actions"><button type="button" class="nrc-btn primary" id="nrc-generate-form">ساخت فرم نهایی و ذخیره در پرونده</button>' +
+      '<div class="nrc-actions"><button type="button" class="nrc-btn primary" id="nrc-generate-form">ساخت فرم راهنما و بایگانی در پرونده</button>' +
       '<button type="button" class="nrc-btn" id="nrc-print-form" hidden>چاپ فرم و اخذ امضا</button>' +
       '<label class="nrc-btn" id="nrc-signed-label" hidden>بارگذاری نسخه امضاشده<input type="file" id="nrc-signed-file" accept=".pdf,.jpg,.jpeg,.png" hidden></label>' +
       '<button type="button" class="nrc-btn" id="nrc-open-library">بازکردن مخزن قوانین</button></div>' +
-      '<div class="nrc-status" id="nrc-status">پس از انتخاب نوع طرح و ظرفیت، دکمه ساخت فرم نهایی را بزنید.</div>' +
+      '<div class="nrc-status" id="nrc-status">پس از انتخاب نوع طرح و ظرفیت، دکمه ساخت فرم راهنما را بزنید.</div>' +
       '<div id="nrc-form-file-info" class="nrc-status"></div>' +
       '</div>' +
       '<div class="nrc-block" id="nrc-source-preview"><h4 class="nrc-block-title">منابع قانونی و فنی مرتبط</h4><div class="nrc-status">منابع هنگام ساخت فرم نمایش داده می‌شوند.</div></div>' +
@@ -549,7 +549,7 @@
     if (status) status.textContent = message;
     if (button) {
       button.disabled = Boolean(busy);
-      button.textContent = busy ? 'در حال تهیه راهنما و ذخیره در پرونده…' : 'ساخت فرم نهایی و ذخیره در پرونده';
+      button.textContent = busy ? 'در حال تهیه راهنما و ذخیره در پرونده…' : 'ساخت فرم راهنما و بایگانی در پرونده';
     }
   }
 
@@ -1897,6 +1897,13 @@
       host.insertAdjacentHTML('beforeend', markup());
       panel = byId(PANEL_ID);
       if (!panel) return;
+    }
+    var intake = byId('est-intake-request');
+    var stageLabel = byId('nrc-stage-control');
+    var requestSelect = byId('nrc-request-type');
+    if (intake && stageLabel && requestSelect && stageLabel.parentNode !== intake) {
+      intake.appendChild(requestSelect.parentNode);
+      intake.appendChild(stageLabel);
     }
     renderRowSelector(c);
     requestOptions(c);
