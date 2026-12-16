@@ -24,6 +24,13 @@
     return result.data;
   }
   function updateSend(){
+    for(const slot of state.values()) for(const job of slot.jobs){
+      if(!job.edit)continue;
+      const locked=busy||job.state==="checking"||job.state==="done"||job.state==="error";
+      job.edit.disabled=job.restore.disabled=locked;
+      job.edit.hidden=job.state==="done";
+      job.restore.hidden=job.state==="done"||job.file===job.original;
+    }
     by("batch-send").disabled=busy||![...state.values()].some(s=>s.jobs.some(j=>j.state==="pending"||j.state==="error"));
   }
   function renderCount(slot){
@@ -34,6 +41,42 @@
     slot.jobs=slot.jobs.filter(x=>x!==job);
     if(job.url)URL.revokeObjectURL(job.url);
     job.row.remove();
+    updateSend();
+  }
+  function previewPhoto(job,file){
+    if(job.url)URL.revokeObjectURL(job.url);
+    if(job.img)job.img.remove();
+    if(job.quality){job.quality.remove();job.quality=null;}
+    const img=element("img");job.img=img;
+    img.alt="پیش‌نمایش عکس انتخاب‌شده";
+    job.file=file;
+    job.name.textContent=file.name;
+    job.url=URL.createObjectURL(file);
+    job.state="checking";job.mark.className="";
+    job.mark.textContent="در حال بررسی خوانایی عکس…";
+    img.addEventListener("load",()=>{
+      if(job.img!==img)return;
+      let clearlyBlank=false;
+      try{
+        const canvas=document.createElement("canvas");
+        canvas.width=128;canvas.height=128;
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});
+        ctx.fillStyle="#fff";ctx.fillRect(0,0,128,128);ctx.drawImage(img,0,0,128,128);
+        clearlyBlank=window.NezamUploadImageCheck.isClearlyBlank(ctx.getImageData(0,0,128,128).data);
+      }catch(_){/* If local preview cannot be read, leave the file for office review. */}
+      job.state=clearlyBlank?"blank":"pending";
+      job.mark.textContent=clearlyBlank?"این عکس تقریباً یکدست و خالی است؛ عکس تازه بگیر یا عکس اصلی را برگردان.":"آمادهٔ ارسال";
+      if(clearlyBlank)job.mark.className="error";
+      if(Math.min(img.naturalWidth,img.naturalHeight)<650){
+        job.quality=element("small","عکس کم‌وضوح به نظر می‌رسد؛ قبل از ارسال خوانایی نوشته‌ها را بررسی کن.","error");
+        job.row.append(job.quality);
+      }
+      updateSend();
+    },{once:true});
+    img.addEventListener("error",()=>{if(job.img!==img)return;img.hidden=true;job.state="blank";
+      job.mark.textContent="این عکس باز نمی‌شود؛ یک عکس تازه یا فایل PDF انتخاب کن.";job.mark.className="error";updateSend();
+    },{once:true});
+    img.src=job.url;job.row.append(img);
     updateSend();
   }
   function addFiles(slot,items){
@@ -48,37 +91,28 @@
       }
       const pending=[...state.values()].reduce((n,s)=>n+s.jobs.filter(j=>j.state!=="done").length,0);
       if(receivedTotal+pending>=16){problems.push("تعداد فایل‌ها به سقف این درخواست رسیده است.");break;}
-      if(slot.jobs.some(j=>j.file.name===file.name&&j.file.size===file.size&&j.file.lastModified===file.lastModified))continue;
+      if(slot.jobs.some(j=>j.original.name===file.name&&j.original.size===file.size&&j.original.lastModified===file.lastModified))continue;
       const row=element("li",null,"file"), name=element("strong",file.name),mark=element("small","آمادهٔ ارسال");
-      const del=element("button","برداشتن فایل");del.type="button";
-      const job={file,row,mark,del,state:"pending",url:""};
+      const actions=element("div",null,"file-actions"), del=element("button","برداشتن فایل");del.type="button";
+      const job={file,original:file,row,name,mark,del,state:"pending",url:""};
       del.addEventListener("click",()=>removeJob(slot,job));
-      row.append(name,del,mark);
+      actions.append(del);row.append(name,actions,mark);
       if(/\.(jpe?g|png|webp)$/i.test(file.name)){
-        const img=element("img");img.alt="پیش‌نمایش عکس انتخاب‌شده";
-        job.url=URL.createObjectURL(file);
-        job.state="checking";
-        mark.textContent="در حال بررسی خوانایی عکس…";
-        img.addEventListener("load",()=>{
-          let clearlyBlank=false;
-          try{
-            const canvas=document.createElement("canvas");
-            canvas.width=128;canvas.height=128;
-            const ctx=canvas.getContext("2d",{willReadFrequently:true});
-            ctx.fillStyle="#fff";ctx.fillRect(0,0,128,128);ctx.drawImage(img,0,0,128,128);
-            clearlyBlank=window.NezamUploadImageCheck.isClearlyBlank(ctx.getImageData(0,0,128,128).data);
-          }catch(_){/* If local preview cannot be read, leave the file for office review. */}
-          job.state=clearlyBlank?"blank":"pending";
-          job.mark.textContent=clearlyBlank?"این عکس تقریباً یکدست و خالی است؛ عکس تازه بگیر.":"آمادهٔ ارسال";
-          if(clearlyBlank)job.mark.className="error";
-          updateSend();
-          if(Math.min(img.naturalWidth,img.naturalHeight)<650)
-            row.append(element("small","عکس کم‌وضوح به نظر می‌رسد؛ قبل از ارسال خوانایی نوشته‌ها را بررسی کن.","error"));
-        },{once:true});
-        img.addEventListener("error",()=>{img.hidden=true;job.state="blank";
-          job.mark.textContent="این عکس باز نمی‌شود؛ یک عکس تازه یا فایل PDF انتخاب کن.";job.mark.className="error";updateSend();
-        },{once:true});
-        img.src=job.url;row.append(img);
+        if(window.NezamPhotoEditor){
+          job.edit=element("button","ویرایش عکس");job.edit.type="button";
+          job.restore=element("button","بازگرداندن عکس اصلی");job.restore.type="button";
+          job.edit.addEventListener("click",()=>{
+            if(job.edit.disabled)return;
+            window.NezamPhotoEditor.open(job.original,blob=>{
+              if(!slot.jobs.includes(job)||busy||job.state==="done"||job.state==="error")return;
+              const basename=job.original.name.replace(/\.[^.]+$/,"");
+              previewPhoto(job,new File([blob],basename+"-edited.jpg",{type:"image/jpeg"}));
+            });
+          });
+          job.restore.addEventListener("click",()=>{if(!job.restore.disabled)previewPhoto(job,job.original);});
+          actions.prepend(job.edit,job.restore);
+        }
+        previewPhoto(job,file);
       }
       slot.jobs.push(job);slot.list.append(row);
     }

@@ -6,9 +6,10 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>ارسال مدارک | دفتر خدمات کشاورزی خفر ۶۳۶</title>
-<link rel="stylesheet" href="./applicant-upload.css?v=1">
+<link rel="stylesheet" href="./applicant-upload.css?v=2">
 <script src="./applicant-image-check.js?v=1" defer></script>
-<script src="./applicant-upload.js?v=2" defer></script>
+<script src="./applicant-photo-editor.js?v=1" defer></script>
+<script src="./applicant-upload.js?v=3" defer></script>
 </head>
 <body>
 <main>
@@ -25,7 +26,7 @@
   <section id="workspace" hidden aria-labelledby="list-title">
     <h2 id="list-title">فهرست مدارک</h2>
     <p id="deadline" class="hint"></p>
-    <div class="hint tip"><strong>برای عکس خوانا:</strong> مدرک را روی سطح صاف بگذار. هر چهار گوشه داخل عکس باشد و نوشته‌ها تار یا زیر انعکاس نور نباشند. عکس با کیفیت اصلی ارسال می‌شود.</div>
+    <div class="hint tip"><strong>برای عکس خوانا:</strong> مدرک را روی سطح صاف بگذار. هر چهار گوشه داخل عکس باشد و نوشته‌ها تار یا زیر انعکاس نور نباشند. اگر ویرایش نکنی، فایل اصلی ارسال می‌شود.</div>
     <p class="hint">هر فایل حداکثر ۱۰ مگابایت؛ JPG، PNG، WebP یا PDF. حداکثر ۴ فایل برای هر مدرک و ۱۶ فایل در کل.</p>
     <div id="slots"></div>
     <div class="sendbar">
@@ -35,5 +36,33 @@
     </div>
   </section>
 </main>
+<dialog id="photo-editor" aria-labelledby="photo-editor-title">
+  <h2 id="photo-editor-title">ویرایش عکس مدرک</h2>
+  <p class="hint">تنظیم‌ها روی یک کپی اعمال می‌شوند. تمام نوشته‌ها، مهرها و امضاها را داخل کادر نگه دار.</p>
+  <canvas id="photo-editor-preview" role="img" aria-label="پیش‌نمایش کادر نهایی"></canvas>
+  <p id="photo-editor-size" class="hint"></p>
+  <p id="photo-editor-status" role="status" aria-live="polite"></p>
+  <div class="editor-grid">
+    <label>برش از بالا <input data-edge="top" type="range" min="0" max="45" value="0" aria-label="برش از بالا"><output></output></label>
+    <label>برش از پایین <input data-edge="bottom" type="range" min="0" max="45" value="0" aria-label="برش از پایین"><output></output></label>
+    <label>برش از راست <input data-edge="right" type="range" min="0" max="45" value="0" aria-label="برش از راست"><output></output></label>
+    <label>برش از چپ <input data-edge="left" type="range" min="0" max="45" value="0" aria-label="برش از چپ"><output></output></label>
+  </div>
+  <div class="editor-tools">
+    <button id="photo-editor-rotate" type="button">چرخش ۹۰ درجه</button>
+    <button id="photo-editor-reset" type="button">از اول</button>
+    <label>حداکثر ضلع بلند
+      <select id="photo-editor-limit">
+        <option value="0">اندازهٔ اصلی (بدون کاهش)</option>
+        <option value="3000">۳۰۰۰ پیکسل</option><option value="2048">۲۰۴۸ پیکسل</option>
+        <option value="1600">۱۶۰۰ پیکسل</option><option value="1200">۱۲۰۰ پیکسل</option><option value="800">۸۰۰ پیکسل</option>
+      </select>
+    </label>
+  </div>
+  <div class="editor-actions">
+    <button id="photo-editor-apply" type="button">اعمال ویرایش</button>
+    <button id="photo-editor-cancel" type="button">لغو</button>
+  </div>
+</dialog>
 </body>
 </html>
