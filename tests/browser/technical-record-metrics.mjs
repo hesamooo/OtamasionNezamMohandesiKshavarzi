@@ -1,0 +1,71 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+try {
+  const page = await browser.newPage({serviceWorkers:'block'});
+  await page.route('**/*', async route => {
+    const u = new URL(route.request().url());
+    if(u.origin !== 'http://localhost:6360') return route.abort();
+    const name=u.pathname.slice(1)||'index.html';
+    if(!/^[\w.-]+$/.test(name)) return route.abort();
+    try {
+      await route.fulfill({body:await readFile(name),contentType:name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript':'text/css'});
+    } catch {await route.abort();}
+  });
+  let validation='';
+  page.on('dialog', async d=>{ if(d.type()==='alert') validation=d.message(); await d.accept(); });
+  await page.goto('http://localhost:6360');
+  const click=sel=>page.locator(sel).first().evaluate(e=>e.click());
+  const field=(id,value)=>page.locator('#'+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));},value);
+  const rows=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nezam636_unified_cases')||'[]'));
+  const save='button[onclick="saveActiveCaseChanges(false)"]';
+  await click('#nav-btn-cases');
+  await click('[data-cc-new="GREENHOUSE_MUSHROOM"]');
+  await field('c-name','متقاضی ساختگی گلخانه');
+  await field('c-nid','1234567890');
+  await field('c-project','عنوان اختصاصی آزمایش');
+  await field('c-count','1000');
+  assert.equal(await page.locator('#c-project').inputValue(),'عنوان اختصاصی آزمایش');
+  await field('c-actual-land','۱۰۰۰');
+  await field('c-actual-footprint','۱۲۰۰');
+  await field('c-actual-water','۰٫۷');
+  await click(save);
+  assert.match(validation,/مساحت/);
+  assert.equal((await rows()).length,0);
+  await field('c-actual-footprint','۶۰۰');
+  await click(save);
+  assert.match(validation,/واحد/);
+  assert.equal((await rows()).length,0);
+  await field('c-actual-water-unit','lps');
+  await click(save);
+  let saved=(await rows())[0];
+  assert.equal(saved.project,'عنوان اختصاصی آزمایش');
+  assert.deepEqual(saved.technicalFacts,{land:1000,footprint:600,water:0.7,waterUnit:'lps'});
+  assert.notEqual(saved.water,'۰٫۷');
+  await click('[data-cc-step="sub-guide"]');
+  await page.locator('#nrc-actual-facts').waitFor({state:'visible'});
+  assert.match(await page.locator('#nrc-actual-facts').innerText(),/۱۰۰۰ مترمربع.*۶۰۰ مترمربع.*۶۰٪.*۰٫۷ لیتر بر ثانیه/);
+  await page.reload();
+  await page.locator('#global-case-selector').selectOption(saved.id);
+  await click('#nav-btn-cases');
+  await click('[data-cc-step="sub-info"]');
+  assert.equal(await page.locator('#c-actual-water').inputValue(),'۰٫۷');
+  assert.equal(await page.locator('#c-actual-water-unit').inputValue(),'lps');
+  await click('[data-cc-new="LIVESTOCK_POULTRY_FISHERIES"]');
+  assert.equal(await page.locator('#c-actual-land').inputValue(),'');
+  await field('c-name','متقاضی ساختگی دامداری');
+  await field('c-nid','2345678901');
+  await field('c-count','80');
+  await field('c-actual-land','1900');
+  await field('c-actual-footprint','350');
+  await field('c-actual-water','1800');
+  await field('c-actual-water-unit','lpd');
+  await click(save);
+  saved=(await rows())[0];
+  assert.deepEqual(saved.technicalFacts,{land:1900,footprint:350,water:1800,waterUnit:'lpd'});
+  await click('[data-cc-step="sub-guide"]');
+  assert.match(await page.locator('#nrc-actual-facts').innerText(),/۱۸۰۰ لیتر در شبانه‌روز/);
+  console.log('Case form → validation → save → permit guide → reopen; greenhouse and livestock verified');
+} finally { await browser.close(); }
