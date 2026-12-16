@@ -89,6 +89,28 @@ try {
     for(let i=0;i<inputs.length;i++)await fields().nth(i).fill(inputs[i]);
     await run();assert.match(await result(),needle);
   }
+  const capacityResult=()=>page.locator('#capacity-results').innerText();
+  await select('kind','livestock');
+  await page.locator('#capacity-profile').selectOption('sheep_high:ewe');
+  await page.locator('#capacity-count').fill('۲۰۰');
+  assert.match(await capacityResult(),/۲۰۰ × ۱۰ = ۲٬۰۰۰/);
+  assert.match(await capacityResult(),/۲۰۰ × ۲٫۳ = ۴۶۰/);
+  assert.match(await capacityResult(),/زمین در جدول[^\n]*۱٬۱۰۰/);
+  await select('kind','poultry');
+  assert.equal(await page.locator('#capacity-count').inputValue(),'');
+  await page.locator('#capacity-profile').selectOption('ross35');
+  await page.locator('#capacity-count').fill('۱۰۰۰');
+  await page.locator('#capacity-house').selectOption('hot');
+  assert.match(await capacityResult(),/۲٬۲۹۶ ÷ ۱۶ = ۱۴۳٫۵/);
+  await page.locator('#capacity-rate-land').fill('۰٫۴');
+  assert.match(await capacityResult(),/زمین برآوردی[^\n]*۴۰۰/);
+  await select('kind','bee');
+  await page.locator('#capacity-profile').selectOption('khafr');
+  await page.locator('#capacity-count').fill('۱۰۰');
+  assert.match(await capacityResult(),/۳۲۰٬۶۱۰ ÷ ۳۶٬۷۵۳/);
+  assert.match(await page.locator('#capacity-sources').innerText(),/ردیف خفر/);
+  await select('kind','fish');
+  assert.equal(await page.locator('#capacity-quick').isVisible(),false);
   await use('#nav-btn-cases');
   await use('[data-cc-new="GREENHOUSE_MUSHROOM"]');
   await page.locator('#c-actual-land').fill('۱۰۰۰');

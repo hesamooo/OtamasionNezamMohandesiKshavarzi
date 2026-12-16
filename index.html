@@ -3049,6 +3049,22 @@
                   </section>
                   <button id="technical474-quick-reset" type="button" class="btn btn-sm btn-outline-secondary mt-2">پاک‌کردن محاسبهٔ سریع</button>
                 </section>
+                <section id="capacity-quick" class="border border-success rounded p-3 mt-3" aria-labelledby="capacity-quick-title" hidden>
+                  <h3 id="capacity-quick-title" class="fs-6 fw-bold">محاسبهٔ سریع از ظرفیت</h3>
+                  <div class="row g-2">
+                    <label class="col-md-6 small fw-bold">۱. نوع واحد یا مرجع برآورد
+                      <select id="capacity-profile" class="form-select form-select-sm"></select>
+                    </label>
+                    <label class="col-md-6 small fw-bold"><span id="capacity-count-label">۲. ظرفیت طرح</span>
+                      <input id="capacity-count" class="form-control form-control-sm" inputmode="numeric" type="text" dir="ltr">
+                    </label>
+                  </div>
+                  <div id="capacity-assumptions" class="row g-2 mt-1 small"></div>
+                  <p id="capacity-status" class="small mt-2 mb-1" role="status"></p>
+                  <ol id="capacity-results" class="small mb-2"></ol>
+                  <div id="capacity-sources" class="small"></div>
+                  <p class="small text-muted mb-0">برآوردها وارد پرونده نمی‌شوند. مساحت سالن یا جایگاه با کل زمین فرق دارد؛ نرخ آب مصرفی هم دبی یا حقابه نیست.</p>
+                </section>
                 <h3 class="fs-6 fw-bold mt-3">معادلات و محاسبات تخصصی</h3>
                 <div class="border rounded p-2 mt-2">
                   <p id="technical474-progress" class="small text-muted mb-1"></p>
@@ -3220,8 +3236,9 @@
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=technical-desk-1"></script>
-  <script src="./nezam-regulatory-case.js?v=technical-ai-1"></script>
-  <script defer src="./nezam-technical-474.js?v=technical-desk-2"></script>
+  <script src="./nezam-regulatory-case.js?v=capacity-workbench-1"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-3"></script>
+  <script defer src="./nezam-capacity-quick.js?v=capacity-desk-1"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>

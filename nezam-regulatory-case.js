@@ -1946,6 +1946,20 @@
   }
 
   window.NezamRegulatoryRules = {
+    capacityReferenceRows: function () {
+      var rows = [];
+      ['sheep_high', 'lamb', 'goat', 'cow', 'calf', 'camel', 'poultry_broiler'].forEach(function (key) {
+        var item = LEGAL_COEFFICIENTS[key];
+        function push(id, r) {
+          rows.push({id:id, label:r.row || 'مرغ گوشتی صنعتی', water:r.water, roof:r.roof, open:r.open,
+            minLand:r.minLand, minCount:r.minCount, source:r.row ?
+              'جدول اطلاعات تخصصی جهت پرورش دام، ۱۳۹۶/۴/۳۱، ص ۲، ردیف «' + r.row + '»' : r.source});
+        }
+        if (item.variants) Object.keys(item.variants).forEach(function (v) { push(key + ':' + v, item.variants[v]); });
+        else push(key,item);
+      });
+      return rows;
+    },
     technicalReviewContext: function () {
       var c = formCase();
       if (!c || !c.id) return null;
