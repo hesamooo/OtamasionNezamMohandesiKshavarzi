@@ -89,3 +89,16 @@ test('0.7 is never accepted as daily use without a declared unit or used as a da
   const c=quickGreenhouse('۱۰۰۰',{cropShare:'۱۰۰',waterRate:'۰٫۷',waterUnit:'daily-area'});
   assert.equal(c.flow,null); assert.equal(c.daily,420);
 });
+
+test('office land scenario distinguishes crop area from roof and flow from volume over time',()=>{
+  const {quickGreenhouse}=env.NezamTechnical474;
+  const q=quickGreenhouse('۲۰۰۰',{cover:'۷۰',cropShare:'۶۰',cropBasis:'land',waterRate:'۰٫۷',waterUnit:'flow-total',hours:'۸'});
+  assert.equal(q.footprint,1400);
+  assert.equal(q.crop,1200);
+  near(q.flow,.7); near(q.hourlyM3,2.52); near(q.operatingM3,20.16);
+  assert.equal(q.daily,null);
+  assert.equal(quickGreenhouse(2000,{waterRate:.7,waterUnit:'flow-total'}).operatingM3,null);
+  assert.throws(()=>quickGreenhouse(2000,{cover:50,cropShare:60,cropBasis:'land'}),/سازه/);
+  assert.throws(()=>quickGreenhouse(2000,{waterRate:.7,waterUnit:'flow-total',hours:25}),/ساعت/);
+  assert.equal(quickGreenhouse(2000,{cropShare:60,cropBasis:'land',waterRate:3,waterUnit:'daily-area',hours:8}).hourlyM3,null);
+});

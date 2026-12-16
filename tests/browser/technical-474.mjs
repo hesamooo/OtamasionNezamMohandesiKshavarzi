@@ -57,7 +57,17 @@ try {
   assert.equal(await water(),'');
   await supplied.fill('۰٫۷');
   assert.match(await water(),/۰٫۷ لیتر بر ثانیه/);
+  assert.match(await water(),/۰٫۷ × ۳٫۶ = ۲٫۵۲ مترمکعب در ساعت/);
+  const hours=page.locator('#technical474-quick-hours');
+  await hours.fill('۸');
+  assert.match(await water(),/۰٫۷ × ۸ × ۳٫۶ = ۲۰٫۱۶ مترمکعب در روز/);
+  await use('#technical474-crop-land60');
+  assert.match(await quick(),/از کل زمین[^\n]*۱٬۰۰۰ × ۶۰ ÷ ۱۰۰ = ۶۰۰/);
+  await page.locator('#technical474-quick-crop-basis').selectOption('footprint');
+  await page.locator('#technical474-quick-crop').fill('۸۰');
   await unit.selectOption('daily-area');
+  assert.equal(await hours.isVisible(),false);
+  assert.equal(await hours.inputValue(),'');
   assert.equal(await supplied.inputValue(),'');
   assert.equal(await water(),'');
   await supplied.fill('۳٫۵');
