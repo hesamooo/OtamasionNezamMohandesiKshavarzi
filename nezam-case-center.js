@@ -295,9 +295,9 @@
     if (rows[0]) heading('cc3-info-identity', rows[0], '۱. نوع فعالیت و مشخصات هویتی', 'گروه تخصصی، نوع فعالیت، نوع شخصیت و اطلاعات شناسایی متقاضی را ثبت کنید.');
     var legal = byId('c-legal-extra-fields');
     if (legal) heading('cc3-info-legal', legal, '۲. اطلاعات ثبتی شرکت یا سازمان', 'این بخش برای اشخاص حقوقی و سازمان‌ها تکمیل می‌شود.');
-    var count = byId('c-count');
-    var technical = count && count.closest ? count.closest('.row') : null;
-    if (technical) heading('cc3-info-technical', technical, '۳. مشخصات فنی و محل اجرای طرح', 'ظرفیت، عنوان رسمی طرح، مساحت، نیاز آبی، پلاک ثبتی و محل اجرا را کنترل کنید.');
+    var calculator = byId('case-technical-calculator');
+    var technical = calculator && calculator.closest ? calculator.closest('.row') : null;
+    if (technical) heading('cc3-info-technical', technical, '۳. مشخصات فنی و محل اجرای طرح', 'نوع فعالیت و یک مبنای اصلی کافی است؛ نتیجهٔ مستند جدا از اطلاعات واقعی نمایش داده می‌شود.');
     var points = byId('case-segmented-points-tbody');
     var coordinates = points && points.closest ? points.closest('.row') : null;
     if (coordinates) heading('cc3-info-coordinates', coordinates, '۴. مختصات و موقعیت زمین', 'نقاط UTM یا مختصات جغرافیایی را وارد کنید؛ اطلاعات نقشه باید با محل واقعی تطبیق داشته باشد.');
