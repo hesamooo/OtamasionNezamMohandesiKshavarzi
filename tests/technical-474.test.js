@@ -57,11 +57,11 @@ test('quick greenhouse: one land value computes footprint and remainder, with no
   assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{cover:'50'}).footprint,500);
 });
 test('quick greenhouse: explicit plan inputs are chained and never treat footprint as cultivated area',()=>{
-  const q=env.NezamTechnical474.quickGreenhouse('۱۰۰۰',{cropShare:'۸۰',waterRate:'۳٫۵',days:'۱۲۰'});
+  const q=env.NezamTechnical474.quickGreenhouse('۱۰۰۰',{cropShare:'۸۰',waterRate:'۳٫۵',waterUnit:'daily-area',days:'۱۲۰'});
   assert.equal(q.crop,480); assert.equal(q.daily,1680); assert.equal(q.total,201600);
-  assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{waterRate:'3.5'}).daily,null);
+  assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{waterRate:'3.5',waterUnit:'daily-area'}).daily,null);
   assert.equal(env.NezamTechnical474.quickGreenhouse('1000',{cropShare:'80',days:'120'}).total,null);
-  assert.throws(()=>env.NezamTechnical474.quickGreenhouse('1000',{cropShare:'80',waterRate:'3.5',days:'1.5'}),/روز/);
+  assert.throws(()=>env.NezamTechnical474.quickGreenhouse('1000',{cropShare:'80',waterRate:'3.5',waterUnit:'daily-area',days:'1.5'}),/روز/);
 });
 
 test('guided crop water distinguishes a sourced peak from the locally weighted average',()=>{
@@ -74,4 +74,18 @@ test('guided crop water distinguishes a sourced peak from the locally weighted a
   near(local.litres,73920); near(local.daily,1848);
   assert.equal(local.stages.length,2);
   assert.throws(()=>cropIrrigation({crop:'tomato',basis:600,mode:'cycle',phases:''}),/مرحله/);
+});
+
+test('0.7 is never accepted as daily use without a declared unit or used as a daily rate when a flow unit is chosen',()=>{
+  const {quickGreenhouse}=env.NezamTechnical474;
+  assert.throws(()=>quickGreenhouse('۱۰۰۰',{cropShare:'۱۰۰',waterRate:'۰٫۷'}),/واحد/);
+  const a=quickGreenhouse('۱۰۰۰',{waterRate:'۰٫۷',waterUnit:'flow-ha',days:'۱۲۰'});
+  near(a.flow,.042);
+  assert.equal(a.crop,null); assert.equal(a.daily,null); assert.equal(a.total,null);
+  const b=quickGreenhouse('۱۰۰۰',{cropShare:'۸۰',waterRate:'۰٫۷',waterUnit:'flow-total'});
+  near(b.flow,.7); assert.equal(b.daily,null); assert.equal(b.total,null);
+  const perThousand=quickGreenhouse('۱۰۰۰',{cropShare:'۸۰',waterRate:'۰٫۷',waterUnit:'flow-1000'});
+  near(perThousand.flow,.42);
+  const c=quickGreenhouse('۱۰۰۰',{cropShare:'۱۰۰',waterRate:'۰٫۷',waterUnit:'daily-area'});
+  assert.equal(c.flow,null); assert.equal(c.daily,420);
 });

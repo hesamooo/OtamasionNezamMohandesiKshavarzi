@@ -3024,7 +3024,7 @@
                     <label class="small mt-2">گام ۴: روش برآورد آب
                       <select id="technical474-crop-mode" class="form-select form-select-sm">
                         <option value="cycle">میانگین دوره از مراحل کشت</option>
-                        <option value="measured">میانگین از نرخ معتبر همین طرح</option>
+                        <option value="measured">نرخ مصرف یا دبی از سند همین طرح</option>
                         <option value="reference" disabled>مقایسهٔ اوجِ مرجع (فقط محصولات دارای نرخ)</option>
                       </select>
                     </label>
@@ -3035,12 +3035,23 @@
                     </div>
                     <div id="technical474-crop-measured-box" class="small mt-2" hidden>
                       <div class="row g-2">
-                        <label class="col-md-8">نرخ معتبر آب آبیاری (لیتر در روز بر مترمربع زیر کشت)
-                          <input id="technical474-quick-rate" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                        <label class="col-md-6">واحد و مبنا، عیناً مطابق سند
+                          <select id="technical474-quick-water-unit" class="form-select form-select-sm">
+                            <option value="">انتخاب واحد و مبنا (الزامی)</option>
+                            <option value="daily-area">مصرف: لیتر در روز به‌ازای مترمربع زیر کشت</option>
+                            <option value="flow-total">دبی کل: لیتر بر ثانیه برای کل طرح</option>
+                            <option value="flow-ha">دبی: لیتر بر ثانیه به‌ازای هر هکتار سازه</option>
+                            <option value="flow-1000">دبی: لیتر بر ثانیه به‌ازای هر ۱٬۰۰۰ مترمربع سازه</option>
+                          </select>
                         </label>
-                        <label class="col-md-4">طول دورهٔ کشت (روز؛ اختیاری)
-                          <input id="technical474-quick-days" class="form-control form-control-sm" type="text" inputmode="numeric" dir="ltr">
+                        <label class="col-md-3">عدد ثبت‌شده در سند
+                          <input id="technical474-quick-rate" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr" disabled>
                         </label>
+                        <div id="technical474-quick-days-wrap" class="col-md-3" hidden>
+                          <label>طول دورهٔ کشت (روز؛ اختیاری)
+                            <input id="technical474-quick-days" class="form-control form-control-sm" type="text" inputmode="numeric" dir="ltr">
+                          </label>
+                        </div>
                       </div>
                     </div>
                     <p id="technical474-crop-hint" class="small mt-2 mb-1" role="status"></p>
@@ -3237,7 +3248,7 @@
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=technical-desk-1"></script>
   <script src="./nezam-regulatory-case.js?v=capacity-workbench-1"></script>
-  <script defer src="./nezam-technical-474.js?v=technical-desk-3"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-4"></script>
   <script defer src="./nezam-capacity-quick.js?v=capacity-desk-1"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
