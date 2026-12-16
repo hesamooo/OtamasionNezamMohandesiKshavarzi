@@ -109,6 +109,81 @@
     var text = n.toLocaleString('en-US', { maximumFractionDigits: digits == null ? 2 : digits });
     return fa(text.replace(/,/g, '،'));
   }
+  // Technical facts are measured/operator-entered. Never read them from estimate fields.
+  var ACTUAL_WATER_UNITS = {lps:'لیتر بر ثانیه', lpd:'لیتر در شبانه‌روز', m3d:'مترمکعب در شبانه‌روز'};
+  function strictPositive(value, label) {
+    if (value == null || String(value).trim() === '') return null;
+    var raw = enDigits(value).trim();
+    if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?$/.test(raw)) {
+      throw new Error(label + ' باید یک عدد مثبت باشد.');
+    }
+    var number = Number(raw.replace(/,/g, ''));
+    if (!Number.isFinite(number) || number <= 0) throw new Error(label + ' باید یک عدد مثبت باشد.');
+    return number;
+  }
+  function parseTechnicalFacts(raw) {
+    raw = raw || {};
+    var land = strictPositive(raw.land, 'مساحت واقعی زمین');
+    var footprint = strictPositive(raw.footprint, 'مساحت واقعی سطح اشغال سازه');
+    var water = strictPositive(raw.water, 'نیاز آبی واقعی طرح');
+    if (land != null && footprint != null && footprint > land) {
+      throw new Error('مساحت سطح اشغال سازه نمی‌تواند از مساحت زمین بیشتر باشد.');
+    }
+    if (water != null && !Object.prototype.hasOwnProperty.call(ACTUAL_WATER_UNITS, raw.waterUnit)) {
+      throw new Error('واحد نیاز آبی را صریح انتخاب کنید.');
+    }
+    return {land:land, footprint:footprint, water:water, waterUnit:water == null ? '' : raw.waterUnit};
+  }
+  function readTechnicalFacts(c) {
+    c = c || {};
+    try {
+      if (c.technicalFacts && typeof c.technicalFacts === 'object') return parseTechnicalFacts(c.technicalFacts);
+      var fields = Array.isArray(c.customFields) ? c.customFields : [];
+      function unique(label, pattern) {
+        var rows = fields.filter(function (row) { return row && row.label === label; });
+        var match = rows.length === 1 && enDigits(rows[0].value).trim().match(pattern);
+        return match ? match[1] : '';
+      }
+      var land = unique('مساحت واقعی کل زمین (مترمربع)', /^([0-9,.]+)(?: مترمربع)?$/);
+      var footprint = unique('مساحت واقعی سازه گلخانه (مترمربع)', /^([0-9,.]+)(?: مترمربع \(.*\))?$/);
+      var flow = unique('نیاز آبی طرح براساس مساحت سازه (لیتر بر ثانیه)', /^([0-9,.]+)(?: لیتر بر ثانیه(?: برای .*)?)?$/);
+      return parseTechnicalFacts({land:land, footprint:footprint, water:flow, waterUnit:flow ? 'lps' : ''});
+    } catch (_) { return parseTechnicalFacts({}); }
+  }
+  function factNumber(value) {
+    return fa(String(value).replace('.', '٫'));
+  }
+  function technicalFactsSummary(facts) {
+    var result = [];
+    if (facts.land != null) result.push('مساحت واقعی زمین: ' + factNumber(facts.land) + ' مترمربع');
+    if (facts.footprint != null) {
+      result.push('سطح اشغال واقعی سازه: ' + factNumber(facts.footprint) + ' مترمربع' +
+        (facts.land != null ? ' (' + fmt(100 * facts.footprint / facts.land, 2).replace('.', '٫') + '٪ زمین)' : ''));
+    }
+    if (facts.water != null) result.push('نیاز آبی ثبت‌شده طرح: ' + factNumber(facts.water) + ' ' + ACTUAL_WATER_UNITS[facts.waterUnit]);
+    return result.length ? result.join(' | ') : 'هنوز عدد واقعی برای زمین، سازه یا آب ثبت نشده است.';
+  }
+  function recordedTechnicalFactsHtml(c) {
+    return '<div class="notice"><b>مشخصات واقعی ثبت‌شده پرونده (نه تأیید مرجع):</b> ' +
+      esc(technicalFactsSummary(readTechnicalFacts(c))) + '</div>';
+  }
+  var ACTUAL_CASE_FIELDS = {land:'c-actual-land',footprint:'c-actual-footprint',water:'c-actual-water',waterUnit:'c-actual-water-unit'};
+  window.NezamTechnicalFacts = {parse:parseTechnicalFacts, read:readTechnicalFacts, summary:technicalFactsSummary};
+  window.readNezamTechnicalFactsIntoForm = function (c) {
+    var values = readTechnicalFacts(c);
+    Object.keys(ACTUAL_CASE_FIELDS).forEach(function (key) {
+      var field = byId(ACTUAL_CASE_FIELDS[key]);
+      if (field) field.value = values[key] == null ? '' : key === 'waterUnit' ? values[key] : factNumber(values[key]);
+    });
+  };
+  window.collectNezamTechnicalFactsFromForm = function () {
+    if (!byId(ACTUAL_CASE_FIELDS.land)) return null;
+    var raw = {};
+    Object.keys(ACTUAL_CASE_FIELDS).forEach(function (key) {
+      raw[key] = (byId(ACTUAL_CASE_FIELDS[key]) || {}).value;
+    });
+    return parseTechnicalFacts(raw);
+  };
   function getCase() {
     return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null;
   }
@@ -359,9 +434,9 @@
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
       '</div><div class="nrc-status" id="nrc-project-status"></div>' +
       '<div class="nrc-note" id="nrc-existing-operation-hint" hidden></div></div>' +
-      '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی محاسبه‌شده طرح</h4>' +
+      '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی و برآورد طرح</h4><div class="nrc-note" id="nrc-actual-facts"></div><p class="nrc-note">جدول زیر برآورد است، نه اندازه‌گیری، حقابه یا تأییدیه.</p>' +
       '<div class="nrc-metrics" id="nrc-metrics"></div>' +
-      '<div class="nrc-actions"><button type="button" class="nrc-btn" id="nrc-apply-metrics">درج ارقام در مشخصات اصلی پرونده</button></div>' +
+      '<div class="nrc-actions"><button type="button" class="nrc-btn" id="nrc-apply-metrics">انتقال برآورد به بخش برآورد پرونده</button></div>' +
       '<div class="nrc-status" id="nrc-forage-result"></div>' +
       '<div class="nrc-note" id="nrc-metric-basis"></div>' +
       '</div>' +
@@ -471,6 +546,7 @@
 
   function renderTechnical(c) {
     if (!byId('nrc-metrics')) return;
+    if (byId('nrc-actual-facts')) byId('nrc-actual-facts').innerHTML = recordedTechnicalFactsHtml(c);
     var activity = getActivity(c);
     var capacity = getCapacity(c);
     var spec = activity.spec || {};
@@ -1266,7 +1342,8 @@
       tableRow('ظرفیت / مقدار طرح', fmt(metrics.capacity, 2) + ' ' + (activity.unit || 'واحد')) +
       tableRow('محل اجرای طرح', c.loc || '—') + tableRow('پلاک / مشخصات زمین', c.landParcel || '—') +
       tableRow('تاریخ تهیه فرم', generatedAt) + '</table>' +
-      '<h2>۲. مشخصات فنی و برآورد منابع موردنیاز</h2><table class="metric"><thead><tr><th>مساحت زمین/عرصه طرح</th><th>نیاز آب</th><th>مساحت مسقف</th><th>مساحت غیرمسقف</th></tr></thead><tbody><tr>' +
+      '<h2>۲. مشخصات فنی و برآورد منابع موردنیاز</h2>' + recordedTechnicalFactsHtml(c) +
+      '<p>جدول زیر صرفاً برآورد سامانه است و به معنای تأیید شرایط محل یا حقابه نیست.</p><table class="metric"><thead><tr><th>مساحت زمین/عرصه طرح</th><th>نیاز آب</th><th>مساحت مسقف</th><th>مساحت غیرمسقف</th></tr></thead><tbody><tr>' +
       '<td>' + fmt(values.land, 2) + ' مترمربع</td><td>' + fmt(values.water, 2) + ' لیتر/شبانه‌روز</td><td>' + fmt(values.covered, 2) + ' مترمربع</td><td>' + fmt(values.open, 2) + ' مترمربع</td></tr></tbody></table>' +
       '<div class="notice"><b>مبنای جداگانه هر شاخص:</b> ' + esc(metricBasis) + '<br>' +
       '<b>زمین زراعی علوفه:</b> ' + esc(forageAreaText) + '. ' + esc(forageText) + '<br>' +
@@ -1333,7 +1410,6 @@
     c.land = land;
     c.water = water;
     c.subarea = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
-    c.project = activity.title;
     c.cap = fa(metrics.capacity) + ' ' + (activity.unit || 'واحد');
     var state = guideState(c);
     state.metricSignature = metrics.signature;
@@ -1346,7 +1422,7 @@
     if (typeof window.syncAllDataToDrive === 'function') {
       try { cloudSaved = await window.syncAllDataToDrive(false); } catch (e) { console.warn('Metrics sync failed:', e); }
     }
-    setStatus('ارقام مساحت زمین، آب، مسقف و غیرمسقف در مشخصات پرونده درج شد.' +
+    setStatus('برآورد مساحت، آب، مسقف و غیرمسقف منتقل شد؛ اعداد واقعی تغییر نکرد.' +
       (localSaved ? ' ذخیره محلی انجام شد.' : ' ذخیره محلی نیازمند بررسی است.') +
       (cloudSaved ? ' نسخه اصلی Drive نیز همگام‌سازی شد.' : ' همگام‌سازی Drive تأیید نشد.'), false);
   }

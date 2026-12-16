@@ -1026,7 +1026,9 @@ function loadActiveCaseIntoForm() {
   if (document.getElementById("c-rep-name")) document.getElementById("c-rep-name").value = c.repName || "";
   document.getElementById("c-issue-date").value = toFa(c.issueDate || todayShamsi());
   document.getElementById("c-exp-date").value = toFa(c.expDate || "");
-  document.getElementById("c-project").value = c.project || "";
+  var loadedProject = document.getElementById("c-project");
+  loadedProject.value = c.project || "";
+  if (loadedProject.dataset) loadedProject.dataset.autoTitle = loadedProject.value === sp.title ? loadedProject.value : "";
   document.getElementById("c-cap").value = toFa(c.cap || "");
   document.getElementById("c-land").value = toFa(c.land || "");
   var parcelInput = document.getElementById("c-land-parcel");
@@ -1041,6 +1043,7 @@ function loadActiveCaseIntoForm() {
   }
 
   renderCustomFieldsSummary();
+  if (typeof window.readNezamTechnicalFactsIntoForm === "function") window.readNezamTechnicalFactsIntoForm(c);
   if (typeof window.renderNezamRegulatoryCasePanel === "function") window.renderNezamRegulatoryCasePanel(c);
 }
 
@@ -1066,10 +1069,18 @@ function recalcCaseSpecsFromHeadcount() {
   var waterField = document.getElementById("c-water");
   var subareaField = document.getElementById("c-subarea");
   var calculationNote = document.getElementById("case-auto-calculation-note");
+  function applyDefaultTitle(title) {
+    if (!projectField) return;
+    var lastAuto = projectField.dataset && projectField.dataset.autoTitle;
+    if (!projectField.value.trim() || (lastAuto && projectField.value === lastAuto)) {
+      projectField.value = title;
+      if (projectField.dataset) projectField.dataset.autoTitle = title;
+    }
+  }
 
   // اگر موتور تخصصی آماده نباشد، از ضرایب ساده‌ترِ جایگزین استفاده نکن؛ از ثبت عدد گمراه‌کننده جلوگیری کن.
   if (!calculation || !calculation.values) {
-    if (projectField) projectField.value = spec.title || "";
+    applyDefaultTitle(spec.title || "");
     if (capField) capField.value = count > 0 ? (toFa(count) + " " + (spec.unit || "واحد")) : "";
     if (landField) landField.value = "";
     if (waterField) waterField.value = "";
@@ -1087,7 +1098,7 @@ function recalcCaseSpecsFromHeadcount() {
   var unit = calculation.unit || spec.unit || "واحد";
   var metrics = calculation.values || {};
 
-  if (projectField) projectField.value = calculation.title || spec.title || "";
+  applyDefaultTitle(calculation.title || spec.title || "");
   if (capField) capField.value = count > 0 ? (toFa(count) + " " + unit) : "";
   if (landField) landField.value = count > 0 ? displayNumber(metrics.land) : "";
   if (waterField) waterField.value = count > 0 ? displayNumber(metrics.water) : "";
@@ -1263,6 +1274,19 @@ function saveActiveCaseChanges(goToLetters) {
     }
   }
 
+  if (document.getElementById("c-actual-land")) {
+    if (typeof window.collectNezamTechnicalFactsFromForm !== "function") {
+      alert("بخش اعتبارسنجی مشخصات واقعی بارگذاری نشده است. صفحه را دوباره باز کنید.");
+      return;
+    }
+    try {
+      var technicalFacts = window.collectNezamTechnicalFactsFromForm();
+      if (technicalFacts) c.technicalFacts = technicalFacts;
+    } catch (error) {
+      alert(error.message);
+      return;
+    }
+  }
   c.entityType = (document.getElementById("c-entity-type") || {}).value || "INDIVIDUAL";
   c.mainGroup = (document.getElementById("c-main-group") || {}).value || "GREENHOUSE_MUSHROOM";
   c.actType = document.getElementById("c-act-type").value;
@@ -1322,6 +1346,7 @@ function saveActiveCaseChanges(goToLetters) {
     setCaseControlHidden("cancel-case-draft", true);
     refreshAllViews();
   } else if (saveAllDB() === false) return false;
+  if (typeof window.updateNezamRegulatoryCaseEstimate === "function") window.updateNezamRegulatoryCaseEstimate();
   if (typeof syncLetterEditorWithActiveCase === "function") syncLetterEditorWithActiveCase();
 
   if (goToLetters) {
