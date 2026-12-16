@@ -95,43 +95,40 @@
     select.onchange = function () {
       var current = formCase();
       if (!current) return;
-      guideState(current).livestockRow = select.value;
       window.recalcCaseSpecsFromHeadcount();
     };
   }
 
   function metricDetails(result) {
-    var law = result.law || {}, manual = result.overrides;
-    var source = law.row ? 'جدول اطلاعات تخصصی جهت پرورش دام، ۱۳۹۶/۴/۳۱، صفحهٔ ۲ فایل، ردیف «' + law.row + '»' : law.source;
-    var note = source || '';
+    var law = result.law || {}, notes = [], basis = {};
+    if (law.row) notes.push('جدول اطلاعات تخصصی جهت پرورش دام، ۱۳۹۶/۴/۳۱، صفحهٔ ۲، ردیف «' + law.row + '»');
+    else if (law.source) notes.push(law.source);
     if (law.minCount) {
-      note += '، حداقل ظرفیت در جدول ' + fmt(law.minCount) + ' رأس';
-      if (result.capacity > 0 && result.capacity < law.minCount) note += ' (ظرفیت واردشده کمتر است)';
-      if (result.capacity % 1) note += '، تعداد رأس را به صورت عدد صحیح وارد کنید';
-      if (law.minLand) note += '، حداقل زمین در جدول ' + fmt(law.minLand) + ' مترمربع';
-      if (result.activity.key === 'calf') note += '. پاورقی جدول دربارهٔ محدودیت احداث واحد جدید است. سیاست سال جاری را استعلام کنید';
-    } else if (law.variants) {
-      note += ' برای استفاده از جدول سال ۱۳۹۶ ردیف متناسب را در مشخصات پرونده انتخاب کنید.';
+      notes.push('حداقل ظرفیت در جدول: ' + fmt(law.minCount) + ' رأس');
+      if (result.capacity > 0 && result.capacity < law.minCount) notes.push('ظرفیت واردشده کمتر از حداقل همین جدول است');
     }
-    if (result.activity.key.indexOf('greenhouse_') === 0 && result.capacity > 0 && result.capacity < 300) {
-      note = 'اگر سطح سازه کمتر از ۳۰۰ مترمربع است، محل سکونت، نقشهٔ تیپ و نوع تسهیلات را برای تشخیص مسیر کوچک‌مقیاس بررسی کنید. دستورالعمل گلخانه‌های کوچک‌مقیاس داخل محدوده، صفحات ۹ تا ۱۱ فایل.';
+    if (law.minLand && result.facts.land != null && result.facts.land < law.minLand) {
+      notes.push('زمین واردشده کمتر از حداقل همین جدول است');
     }
-    if (note) note += ' | اعتبار فعلی ضابطه با مرجع صدور بررسی شود.';
-    function basis(key, coefficient) {
-      if (manual[key] != null && manual[key] !== '') return 'مقدار ثبت‌شده در راهنما';
-      if (key === 'land') return law.minLand ? 'بیشترِ کف جدول و برآورد سرانهٔ داخلی' : 'برآورد داخلی';
-      if (coefficient == null) return 'برآورد داخلی';
-      return 'طبق منبع، ' + fmt(coefficient) + (key === 'water' ? ' لیتر در روز' : ' مترمربع') + ' برای هر ' + (result.activity.unit || 'واحد');
+    if (law.variants) notes.push('ردیف متناسب با نوع دام را انتخاب کنید');
+    if (result.activity.key.indexOf('greenhouse_') === 0 && result.facts.footprint != null && result.facts.footprint < 300) {
+      notes.push('سطح سازه کمتر از ۳۰۰ مترمربع است؛ شمول مسیر کوچک‌مقیاس جداگانه بررسی شود');
     }
-    return {
-      reference: note.trim(), minimumLand: law.minLand || Number(result.activity.spec.minL || 0),
-      basis: { land: basis('land'), water: basis('water', law.water), covered: basis('covered', law.roof), open: basis('open', law.open) }
-    };
+    if (law.row || law.source) notes.push('اعتبار جاری منبع با مرجع صدور کنترل شود');
+    if (result.mode === 'land' && result.capacity == null && !result.error) {
+      notes.push('از مساحت کل زمین به‌تنهایی ظرفیت یا آب استخراج نمی‌شود؛ سطح مفید و ضابطهٔ اختصاصی طرح لازم است');
+    }
+    if (result.error) notes.unshift(result.error);
+    ['land','water','covered','open'].forEach(function (key) {
+      basis[key] = result.values[key] == null ? 'نیازمند بررسی' :
+        (key === 'land' ? 'حداقل کل در منبع، نه مساحت واقعی' : 'برآورد مستند؛ اعتبار جاری نیازمند بررسی');
+    });
+    return {reference:notes.join(' | '), minimumLand:law.minLand || null, basis:basis};
   }
 
   function metricExplanation(result) {
-    var details = metricDetails(result), b = details.basis;
-    return ['زمین ' + b.land, 'آب ' + b.water, 'مسقف ' + b.covered, 'غیرمسقف ' + b.open, details.reference].filter(Boolean).join(' | ');
+    var d = metricDetails(result);
+    return d.reference || 'ضریب مستند قابل اعمال برای این ورودی در سامانه ثبت نشده است.';
   }
 
   var PLANT_UNIT_BY_ACTIVITY = {
@@ -239,15 +236,43 @@
       var field = byId(ACTUAL_CASE_FIELDS[key]);
       if (field) field.value = values[key] == null ? '' : key === 'waterUnit' ? values[key] : factNumber(values[key]);
     });
+    if (byId('c-tech-mode')) byId('c-tech-mode').value = c && c.technicalBasis === 'land' ? 'land' : 'capacity';
   };
-  window.collectNezamTechnicalFactsFromForm = function () {
-    if (!byId(ACTUAL_CASE_FIELDS.land)) return null;
+  function factsFromForm() {
     var raw = {};
     Object.keys(ACTUAL_CASE_FIELDS).forEach(function (key) {
       raw[key] = (byId(ACTUAL_CASE_FIELDS[key]) || {}).value;
     });
     return parseTechnicalFacts(raw);
+  }
+  window.collectNezamTechnicalFactsFromForm = function () {
+    return byId(ACTUAL_CASE_FIELDS.land) ? factsFromForm() : null;
   };
+  function inputMode(group, choice) {
+    return group === 'GREENHOUSE_MUSHROOM' ? 'land' :
+      group === 'CLINIC_PHARMACY' ? 'unit' : (choice === 'land' ? 'land' : 'capacity');
+  }
+  function capacityNumber(raw, unit) {
+    var n = strictPositive(raw, 'تعداد یا ظرفیت');
+    if (n != null && /^(?:ر[اأ]س|قطعه|واحد|فروند|کلنی)$/.test(unit) && !Number.isSafeInteger(n)) {
+      throw new Error('تعداد ' + unit + ' باید به‌صورت عدد صحیح وارد شود.');
+    }
+    return n;
+  }
+  window.collectNezamTechnicalBasisFromForm = function () {
+    var activity = getActivity(formCase());
+    var mode = inputMode(getGroup(formCase()), (byId('c-tech-mode') || {}).value);
+    return {mode:mode, unit:activity.unit || 'واحد',
+      capacity:mode === 'land' ? null : capacityNumber((byId('c-count') || {}).value, activity.unit || 'واحد')};
+  };
+  function syncCalculationControls(c) {
+    var group = getGroup(c), activity = getActivity(c);
+    var mode = inputMode(group, (byId('c-tech-mode') || {}).value);
+    if (byId('c-tech-mode-wrap')) byId('c-tech-mode-wrap').hidden = group !== 'LIVESTOCK_POULTRY_FISHERIES';
+    if (byId('c-tech-count-wrap')) byId('c-tech-count-wrap').hidden = mode === 'land';
+    // Keep an editable measured-land field even in capacity mode so a saved site can be checked against the table.
+    if (byId('c-tech-count-label')) byId('c-tech-count-label').textContent = 'تعداد / ظرفیت (' + (activity.unit || 'واحد') + ')';
+  }
   function getCase() {
     return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null;
   }
@@ -266,11 +291,6 @@
     var spec = specs[key] || {};
     var unit = PLANT_UNIT_BY_ACTIVITY[key] || '';
     return { key: key, row: selectedRow(c, key), spec: spec, title: unit || spec.title || c.project || 'فعالیت انتخاب‌شده', unit: spec.unit || '' };
-  }
-  function getCapacity(c) {
-    c = c || getCase() || {};
-    var field = byId('c-count');
-    return field ? num(field.value) : num(c.count || 0);
   }
   function ensureProfile(c) {
     if (!c) return {};
@@ -320,10 +340,6 @@
       });
     }
     return Object.assign({}, selected, { isExistingOperation: false });
-  }
-  function currentSignature(c) {
-    var activity = getActivity(c);
-    return getGroup(c) + '|' + activity.key + '|' + String(getCapacity(c)) + (activity.row ? '|' + activity.row : '');
   }
   function requestOptions(c) {
     var select = byId('nrc-request-type');
@@ -452,6 +468,9 @@
     var style = document.createElement('style');
     style.id = 'nrc-permit-form-style';
     style.textContent = [
+      '#case-technical-calculator [hidden]{display:none!important}',
+      '#case-technical-result .nrc-metric{padding:10px;border:1px solid #dfe8e1;border-radius:10px;background:#fbfdfb}',
+      '#case-technical-result .nrc-metric small{color:#58685c}',
       '#' + PANEL_ID + '{margin:16px 0;border:1px solid #dfe8e1;border-radius:16px;overflow:hidden;background:#fff;color:#24392d}',
       '#' + PANEL_ID + ' *{box-sizing:border-box}',
       '#' + PANEL_ID + ' .nrc-head{padding:18px 20px;background:linear-gradient(115deg,#eef6ef,#fbfcf8);border-bottom:1px solid #e4ece5}',
@@ -502,9 +521,8 @@
       '<label class="nrc-control">روش تأمین علوفه (برای طرح‌های مشمول)<select id="nrc-forage-mode"><option value="not_set">انتخاب نشده</option><option value="pasture">اتکا به مرتع و منابع علوفه‌ای موجود</option><option value="irrigated">کشت علوفه آبی</option><option value="rainfed">کشت علوفه دیم</option><option value="contract">خرید یا قرارداد تأمین علوفه (نیازمند تأیید مرجع)</option></select></label>' +
       '</div><div class="nrc-status" id="nrc-project-status"></div>' +
       '<div class="nrc-note" id="nrc-existing-operation-hint" hidden></div></div>' +
-      '<div class="nrc-block"><h4 class="nrc-block-title">مشخصات فنی و برآورد طرح</h4><div class="nrc-note" id="nrc-actual-facts"></div><p class="nrc-note">جدول زیر برآورد است، نه اندازه‌گیری، حقابه یا تأییدیه.</p>' +
+      '<div class="nrc-block"><h4 class="nrc-block-title">خلاصهٔ محاسبات پرونده (فقط خواندنی)</h4><div class="nrc-note" id="nrc-actual-facts"></div>' +
       '<div class="nrc-metrics" id="nrc-metrics"></div>' +
-      '<div class="nrc-actions"><button type="button" class="nrc-btn" id="nrc-apply-metrics">انتقال برآورد به بخش برآورد پرونده</button></div>' +
       '<div class="nrc-status" id="nrc-forage-result"></div>' +
       '<div class="nrc-note" id="nrc-metric-basis"></div>' +
       '</div>' +
@@ -567,91 +585,70 @@
     return result;
   }
 
-  function calculate(c, useOverrides) {
-    c = c || getCase() || {};
-    var activity = getActivity(c);
-    var spec = activity.spec || {};
-    var capacity = Math.max(0, getCapacity(c));
-    var base = {
-      land: capacity > 0 ? Math.max(Number(spec.minL || 0), capacity * Number(spec.land || 0)) : 0,
-      water: capacity > 0 ? capacity * Number(spec.water || 0) : 0,
-      covered: capacity > 0 ? capacity * Number(spec.roof || 0) : 0,
-      open: capacity > 0 ? capacity * Number(spec.open || 0) : 0
-    };
-    var law = LEGAL_COEFFICIENTS[activity.key];
-    if (law && law.variants && activity.row) law = law.variants[activity.row];
-    if (law) {
-      if (law.minLand && capacity > 0) base.land = Math.max(law.minLand, capacity * Number(spec.land || 0));
-      if (law.water != null) base.water = capacity * law.water;
-      if (law.roof != null) base.covered = capacity * law.roof;
-      if (law.open != null) base.open = capacity * law.open;
+  function calculate(c, live) {
+    c = c || formCase() || {};
+    var state = c.regulatoryProfile && c.regulatoryProfile.permitGuide || {};
+    var group = live ? getGroup(c) : (c.mainGroup || 'GREENHOUSE_MUSHROOM');
+    var key = live ? getActivity(c).key : (c.actType || '');
+    var spec = (window.ACT_SPECS || {})[key] || {};
+    var rule = Object.prototype.hasOwnProperty.call(LEGAL_COEFFICIENTS, key) ? LEGAL_COEFFICIENTS[key] : null;
+    var selected = live && byId('c-table-row') ? byId('c-table-row').value : state.livestockRow;
+    var row = rule && rule.variants && Object.prototype.hasOwnProperty.call(rule.variants, selected) ? selected : '';
+    var activity = {key:key,row:row,spec:spec,unit:spec.unit || 'واحد',title:PLANT_UNIT_BY_ACTIVITY[key] || spec.title || c.project || 'فعالیت انتخاب‌شده'};
+    var mode = inputMode(group, live && byId('c-tech-mode') ? byId('c-tech-mode').value : c.technicalBasis);
+    var capacity = null, facts = readTechnicalFacts(c), error = '';
+    try {
+      if (live && byId(ACTUAL_CASE_FIELDS.land)) facts = factsFromForm();
+      if (mode !== 'land') capacity = capacityNumber(live && byId('c-count') ? byId('c-count').value : (c.count || ''), activity.unit);
+    } catch (e) { error = e.message; facts = parseTechnicalFacts({}); capacity = null; }
+    var law = row ? rule.variants[row] : rule;
+    // A row specific to a variety cannot be used until the operator selects the variety.
+    var applied = law && !law.variants ? law : null;
+    var values = {land:null,water:null,covered:null,open:null};
+    if (!error && applied && (capacity != null || facts.land != null) && applied.minLand != null) values.land = applied.minLand;
+    if (!error && applied && capacity != null) {
+      if (applied.water != null) values.water = capacity * applied.water;
+      if (applied.roof != null) values.covered = capacity * applied.roof;
+      if (applied.open != null) values.open = capacity * applied.open;
+      Object.keys(values).forEach(function(k) { if (values[k] != null && !Number.isFinite(values[k])) values[k] = null; });
     }
-    var state = guideState(c);
-    var signature = currentSignature(c);
-    var overrides = useOverrides && state.metricSignature === signature && state.metricOverrides
-      ? state.metricOverrides : {};
-    ['land','water','covered','open'].forEach(function (key) {
-      if (overrides[key] !== undefined && overrides[key] !== '' && Number.isFinite(Number(overrides[key]))) {
-        base[key] = Number(overrides[key]);
-      }
-    });
-    var mode = (byId('nrc-forage-mode') || {}).value || (state.forageMode || 'not_set');
-    return {
-      activity: activity,
-      capacity: capacity,
-      signature: signature,
-      values: base,
-      overrides: overrides,
-      law: law || null,
-      forageMode: mode,
-      forage: forageInfo(activity, capacity, mode)
-    };
+    var forageMode = (live && (byId('nrc-forage-mode') || {}).value) || state.forageMode || 'not_set';
+    return {activity:activity, mode:mode, capacity:capacity, facts:facts, error:error, values:values, law:law,
+      signature:JSON.stringify([group,key,row,mode,capacity,facts]), forageMode:forageMode,
+      forage:capacity != null && applied ? forageInfo(activity, capacity, forageMode) : {area:null,text:''}};
   }
 
+  function metricValue(value, unit) {
+    return value == null ? 'نیازمند بررسی' : fmt(value, 2) + ' ' + unit;
+  }
+  function capacityLabel(result) {
+    return result.capacity != null ? metricValue(result.capacity,result.activity.unit) : 'تعیین نشده';
+  }
   function metricField(key, label, value, unit, basis) {
-    return '<div class="nrc-metric"><label for="nrc-metric-' + key + '">' + esc(label) + '</label>' +
-      '<input id="nrc-metric-' + key + '" type="text" inputmode="decimal" dir="ltr" value="' + esc(fmt(value, 2)) + '" data-nrc-metric="' + key + '">' +
-      '<small>' + esc(unit) + (basis ? ' · ' + esc(basis) : '') + '</small></div>';
+    return '<div class="nrc-metric col-md-3"><b>' + esc(label) + '</b><output class="d-block fw-bold" data-nrc-metric="' + key + '">' +
+      esc(metricValue(value, unit)) + '</output><small>' + esc(basis) + '</small></div>';
   }
-
-  function renderTechnical(c) {
-    if (!byId('nrc-metrics')) return;
-    if (byId('nrc-actual-facts')) byId('nrc-actual-facts').innerHTML = recordedTechnicalFactsHtml(c);
-    var activity = getActivity(c);
-    var capacity = getCapacity(c);
-    var spec = activity.spec || {};
-    var result = calculate(c, true);
+  function metricCards(result) {
     var values = result.values;
-    var unit = activity.unit || spec.unit || 'واحد';
     var basis = metricDetails(result).basis;
-    byId('nrc-metrics').innerHTML =
-      metricField('land', 'مساحت زمین / عرصه طرح', values.land, 'مترمربع', basis.land) +
-      metricField('water', 'نیاز آب محاسباتی', values.water, 'لیتر در شبانه‌روز', basis.water) +
-      metricField('covered', 'مساحت مسقف', values.covered, 'مترمربع', basis.covered) +
-      metricField('open', 'مساحت غیرمسقف', values.open, 'مترمربع', basis.open);
-
-    var forageBox = byId('nrc-forage-result');
-    if (forageBox) {
-      if (result.forage.area != null) forageBox.innerHTML = '<b>زمین زراعی علوفه (جدا از عرصه واحد):</b> ' + fmt(result.forage.area, 0) + ' مترمربع. ' + esc(result.forage.text);
-      else forageBox.textContent = result.forage.text || '';
-    }
-    var note = byId('nrc-metric-basis');
-    if (note) {
-      var text = 'طرح انتخاب‌شده: ' + activity.title + ' | ظرفیت/مبنای محاسبه: ' + fmt(capacity, 2) + ' ' + unit + '. ';
-      text += metricExplanation(result) + ' ';
-      text += 'ارقام داخلی به‌تنهایی حدنصاب قانونی یا تأییدیه نهایی طراحی نیستند. ';
-      if (activity.key.indexOf('greenhouse') === 0 || activity.key.indexOf('mushroom') === 0) {
-        text += 'برای گلخانه و قارچ، مقدار قطعی آب باید بر اساس طراحی و برآورد مهندس مشاور و شرایط اقلیمی و تجهیزات تعیین و تأیید شود.';
-      }
-      note.textContent = text;
-    }
-    var projectStatus = byId('nrc-project-status');
-    if (projectStatus) {
-      projectStatus.textContent = activity.title + ' | ظرفیت ثبت‌شده در فرم پرونده: ' +
-        (capacity > 0 ? fmt(capacity, 2) + ' ' + unit : 'وارد نشده') +
-        (c && c.code ? ' | کلاسه: ' + c.code : '');
-    }
-    if (byId('nrc-forage-mode')) byId('nrc-forage-mode').value = result.forageMode;
+    return metricField('land', 'حداقل عرصه در منبع', values.land, 'مترمربع', basis.land) +
+      metricField('water', 'نیاز آبی برآوردی', values.water, 'لیتر در شبانه‌روز', basis.water) +
+      metricField('covered', 'فضای مسقف برآوردی', values.covered, 'مترمربع', basis.covered) +
+      metricField('open', 'فضای غیرمسقف برآوردی', values.open, 'مترمربع', basis.open);
+  }
+  function renderTechnical(c) {
+    if (!c) return;
+    syncCalculationControls(c);
+    var result = calculate(c, true);
+    var noteText = metricExplanation(result);
+    if (byId('case-technical-result')) byId('case-technical-result').innerHTML = metricCards(result);
+    if (byId('case-auto-calculation-note')) byId('case-auto-calculation-note').textContent = noteText;
+    if (byId('nrc-metrics')) byId('nrc-metrics').innerHTML = metricCards(result);
+    if (byId('nrc-actual-facts')) byId('nrc-actual-facts').textContent = 'مشخصات واقعی پرونده: ' + technicalFactsSummary(result.facts);
+    if (byId('nrc-metric-basis')) byId('nrc-metric-basis').textContent = noteText;
+    if (byId('nrc-forage-result')) byId('nrc-forage-result').textContent = result.forage.text;
+    if (byId('nrc-project-status')) byId('nrc-project-status').textContent = result.activity.title +
+      ' | ظرفیت: ' + capacityLabel(result) + (c.code ? ' | کلاسه: ' + c.code : '');
   }
 
   function permitRuleDocuments(c) {
@@ -1407,7 +1404,7 @@
       'متقاضی گرامی،',
       'موضوع درخواست شما: ' + activity.title,
       'نوع درخواست: ' + request.label,
-      'ظرفیت ثبت‌شده: ' + fmt(metrics.capacity, 2) + ' ' + (activity.unit || 'واحد'),
+      'ظرفیت ثبت‌شده: ' + capacityLabel(metrics),
       '',
       'لطفاً مراحل و مدارک درج‌شده در این فرم را به ترتیب پیگیری و مدارک هر مرحله را کامل ارائه کنید.'
     ];
@@ -1475,12 +1472,13 @@
       tableRow('نام متقاضی / شرکت', c.name || '—') + tableRow('کد ملی / شناسه ملی', c.nid || '—') +
       tableRow('شماره پرونده', c.code || '—') + tableRow('شماره تماس', c.mobile || '—') +
       tableRow('گروه فعالیت', groupName(c)) + tableRow('عنوان طرح', activity.title) +
-      tableRow('ظرفیت / مقدار طرح', fmt(metrics.capacity, 2) + ' ' + (activity.unit || 'واحد')) +
+      tableRow('ظرفیت / مقدار طرح', capacityLabel(metrics)) +
       tableRow('محل اجرای طرح', c.loc || '—') + tableRow('پلاک / مشخصات زمین', c.landParcel || '—') +
       tableRow('تاریخ تهیه فرم', generatedAt) + '</table>' +
       '<h2>۲. مشخصات فنی و برآورد منابع موردنیاز</h2>' + recordedTechnicalFactsHtml(c) +
-      '<p>جدول زیر صرفاً برآورد سامانه است و به معنای تأیید شرایط محل یا حقابه نیست.</p><table class="metric"><thead><tr><th>مساحت زمین/عرصه طرح</th><th>نیاز آب</th><th>مساحت مسقف</th><th>مساحت غیرمسقف</th></tr></thead><tbody><tr>' +
-      '<td>' + fmt(values.land, 2) + ' مترمربع</td><td>' + fmt(values.water, 2) + ' لیتر/شبانه‌روز</td><td>' + fmt(values.covered, 2) + ' مترمربع</td><td>' + fmt(values.open, 2) + ' مترمربع</td></tr></tbody></table>' +
+      '<p>جدول زیر صرفاً برآورد سامانه است و به معنای تأیید شرایط محل یا حقابه نیست.</p><table class="metric"><thead><tr><th>حداقل عرصه در منبع</th><th>نیاز آب</th><th>مساحت مسقف</th><th>مساحت غیرمسقف</th></tr></thead><tbody><tr>' +
+      '<td>' + metricValue(values.land, 'مترمربع') + '</td><td>' + metricValue(values.water, 'لیتر/شبانه‌روز') +
+      '</td><td>' + metricValue(values.covered, 'مترمربع') + '</td><td>' + metricValue(values.open, 'مترمربع') + '</td></tr></tbody></table>' +
       '<div class="notice"><b>مبنای جداگانه هر شاخص:</b> ' + esc(metricBasis) + '<br>' +
       '<b>زمین زراعی علوفه:</b> ' + esc(forageAreaText) + '. ' + esc(forageText) + '<br>' +
       'ارقام این جدول باید با نقشه، شرایط محل، ترکیب واقعی ظرفیت و ضوابط جاری مرجع صادرکننده تطبیق داده شوند. برای گلخانه و قارچ، میزان آب نهایی باید مطابق برآورد مهندس مشاور و تأییدیه مرجع آب تعیین شود.</div>' +
@@ -1526,44 +1524,6 @@
     var url = String(value || '');
     return /^https:\/\/drive\.google\.com\//i.test(url) ? url : '';
   }
-  async function applyMetricsToCase() {
-    var c = getCase();
-    if (!c) return;
-    var metrics = calculate(c, true);
-    if (!(metrics.capacity > 0)) {
-      setStatus('ابتدا ظرفیت طرح را در مشخصات پرونده تکمیل کنید.', false);
-      return;
-    }
-    var activity = metrics.activity;
-    var values = metrics.values;
-    var land = fmt(values.land, 2);
-    var water = fmt(values.water, 2);
-    var covered = fmt(values.covered, 2);
-    var open = fmt(values.open, 2);
-    if (byId('c-land')) byId('c-land').value = land;
-    if (byId('c-water')) byId('c-water').value = water;
-    if (byId('c-subarea')) byId('c-subarea').value = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
-    c.land = land;
-    c.water = water;
-    c.subarea = 'مسقف: ' + covered + ' مترمربع | غیرمسقف: ' + open + ' مترمربع';
-    c.cap = fa(metrics.capacity) + ' ' + (activity.unit || 'واحد');
-    var state = guideState(c);
-    state.metricSignature = metrics.signature;
-    state.metricOverrides = Object.assign({}, metrics.overrides);
-    state.metricBasis = metricExplanation(metrics);
-    state.forageMode = metrics.forageMode;
-    state.metricsAppliedAt = new Date().toISOString();
-    logCase(c, 'ارقام محاسباتی طرح در مشخصات اصلی پرونده درج شد؛ مبنای هر عدد در فرم راهنما ثبت است.');
-    var localSaved = typeof window.saveAllDB === 'function' ? window.saveAllDB() : false;
-    var cloudSaved = false;
-    if (typeof window.syncAllDataToDrive === 'function') {
-      try { cloudSaved = await window.syncAllDataToDrive(false); } catch (e) { console.warn('Metrics sync failed:', e); }
-    }
-    setStatus('برآورد مساحت، آب، مسقف و غیرمسقف منتقل شد؛ اعداد واقعی تغییر نکرد.' +
-      (localSaved ? ' ذخیره محلی انجام شد.' : ' ذخیره محلی نیازمند بررسی است.') +
-      (cloudSaved ? ' نسخه اصلی Drive نیز همگام‌سازی شد.' : ' همگام‌سازی Drive تأیید نشد.'), false);
-  }
-
   function setFormReady(file) {
     var print = byId('nrc-print-form');
     var signed = byId('nrc-signed-label');
@@ -1681,8 +1641,12 @@
       return;
     }
     var metrics = calculate(c, true);
-    if (!(metrics.capacity > 0)) {
-      setStatus('ظرفیت/مقدار طرح در مشخصات پرونده وارد نشده است. ابتدا ظرفیت را تکمیل کنید.', false);
+    if (metrics.error || (metrics.capacity == null && metrics.facts.land == null)) {
+      setStatus(metrics.error || 'ابتدا مساحت زمین یا ظرفیت طرح را در مشخصات پرونده وارد کنید.', false);
+      return;
+    }
+    if (metrics.signature !== calculate(c, false).signature) {
+      setStatus('ابتدا ورودی‌های محاسبات فنی را در پرونده ذخیره کنید و سپس فرم راهنما را بسازید.', false);
       return;
     }
     var current = ++generation;
@@ -1697,7 +1661,7 @@
           overview: 'مراحل زیر بر اساس گردش‌کارهای موجود در اسناد دفتر و چک‌لیست فعالیت تنظیم شده‌اند. هرجا جزئیات در متن سند بازیابی‌شده احراز نشده، مرجع یا شرط باید پیش از اقدام نهایی استعلام شود.',
           steps: defaultSteps(c, request, docs),
           importantNotes: [
-            { text: 'اعداد محاسبه‌شده از ضریب داخلی یا منبع نام‌برده‌شده کنار هر ردیف آمده‌اند. این اعداد را با نقشه و شرایط واقعی محل تطبیق دهید.' },
+            { text: 'عدد تنها برای ردیف دارای مبنای مستند نمایش داده شده است. این اعداد را با نقشه و شرایط واقعی محل تطبیق دهید.' },
             { text: 'اعتبار جاری دستورالعمل‌ها و اصلاحات بعدی باید پیش از ثبت درخواست نهایی کنترل شود.' }
           ]
         };
@@ -1746,7 +1710,6 @@
       state.activityTitle = metrics.activity.title;
       state.capacity = metrics.capacity;
       state.metricSignature = metrics.signature;
-      state.metricOverrides = Object.assign({}, metrics.overrides);
       state.metricBasis = metricExplanation(metrics);
       state.forageMode = metrics.forageMode;
       state.generatedAt = new Date().toISOString();
@@ -1876,31 +1839,7 @@
         renderTechnical(c);
       });
     }
-    var metricsRoot = byId('nrc-metrics');
-    if (metricsRoot && metricsRoot.dataset.bound !== '1') {
-      metricsRoot.dataset.bound = '1';
-      metricsRoot.addEventListener('change', function (event) {
-        var input = event.target && event.target.closest ? event.target.closest('[data-nrc-metric]') : null;
-        if (!input) return;
-        var c = getCase();
-        var key = input.getAttribute('data-nrc-metric');
-        var state = guideState(c);
-        var signature = currentSignature(c);
-        if (state.metricSignature !== signature) {
-          state.metricSignature = signature;
-          state.metricOverrides = {};
-        }
-        state.metricOverrides = state.metricOverrides || {};
-        state.metricOverrides[key] = num(input.value);
-        renderTechnical(c);
-      });
-    }
     var signed = byId('nrc-signed-file');
-    var applyMetrics = byId('nrc-apply-metrics');
-    if (applyMetrics && applyMetrics.dataset.bound !== '1') {
-      applyMetrics.dataset.bound = '1';
-      applyMetrics.addEventListener('click', applyMetricsToCase);
-    }
     if (signed && signed.dataset.bound !== '1') {
       signed.dataset.bound = '1';
       signed.addEventListener('change', function () { uploadSignedFile(signed); });
@@ -1925,23 +1864,17 @@
       entity.dataset.nrcPermitBound = '1';
       entity.addEventListener('change', function () { renderDocuments(formCase()); });
     }
-    var count = byId('c-count');
-    if (count && count.dataset.nrcPermitBound !== '1') {
-      count.dataset.nrcPermitBound = '1';
-      count.addEventListener('input', function () {
-        var c = formCase();
-        var state = guideState(c);
-        if (state.metricSignature && state.metricSignature !== currentSignature(c)) state.metricOverrides = {};
-        renderTechnical(c);
-      });
-    }
+    ['c-tech-mode','c-actual-land','c-actual-footprint','c-actual-water','c-actual-water-unit'].forEach(function (id) {
+      var el = byId(id);
+      if (!el || el.dataset.nrcInputBound === '1') return;
+      el.dataset.nrcInputBound = '1';
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { renderTechnical(formCase()); });
+    });
   }
 
   function context(c) {
     var activity = getActivity(c);
-    var cap = getCapacity(c);
-    return (c.name || 'متقاضی انتخاب‌شده') + ' | ' + groupName(c) + ' | ' + activity.title + ' | ظرفیت: ' +
-      (cap > 0 ? fmt(cap, 2) + ' ' + (activity.unit || 'واحد') : 'وارد نشده') + ' | پرونده: ' + (c.code || '—');
+    return (c.name || 'متقاضی انتخاب‌شده') + ' | ' + groupName(c) + ' | ' + activity.title + ' | پرونده: ' + (c.code || '—');
   }
 
   function updateExpansionVisibility(c) {
@@ -1996,7 +1929,7 @@
     if (byId('nrc-land-use-change-status')) state.landUseChangeStatus = byId('nrc-land-use-change-status').value || 'NONE';
     if (byId('nrc-land-use-change-reference')) state.landUseChangeReference = byId('nrc-land-use-change-reference').value.trim();
     if (byId('nrc-expansion-area')) state.expansionArea = byId('nrc-expansion-area').value || '';
-    state.livestockRow = selectedRow(c, getActivity(c).key);
+    state.livestockRow = calculate(c, true).activity.row;
     state.requestGroup = getGroup(c);
     var selectedRequest = currentRequest(c);
     state.isExistingOperation = !!selectedRequest.isExistingOperation;
@@ -2040,7 +1973,7 @@
       activityKey: result.activity.key,
       title: result.activity.title,
       unit: result.activity.unit || spec.unit || 'واحد',
-      capacity: result.capacity,
+      capacity: result.capacity, mode: result.mode, facts: result.facts, error: result.error,
       values: Object.assign({}, result.values),
       basis: details.basis,
       reference: details.reference,

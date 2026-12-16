@@ -1684,31 +1684,14 @@
             </div>
           </div>
 
-          <div id="c-table-row-wrap" class="mb-2" hidden>
-            <label class="small fw-bold" for="c-table-row">ردیف جدول تخصصی دام برای برآورد</label>
-            <select id="c-table-row" class="form-select form-select-sm" aria-describedby="case-auto-calculation-note"></select>
-          </div>
           <div class="row">
-            <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-count">مقدار پایه ظرفیت (عدد):</label>
-              <input type="number" id="c-count" class="form-control form-control-sm" min="0" step="any" inputmode="decimal" oninput="recalcCaseSpecsFromHeadcount()" />
-            </div>
             <div class="col-md-4 mb-2">
               <label class="small fw-bold" for="c-project">عنوان رسمی طرح در مکاتبات:</label>
               <input type="text" id="c-project" class="form-control form-control-sm" />
             </div>
-            <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-cap">ظرفیت با واحد (خودکار):</label>
-              <input type="text" id="c-cap" class="form-control form-control-sm" readonly aria-readonly="true" title="از مقدار پایه ظرفیت و نوع فعالیت محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
-            </div>
-            <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-land">برآورد مساحت زمین (مترمربع):</label>
-              <input type="text" id="c-land" class="form-control form-control-sm" readonly aria-readonly="true" title="بر اساس ظرفیت، نوع فعالیت و حداقل عرصه تعریف‌شده در جدول فعالیت‌ها محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
-            </div>
-            <div class="col-md-2 mb-2">
-              <label class="small fw-bold" for="c-water">برآورد نیاز آبی (لیتر/شبانه‌روز):</label>
-              <input type="text" id="c-water" class="form-control form-control-sm" readonly aria-readonly="true" title="بر اساس ضریب آب فعالیت انتخاب‌شده محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
-            </div>
+            <input id="c-cap" type="hidden" readonly />
+            <input id="c-land" type="hidden" readonly />
+            <input id="c-water" type="hidden" readonly />
 
             <div class="col-md-3 mb-2">
               <label class="small fw-bold" for="c-loc">موقعیت اراضی (شهرستان / بخش / روستا):</label>
@@ -1718,10 +1701,7 @@
               <label class="small fw-bold" for="c-land-parcel">پلاک ثبتی زمین (اصلی / فرعی):</label>
               <input type="text" id="c-land-parcel" class="form-control form-control-sm" placeholder="مثال: ۱۸۴ فرعی از ۱۲ اصلی" />
             </div>
-            <div class="col-md-3 mb-2">
-              <label class="small fw-bold" for="c-subarea">برآورد زیربنای مسقف و محوطه:</label>
-              <input type="text" id="c-subarea" class="form-control form-control-sm" readonly aria-readonly="true" title="مساحت مسقف و غیرمسقف با ضرایب فعالیت انتخاب‌شده محاسبه می‌شود." style="background:#f3f7f3;cursor:default;" />
-            </div>
+            <input id="c-subarea" type="hidden" readonly />
             <div class="col-md-2 mb-2">
               <label class="small fw-bold" for="c-issue-date">تاریخ تشکیل پرونده:</label>
               <input type="text" id="c-issue-date" class="form-control form-control-sm" />
@@ -1730,22 +1710,34 @@
               <label class="small fw-bold" for="c-exp-date">تاریخ اعتبار استعلام‌ها:</label>
               <input type="text" id="c-exp-date" class="form-control form-control-sm" />
             </div>
-            <fieldset class="col-12 border rounded p-3 mb-2">
-              <legend class="float-none w-auto px-2 fs-6 fw-bold">مشخصات واقعی طرح</legend>
-              <p class="small text-muted">فقط ارقام معلوم را وارد کنید. برآوردهای سامانه جای این ارقام ثبت نمی‌شوند. برای نمایش در راهنمای مجوز، پرونده را ذخیره کنید.</p>
-              <div class="row gy-2">
-                <label class="col-md-3 small fw-bold">مساحت واقعی زمین (مترمربع)<input id="c-actual-land" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" /></label>
-                <label class="col-md-3 small fw-bold">سطح اشغال واقعی سازه (مترمربع)<input id="c-actual-footprint" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" /></label>
-                <label class="col-md-3 small fw-bold">نیاز آبی واقعی طرح<input id="c-actual-water" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" /></label>
-                <label class="col-md-3 small fw-bold">واحد نیاز آبی<select id="c-actual-water-unit" class="form-select form-select-sm"><option value="">انتخاب واحد</option><option value="lps">لیتر بر ثانیه</option><option value="lpd">لیتر در شبانه‌روز</option><option value="m3d">مترمکعب در شبانه‌روز</option></select></label>
+            <fieldset class="col-12 border rounded p-3 mb-2" id="case-technical-calculator">
+              <legend class="float-none w-auto px-2 fs-6 fw-bold">محاسبات فنی طرح</legend>
+              <p class="small text-muted">نوع فعالیت را مشخص کنید و فقط مبنای اصلی را وارد کنید. زمین کل طرح، سطح سازه یا استخر محسوب نمی‌شود.</p>
+              <div class="row gy-2 align-items-end">
+                <label id="c-tech-mode-wrap" class="col-md-4 small fw-bold" hidden>مبنای محاسبه
+                  <select id="c-tech-mode" class="form-select form-select-sm"><option value="capacity">تعداد / ظرفیت طرح</option><option value="land">مساحت کل زمین</option></select>
+                </label>
+                <label id="c-tech-count-wrap" class="col-md-4 small fw-bold"><span id="c-tech-count-label">تعداد / ظرفیت طرح</span>
+                  <input id="c-count" type="text" inputmode="decimal" dir="ltr" class="form-control form-control-sm" oninput="recalcCaseSpecsFromHeadcount()" />
+                </label>
+                <label id="c-tech-land-wrap" class="col-md-4 small fw-bold">مساحت کل زمین (مترمربع)
+                  <input id="c-actual-land" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" />
+                </label>
+                <label id="c-table-row-wrap" class="col-md-4 small fw-bold" hidden>ردیف تخصصی دام
+                  <select id="c-table-row" class="form-select form-select-sm" aria-describedby="case-auto-calculation-note"></select>
+                </label>
               </div>
+              <details class="mt-2">
+                <summary class="small fw-bold">جزئیات اختیاریِ اندازه‌گیری یا تأییدشده</summary>
+                <div class="row gy-2 mt-1">
+                  <label class="col-md-4 small fw-bold">سطح اشغال واقعی سازه (مترمربع)<input id="c-actual-footprint" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" /></label>
+                  <label class="col-md-4 small fw-bold">نیاز آبی ثبت‌شدهٔ طرح<input id="c-actual-water" type="text" dir="ltr" inputmode="decimal" class="form-control form-control-sm" /></label>
+                  <label class="col-md-4 small fw-bold">واحد نیاز آبی<select id="c-actual-water-unit" class="form-select form-select-sm"><option value="">انتخاب واحد</option><option value="lps">لیتر بر ثانیه</option><option value="lpd">لیتر در شبانه‌روز</option><option value="m3d">مترمکعب در شبانه‌روز</option></select></label>
+                </div>
+              </details>
+              <small id="case-auto-calculation-note" class="text-muted d-block my-2" role="status"></small>
+              <div id="case-technical-result" class="row g-2 small" aria-label="نتیجهٔ محاسبات فنی"></div>
             </fieldset>
-            <div class="col-md-12 mb-2">
-              <button type="button" class="btn btn-sm btn-outline-success mb-1" id="c-refresh-estimate" onclick="recalcCaseSpecsFromHeadcount()">محاسبهٔ مجدد برآورد با ظرفیت فعلی</button>
-              <small id="case-auto-calculation-note" aria-live="polite" class="text-muted d-block rounded px-2 py-1" style="background:#f5f8f5;border-right:3px solid #82a58a;line-height:1.9;">
-                با تغییر مقدار پایه ظرفیت یا نوع فعالیت، ظرفیت با واحد، مساحت زمین، نیاز آب و تفکیک مسقف/غیرمسقف خودکار محاسبه می‌شوند. در موارد دارای ضریب مستند، همان ضریب اولویت دارد؛ سایر ارقام برآورد اولیه جدول فعالیت‌های سامانه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.
-              </small>
-            </div>
 
             <!-- جدول بخش‌بندی‌شده ورود مختصات پایه (صفحه ۵ راهنمای PDF) -->
             <div class="col-md-12 mb-2">
@@ -3193,8 +3185,8 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=office-dots-3"></script>
-  <script src="./nezam-regulatory-case.js?v=office-dots-3"></script>
+  <script src="./nezam-core.js?v=unified-technical-1"></script>
+  <script src="./nezam-regulatory-case.js?v=unified-technical-1"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
@@ -6425,7 +6417,7 @@
 
 <!-- استودیو نقشه‌کشی اضافی بنا به درخواست کاربر حذف شد؛ ابزار اصلی کروکی UTM حفظ شده است. -->
 <link rel="stylesheet" media="screen" href="./office-workspace.css?v=office-dots-3">
-<script src="./nezam-case-center.js?v=office-dots-3"></script>
+<script src="./nezam-case-center.js?v=unified-technical-1"></script>
     <link rel="stylesheet" media="screen" href="./office-desk.css?v=office-dots-3">
 <script src="./nezam-secretariat.js?v=office-r4"></script>
 <script id="office-search">

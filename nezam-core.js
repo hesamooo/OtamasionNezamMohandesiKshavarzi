@@ -1052,97 +1052,19 @@ function loadActiveCaseIntoForm() {
 
   renderCustomFieldsSummary();
   if (typeof window.readNezamTechnicalFactsIntoForm === "function") window.readNezamTechnicalFactsIntoForm(c);
-  var note = document.getElementById("case-auto-calculation-note");
-  if (note) note.textContent = c.count > 0
-    ? "ارقام ذخیره‌شدهٔ پرونده نمایش داده می‌شوند. برای به‌روزرسانی، محاسبهٔ مجدد را بزنید و پس از بررسی پرونده را ذخیره کنید."
-    : "برای برآورد زمین، آب و زیربنا نوع فعالیت و ظرفیت را وارد کنید.";
   if (typeof window.renderNezamRegulatoryCasePanel === "function") window.renderNezamRegulatoryCasePanel(c);
 }
 
 function recalcCaseSpecsFromHeadcount() {
-  var activityField = document.getElementById("c-act-type");
-  var countField = document.getElementById("c-count");
-  if (!activityField || !countField) return false;
-
-  var key = activityField.value;
-  var count = parseFloat(toEn(countField.value)) || 0;
-  var spec = ACT_SPECS[key] || ACT_SPECS.sheep_high;
-  var calculation = null;
-
-  // منبع واحد محاسبه، همان ضرایب و اولویت ضرایب مستند مورد استفاده در فرم راهنمای مجوز است.
-  if (typeof window.calculateNezamRegulatoryBaseMetrics === "function") {
-    try { calculation = window.calculateNezamRegulatoryBaseMetrics(getActiveCase()); }
-    catch (error) { console.warn("Technical specification calculation failed:", error); }
+  var project = document.getElementById("c-project");
+  var activity = document.getElementById("c-act-type");
+  var spec = activity && ACT_SPECS[activity.value];
+  if (project && spec && (!project.value.trim() || (project.dataset && project.dataset.autoTitle === project.value))) {
+    project.value = spec.title || "";
+    if (project.dataset) project.dataset.autoTitle = project.value;
   }
-
-  var projectField = document.getElementById("c-project");
-  var capField = document.getElementById("c-cap");
-  var landField = document.getElementById("c-land");
-  var waterField = document.getElementById("c-water");
-  var subareaField = document.getElementById("c-subarea");
-  var calculationNote = document.getElementById("case-auto-calculation-note");
-  function applyDefaultTitle(title) {
-    if (!projectField) return;
-    var lastAuto = projectField.dataset && projectField.dataset.autoTitle;
-    if (!projectField.value.trim() || (lastAuto && projectField.value === lastAuto)) {
-      projectField.value = title;
-      if (projectField.dataset) projectField.dataset.autoTitle = title;
-    }
-  }
-
-  // اگر موتور تخصصی آماده نباشد، از ضرایب ساده‌ترِ جایگزین استفاده نکن؛ از ثبت عدد گمراه‌کننده جلوگیری کن.
-  if (!calculation || !calculation.values) {
-    applyDefaultTitle(spec.title || "");
-    if (capField) capField.value = count > 0 ? (toFa(count) + " " + (spec.unit || "واحد")) : "";
-    if (landField) landField.value = "";
-    if (waterField) waterField.value = "";
-    if (subareaField) subareaField.value = "";
-    if (calculationNote) calculationNote.textContent =
-      "موتور محاسبات تخصصی بارگذاری نشده است؛ ارقام زمین، آب و زیربنا عمداً محاسبه نشدند. صفحه را تازه‌سازی و دوباره بررسی کنید.";
-    return false;
-  }
-
-  function displayNumber(value) {
-    var rounded = Math.round((Number(value) || 0) * 100) / 100;
-    return toFa(rounded.toLocaleString("en-US").replace(/,/g, "،"));
-  }
-
-  var unit = calculation.unit || spec.unit || "واحد";
-  var metrics = calculation.values || {};
-
-  applyDefaultTitle(calculation.title || spec.title || "");
-  if (capField) capField.value = count > 0 ? (toFa(count) + " " + unit) : "";
-  if (landField) landField.value = count > 0 ? displayNumber(metrics.land) : "";
-  if (waterField) waterField.value = count > 0 ? displayNumber(metrics.water) : "";
-  if (subareaField) {
-    subareaField.value = count > 0
-      ? "مسقف: " + displayNumber(metrics.covered) + " مترمربع | غیرمسقف: " + displayNumber(metrics.open) + " مترمربع"
-      : "";
-  }
-
-  if (calculationNote) {
-    if (!(count > 0)) {
-      calculationNote.textContent = "برای مشاهده مقادیر محاسباتی، ابتدا مقدار پایه ظرفیت را وارد کنید.";
-    } else {
-      var basis = calculation.basis || {};
-      var parts = [
-        "طرح: " + (calculation.title || spec.title || "فعالیت انتخاب‌شده"),
-        "ظرفیت: " + toFa(count) + " " + unit,
-        "زمین: " + (basis.land || "ضریب داخلی ACT_SPECS")
-          + (Number(calculation.minimumLand || 0) > 0 ? "، کف محاسبه " + displayNumber(calculation.minimumLand) + " مترمربع" : ""),
-        "آب: " + (basis.water || "ضریب داخلی ACT_SPECS"),
-        "مسقف: " + (basis.covered || "ضریب داخلی ACT_SPECS"),
-        "غیرمسقف: " + (basis.open || "ضریب داخلی ACT_SPECS")
-      ];
-      if (calculation.reference) parts.push(calculation.reference);
-      calculationNote.textContent = parts.join(" | ") +
-        " — ارقام داخلی برآورد اولیه‌اند و جایگزین طراحی یا تأیید کارشناس و مشاور نیستند.";
-    }
-  }
-
-  if (typeof window.updateNezamRegulatoryCaseEstimate === "function") {
-    window.updateNezamRegulatoryCaseEstimate();
-  }
+  if (typeof window.updateNezamRegulatoryCaseEstimate !== "function") return false;
+  window.updateNezamRegulatoryCaseEstimate();
   return true;
 }
 window.autoFillFromHeadcount = recalcCaseSpecsFromHeadcount;
@@ -1287,6 +1209,7 @@ function saveActiveCaseChanges(goToLetters) {
     }
   }
 
+  var technicalInput = null;
   if (document.getElementById("c-actual-land")) {
     if (typeof window.collectNezamTechnicalFactsFromForm !== "function") {
       alert("بخش اعتبارسنجی مشخصات واقعی بارگذاری نشده است. صفحه را دوباره باز کنید.");
@@ -1294,7 +1217,10 @@ function saveActiveCaseChanges(goToLetters) {
     }
     try {
       var technicalFacts = window.collectNezamTechnicalFactsFromForm();
+      if (typeof window.collectNezamTechnicalBasisFromForm !== "function") throw new Error("محاسبات فنی بارگذاری نشده است.");
+      technicalInput = window.collectNezamTechnicalBasisFromForm();
       if (technicalFacts) c.technicalFacts = technicalFacts;
+      c.technicalBasis = technicalInput.mode;
     } catch (error) {
       alert(error.message);
       return;
@@ -1304,7 +1230,10 @@ function saveActiveCaseChanges(goToLetters) {
   c.mainGroup = (document.getElementById("c-main-group") || {}).value || "GREENHOUSE_MUSHROOM";
   c.actType = document.getElementById("c-act-type").value;
   c.caseStatus = (document.getElementById("c-case-status") || {}).value || "ACTIVE";
-  c.count = parseFloat(toEn(document.getElementById("c-count").value)) || 0;
+  if (technicalInput && (technicalInput.mode === "capacity" || technicalInput.mode === "unit")) {
+    c.count = technicalInput.capacity || 0;
+    c.cap = technicalInput.capacity ? toFa(technicalInput.capacity) + " " + technicalInput.unit : "";
+  }
   c.code = enteredCode;
   c.name = enteredName;
   c.nid = toFa(enteredNid);
@@ -1314,7 +1243,6 @@ function saveActiveCaseChanges(goToLetters) {
   c.issueDate = toFa(document.getElementById("c-issue-date").value.trim());
   c.expDate = toFa(document.getElementById("c-exp-date").value.trim());
   c.project = document.getElementById("c-project").value.trim();
-  c.cap = toFa(document.getElementById("c-cap").value.trim());
   c.land = toFa(document.getElementById("c-land").value.trim());
   c.landParcel = toFa((document.getElementById("c-land-parcel") || {}).value || "");
   c.water = toFa(document.getElementById("c-water").value.trim());
