@@ -2997,6 +2997,59 @@
                   <label class="col-md-3 small fw-bold">دسته<select id="technical474-category" class="form-select form-select-sm"></select></label>
                   <label class="col-md-6 small fw-bold">انتخاب مستقیم گام<select id="technical474-jump" class="form-select form-select-sm"></select></label>
                 </div>
+                <section id="technical474-quick" class="border border-success rounded p-3 mt-3" aria-labelledby="technical474-quick-title">
+                  <h3 id="technical474-quick-title" class="fs-6 fw-bold">محاسبهٔ سریع گلخانه از یک عدد</h3>
+                  <label class="small fw-bold">مساحت کل زمین (مترمربع)
+                    <input id="technical474-quick-land" type="text" inputmode="decimal" dir="ltr" class="form-control form-control-sm" placeholder="۱۰۰۰">
+                  </label>
+                  <p id="technical474-quick-assumption" class="small text-muted mt-2 mb-1"></p>
+                  <ul id="technical474-quick-result" class="small mb-1"></ul>
+                  <p id="technical474-quick-status" class="small mb-2" role="status"></p>
+                  <details class="small">
+                    <summary class="fw-bold">تغییر فرض سطح اشغال سازه (اختیاری)</summary>
+                    <label class="mt-2">نسبت سطح سازه به کل زمین (٪)
+                      <input id="technical474-quick-cover" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                    </label>
+                  </details>
+                  <section id="technical474-crop-guide" class="border-top mt-3 pt-2" aria-label="راهنمای محاسبهٔ آب گلخانه" hidden>
+                    <div class="row g-2">
+                      <label class="col-md-4 small">گام ۲: محصول
+                        <select id="technical474-crop-product" class="form-select form-select-sm"><option value="">انتخاب محصول</option></select>
+                      </label>
+                      <label class="col-md-4 small">گام ۳: سهم زیر کشت از کف سازه (٪)
+                        <input id="technical474-quick-crop" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                      </label>
+                      <div class="col-md-4 small align-self-end"><button id="technical474-crop-all" type="button" class="btn btn-sm btn-outline-secondary">فرض آزمایشی: تمام سطح سازه زیر کشت</button></div>
+                    </div>
+                    <label class="small mt-2">گام ۴: روش برآورد آب
+                      <select id="technical474-crop-mode" class="form-select form-select-sm">
+                        <option value="cycle">میانگین دوره از مراحل کشت</option>
+                        <option value="measured">میانگین از نرخ معتبر همین طرح</option>
+                        <option value="reference" disabled>مقایسهٔ اوجِ مرجع (فقط محصولات دارای نرخ)</option>
+                      </select>
+                    </label>
+                    <div id="technical474-crop-phase-box" class="small mt-2" hidden>
+                      <p class="mb-1">برای هر بازهٔ کشت یک مرحله اضافه کنید. PET را از داده یا مدل معتبر داخل گلخانه و Kc را از مرجع همان محصول، مرحله و شرایط بگیرید. اتلاف، درصد اضافه بر خالص است، نه راندمان آبیاری.</p>
+                      <div id="technical474-crop-phases"></div>
+                      <button id="technical474-crop-add" type="button" class="btn btn-sm btn-outline-success">افزودن مرحلهٔ کشت</button>
+                    </div>
+                    <div id="technical474-crop-measured-box" class="small mt-2" hidden>
+                      <div class="row g-2">
+                        <label class="col-md-8">نرخ معتبر آب آبیاری (لیتر در روز بر مترمربع زیر کشت)
+                          <input id="technical474-quick-rate" class="form-control form-control-sm" type="text" inputmode="decimal" dir="ltr">
+                        </label>
+                        <label class="col-md-4">طول دورهٔ کشت (روز؛ اختیاری)
+                          <input id="technical474-quick-days" class="form-control form-control-sm" type="text" inputmode="numeric" dir="ltr">
+                        </label>
+                      </div>
+                    </div>
+                    <p id="technical474-crop-hint" class="small mt-2 mb-1" role="status"></p>
+                    <ul id="technical474-crop-result" class="small mb-1"></ul>
+                    <a class="small" href="https://www.nazroshd.ir/other_file/%D9%86%D8%B4%D8%B1%DB%8C%D9%87-474.pdf#page=134" target="_blank" rel="noopener noreferrer">نشریهٔ ۴۷۴، رابطهٔ آب مراحل و جدول اوج</a>
+                  </section>
+                  <button id="technical474-quick-reset" type="button" class="btn btn-sm btn-outline-secondary mt-2">پاک‌کردن محاسبهٔ سریع</button>
+                </section>
+                <h3 class="fs-6 fw-bold mt-3">معادلات و محاسبات تخصصی</h3>
                 <div class="border rounded p-2 mt-2">
                   <p id="technical474-progress" class="small text-muted mb-1"></p>
                   <h4 id="technical474-title" class="fs-6 fw-bold"></h4>
@@ -3168,7 +3221,7 @@
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
   <script src="./nezam-core.js?v=technical-desk-1"></script>
   <script src="./nezam-regulatory-case.js?v=technical-ai-1"></script>
-  <script defer src="./nezam-technical-474.js?v=technical-desk-1"></script>
+  <script defer src="./nezam-technical-474.js?v=technical-desk-2"></script>
   <script src="./nezam-drive-documents.js?v=office-dots-3"></script>
   <script src="./nezam-office-calendar.js?v=office-dots-3"></script>
   <script src="./nezam-office-sms-inbox.js?v=office-dots-3"></script>
