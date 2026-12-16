@@ -402,7 +402,7 @@
         '<small>کلاسه ' + esc(fa(c.code || '—')) + ' · شناسه ' + esc(fa(c.nid || 'ثبت نشده')) + '</small></div></div>' +
       '<div class="cc3-active-facts"><span>' + esc(groupLabel(c)) + '</span><span>' + esc(c.project || 'نوع طرح مشخص نشده') + '</span><span>ظرفیت: ' + esc(fa(c.cap || 'ثبت نشده')) + '</span>' +
         '<span class="cc3-status cc3-status-' + st[1] + '">' + esc(st[0]) + '</span></div>' +
-      '<div class="cc3-active-actions"><button type="button" data-cc-quick="info">اطلاعات</button><button type="button" data-cc-quick="map">کروکی زمین</button><button type="button" data-cc-quick="letters">مکاتبات</button><button type="button" onclick="NezamSms.open()">پیامک متقاضی</button><button type="button" onclick="switchMainPane(\'pane-ai\')">بررسی با Dots</button><button type="button" data-cc-quick="list">فهرست پرونده‌ها</button></div>';
+      '<div class="cc3-active-actions"><button type="button" data-cc-quick="info">اطلاعات</button><button type="button" data-cc-quick="map">کروکی زمین</button><button type="button" data-cc-quick="letters">مکاتبات</button><button type="button" onclick="NezamSms.open()">پیامک متقاضی</button><button type="button" onclick="switchMainPane(\'pane-technical\')">محاسبات فنی</button><button type="button" data-cc-quick="list">فهرست پرونده‌ها</button></div>';
   }
 
   function statusForStep(c, id) {

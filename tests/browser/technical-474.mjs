@@ -1,0 +1,66 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+try {
+  const page=await b.newPage({serviceWorkers:'block',viewport:{width:375,height:860}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async r=>{
+    const u=new URL(r.request().url()), filename=u.pathname.slice(1)||'index.html';
+    if(u.origin!=='http://localhost:6360'||!/^[\w.-]+$/.test(filename))return r.abort();
+    try {await r.fulfill({body:await readFile(filename),contentType:filename.endsWith('.html')?'text/html; charset=utf-8':filename.endsWith('.js')?'text/javascript':'text/css'});}
+    catch {await r.abort();}
+  });
+  await page.goto('http://localhost:6360');
+  const use=sel=>page.locator(sel).first().evaluate(e=>e.click());
+  const select=(id,val)=>page.locator('#technical474-'+id).selectOption(val);
+  const fields=()=>page.locator('#technical474-fields :is(input,textarea)');
+  const run=()=>use('#technical474-calculate');
+  const result=()=>page.locator('#technical474-result').innerText();
+  assert.equal(await page.locator('#nav-btn-ai, #dots-mode, #technical-ai-panel').count(),0);
+  await use('#nav-btn-technical');
+  assert.ok(await page.locator('#pane-technical').isVisible());
+  assert.match(await page.locator('#technical474-progress').innerText(),/گام/);
+  const chosen=await page.evaluate(()=>String(window.NezamTechnical474.models.filter(x=>x.group==='water').findIndex(x=>x.id==='cycle-water')));
+  await select('jump',chosen);
+  await fields().nth(0).fill('۶۰۰');
+  await fields().nth(1).fill('۳۰؛۳؛۰٫۸؛۱۰\n۱۰؛۴؛۱؛۱۰');
+  await run();
+  assert.match(await result(),/۱٬۸۴۸ لیتر در روز/);
+  assert.equal(await page.locator('#c-actual-water').inputValue(),'');
+  await use('#technical474-next');
+  assert.match(await page.locator('#technical474-title').innerText(),/راندمان/);
+  await use('#technical474-back');
+  assert.equal(await fields().nth(0).inputValue(),'۶۰۰');
+  await select('category','review');
+  assert.equal(await page.locator('#technical474-calculate').isDisabled(),true);
+  await select('kind','mushroom');
+  assert.equal(await page.locator('#technical474-category').inputValue(),'mushroom');
+  await select('jump','3');
+  await fields().nth(0).fill('۱۴۴');
+  await fields().nth(1).fill('۲۵');
+  await fields().nth(2).fill('۴');
+  await run();
+  assert.match(await result(),/۱۴٫۴ تن در سال/);
+  for (const [kind,index,inputs,needle] of [
+    ['livestock',0,['300','330','30'],/۱ کیلوگرم/],
+    ['poultry',1,['۹۰','۱۰۰'],/۹۰ ٪/],
+    ['fish',0,['۲٬۰۰۰','۲۵۰','۲'],/۵۰۰ کیلوگرم/],
+    ['bee',0,['۲۰','۱۵'],/۳۰۰ کیلوگرم/],
+    ['wildlife',0,['۲۰','۱۰','۱۵۰','۵'],/۳۰ مترمربع/]
+  ]) {
+    await select('kind',kind);await select('jump',String(index));
+    for(let i=0;i<inputs.length;i++)await fields().nth(i).fill(inputs[i]);
+    await run();assert.match(await result(),needle);
+  }
+  await use('#nav-btn-cases');
+  await use('[data-cc-new="GREENHOUSE_MUSHROOM"]');
+  await page.locator('#c-actual-land').fill('۱۰۰۰');
+  await use('#case-open-technical');
+  assert.ok(await page.locator('#pane-technical').isVisible());
+  await use('#nav-btn-cases');
+  assert.equal(await page.locator('#c-actual-land').inputValue(),'۱۰۰۰');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nezam636_unified_cases')||'[]').length),0);
+  assert.deepEqual(errors,[]);
+  console.log('Mobile: period average, step navigation and persistence, blocked formula, separate mushroom calculation and zero case saves.');
+} finally { await b.close(); }

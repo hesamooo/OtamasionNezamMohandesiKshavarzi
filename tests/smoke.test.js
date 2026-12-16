@@ -77,9 +77,10 @@ test('literal HTML ids are unique', () => {
   assert.deepEqual([...new Set(duplicates)], []);
 });
 
-test('the office uses one reviewed Dots handoff without legacy assistant endpoints', () => {
+test('the office uses the independent technical desk without legacy assistant endpoints', () => {
   const html = read('index.html');
-  assert.match(html, /href="https:\/\/chatgpt\.com\/dots"/);
+  assert.match(html, /id="pane-technical"/);
+  assert.doesNotMatch(html, /id="dots-mode"|nezam-openai-technical-review\.js/);
   assert.equal((html.match(/<script[^>]+nezam-ai-assistant\.js/g)||[]).length,1);
   assert.doesNotMatch(html, /<script[^>]+nezam-(agent-engine|master-agent|rule-advisor|agent-field-guide)\.js|gemini-key/);
   for (const name of ['nezam-ai-assistant.js','nezam-agent-knowledge.js','nezam-regulatory-case.js','nezam-operations.js']) {
@@ -150,7 +151,7 @@ test('interface navigation and dashboard use the compact responsive layout', () 
   assert.ok(labels.includes('📊 پیشخوان'));
   assert.ok(labels.includes('📁 پرونده‌ها'));
   assert.ok(labels.includes('🗺️ کروکی UTM'));
-  assert.ok(labels.includes('دستیار Dots'));
+  assert.ok(labels.includes('محاسبات فنی'));
 
   const styleMatch = html.match(/<style id="nezam-clean-layout-2026">([\s\S]*?)<\/style>/);
   assert.ok(styleMatch, 'clean responsive layout stylesheet must exist');

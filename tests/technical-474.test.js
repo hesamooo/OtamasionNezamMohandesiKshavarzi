@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const env=vm.createContext({});
+const source=fs.readFileSync('nezam-technical-474.js','utf8');
+vm.runInContext(source,env);
+const {run,models,numeric}=env.NezamTechnical474;
+const values=(key, x)=>Array.from(run(key,x),y=>y.value);
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, a+' vs '+b);
+test('localized numbers, no guessed data and blocked equations are not executable',()=>{
+  assert.equal(numeric('۱٬۲۰۰٫۵'),1200.5);
+  assert.ok(Number.isNaN(numeric('1,23')));
+  assert.throws(()=>run('verify-26',{}),/فعال نیست/);
+  assert.throws(()=>run('footprint',{land:1000,foot:1100}),/بیشتر/);
+  assert.throws(()=>run('cycle-water',{crop:600,phases:'۳۱؛۳؛۰٫۸؛۱۰\n۱۱؛۲؛۰٫۷'}),/ردیف 2/);
+  assert.throws(()=>run('gross-efficiency',{net:100,eta:0}),/دامنه/);
+  assert.ok(models.length>=40&&new Set(models.map(r=>r.id)).size===models.length);
+  assert.doesNotMatch(source,/fetch\(|localStorage|saveAllDB|postMessage/);
+});
+test('treatment of cycle days is weighted and exact, never uses gross land or converts to flow',()=>{
+  assert.deepEqual(values('cycle-water',{crop:'۶۰۰',phases:'۳۰؛۳؛۰٫۸؛۱۰\n۱۰؛۴؛۱؛۱۰'}).map(x=>Math.round(x)),[40,67200,73920,1848]);
+  near(values('monthly-water',{pet:3,kc:.8,days:30,loss:10,crop:600})[1],47520);
+  near(values('runtime',{g:1200,n:100,q:4})[0],3);
+  near(values('interval',{dx:12,dt:3})[0],4);
+});
+test('verified worked examples: fan sizing, heating, geometric volume, pressure and lights',()=>{
+  assert.equal(values('flow-fan',{floor:1000,rate:170})[0],170000);
+  near(values('span-volume',{n:3,l:40,w:8,h1:4,h2:1.5})[0],4800.48);
+  near(values('heating',{cover:1500,floor:1000,k:7,inside:12,outside:-14})[0],273000);
+  near(values('heat-air-example',{area:7584,u:.7,air:51100,dt:23})[2],145608.4);
+  near(values('lateral',{head:9,loss:4,rise:-2})[0],11);
+  near(values('pump',{head:10,pipe:5,other:2,static:4})[0],22);
+  near(values('lighting',{solar:0,tr:.7,target:10,hours:10,net:100,fixture:1000,loss:1})[3],28);
+});
+test('mushroom production uses explicitly entered productive bed rather than plot area',()=>{
+  assert.deepEqual(values('beds',{rooms:2,racks:3,tiers:4,l:5,w:1.2}),[144]);
+  assert.deepEqual(values('mushroom-yield',{bed:144,yield:25,cycles:4}),[3600,14.4]);
+  assert.throws(()=>run('mushroom-yield',{land:1000,yield:25,cycles:4}),/سطح مفید بستر/);
+});
+test('separate calculators work in every group with no preset legal threshold',()=>{
+  assert.equal(values('livestock-adg',{start:300,end:330,days:30})[0],1);
+  assert.equal(values('poultry-hen-day',{eggs:90,henDays:100})[0],90);
+  assert.throws(()=>run('poultry-hen-day',{eggs:110,henDays:100}),/بیشتر/);
+  assert.deepEqual(values('fish-biomass',{live:2000,g:250,rate:2}),[500,10]);
+  assert.equal(values('bee-honey',{n:20,yield:15})[0],300);
+  assert.deepEqual(values('wild-enclosure',{length:20,width:10,usable:150,n:5}),[200,30]);
+});
