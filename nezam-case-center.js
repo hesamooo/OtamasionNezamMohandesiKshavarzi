@@ -145,9 +145,12 @@
     var stats = getArchiveStats(c);
     return !!(stats && !stats.cloudError && Number(stats.done || 0) >= Number(stats.required || 0));
   }
+  function nextCaseStep(c) {
+    if (managed(c)) return window.NezamEstablishmentFlow.evaluate(c).first;
+    return suggestedStep(c);
+  }
   function suggestedStep(c) {
     if (!c) return 'sub-list';
-    if (managed(c)) return window.NezamEstablishmentFlow.evaluate(c).first;
     if (!infoComplete(c)) return 'sub-info';
     if (!guideComplete(c)) return 'sub-guide';
 
@@ -380,7 +383,7 @@
     grid.innerHTML = matches.map(function (c) {
       var selected = String(c.id) === String(window.activeCaseId || '');
       var st = statusMeta(c);
-      var next = suggestedStep(c);
+      var next = nextCaseStep(c);
       var nextName = (orderedSteps(c).find(function (s) { return s.id === next; }) || STEPS[1]).title;
       return '<article class="cc3-case-card ' + (selected ? 'is-selected' : '') + '" data-case-card="' + esc(c.id) + '">' +
         '<div class="cc3-card-top"><div class="cc3-card-name"><span class="cc3-case-code">کلاسه ' + esc(fa(c.code || '—')) + (codeCounts.get(window.caseCodeKey(c.code)) > 1 ? ' · کلاسه تکراری' : '') + '</span><h5>' + esc(c.name || 'متقاضی جدید') + '</h5>' +
@@ -578,7 +581,7 @@
         if (window.selectActiveCase(record.id) === false) return;
         if (action === 'map') window.switchMainPane('pane-croquis');
         else if (action === 'letter') window.switchMainPane('pane-letters');
-        else if (action === 'continue') go(suggestedStep(record));
+        else if (action === 'continue') go(nextCaseStep(record));
         else go('sub-info');
         render();
         return;
