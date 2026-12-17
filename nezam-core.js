@@ -630,59 +630,90 @@ function normalizeAllCasesSchema() {
 }
 normalizeAllCasesSchema();
 
+// Encode every section before the first write. Roll back only bytes this tab still owns.
+function commitOfficeStorage(extra, forCloud) {
+  if (!officeStorageMatches() || window.__officeRollbackFailed) throw new Error(caseConflictMessage);
+  var manifest = checkedOfficeManifest(localStorage.getItem(NEZAM_DELETION_MANIFEST_KEY));
+  var entries = [
+    [caseStorageKey, JSON.stringify(casesDB)],
+    ["nezam636_letters", JSON.stringify(lettersDB)],
+    ["nezam636_tasks", JSON.stringify(tasksDB)],
+    [NEZAM_DELETION_MANIFEST_KEY, JSON.stringify(manifest)],
+    ["nezam636_doc_checklists_v2", JSON.stringify(DOC_CHECKLISTS)],
+    ["nezam636_act_specs_v3", JSON.stringify(ACT_SPECS)],
+    ["nezam636_active_case_id", String(activeCaseId || "")]
+  ].concat(extra);
+  var changes = entries.map(function(pair) {
+    if (typeof pair[1] !== "string") throw new Error("بخش ناقص در اطلاعات دفتر");
+    return [pair[0], pair[1], localStorage.getItem(pair[0])];
+  }).filter(function(row) { return row[1] !== row[2]; });
+  if (!changes.length) return;
+  var dirty = "__gdrive_local_change_ts";
+  if (!forCloud) {
+    var old = localStorage.getItem(dirty);
+    var stamp = Math.max(Date.now(), Number(old || 0) + 1, Number(localStorage.getItem("__gdrive_sync_ts") || 0) + 1);
+    if (!Number.isSafeInteger(stamp)) throw new Error("زمان ذخیره نامعتبر است.");
+    changes.unshift([dirty, String(stamp), old]);
+  }
+  var priorFlush = window.__gdriveInternalFlush;
+  var written = [];
+  window.__gdriveInternalFlush = true;
+  try {
+    changes.forEach(function(row) {
+      if (localStorage.getItem(row[0]) !== row[2]) throw new Error(caseConflictMessage);
+      localStorage.setItem(row[0], row[1]);
+      written.push(row);
+    });
+    entries.forEach(function(pair) {
+      if (localStorage.getItem(pair[0]) !== pair[1]) throw new Error(caseConflictMessage);
+    });
+  } catch (error) {
+    written.reverse().forEach(function(row) {
+      try {
+        if (localStorage.getItem(row[0]) !== row[1]) throw new Error(caseConflictMessage);
+        if (row[2] === null) localStorage.removeItem(row[0]);
+        else localStorage.setItem(row[0], row[2]);
+        if (localStorage.getItem(row[0]) !== row[2]) throw new Error(caseConflictMessage);
+      } catch (_) { window.__officeRollbackFailed = true; }
+    });
+    throw error;
+  } finally {
+    window.__gdriveInternalFlush = priorFlush;
+  }
+  observedCasesRaw = entries[0][1];
+  observedLettersRaw = entries[1][1];
+  observedTasksRaw = entries[2][1];
+  if (!forCloud && window.queueOfficeDriveSync) window.queueOfficeDriveSync();
+}
+
+function checkedOfficeManifest(raw) {
+  var value = raw === null ? { version: 1, cases: [], letters: [] } : JSON.parse(raw);
+  if (!value || ![value.cases, value.letters].every(function(rows) {
+    return Array.isArray(rows) && rows.every(function(row) {
+      return row && ["string","number"].includes(typeof row.id) && String(row.id).trim();
+    });
+  })) throw new Error("فهرست حذف‌ها معتبر نیست.");
+  return mergeNezamDeletionManifests(value, null);
+}
+
 function saveAllDB() {
-  if (!officeStorageMatches()) {
-    showToastMsg("اطلاعات دفتر در زبانهٔ دیگری تغییر کرده است. ذخیره متوقف شد. قبل از تازه‌سازی، تغییرات واردشده را جداگانه نگه دارید.", true);
+  try {
+    if (!officeStorageMatches()) throw new Error(caseConflictMessage);
+    applyNezamDeletionManifestToState();
+    commitOfficeStorage([], false);
+  } catch (error) {
+    showToastMsg(window.__officeRollbackFailed ?
+      "برگشت کامل تغییرات ممکن نشد. ارسال متوقف شد. از اطلاعات نسخهٔ پشتیبان بگیرید." :
+      error.message === caseConflictMessage ? caseConflictMessage :
+      "ثبت کامل نشد. فضای مرورگر و سلامت اطلاعات را بررسی کنید و پشتیبان بگیرید.", true);
     return false;
   }
-  // هیچ نسخه قدیمی/بازیابی‌شده‌ای نباید رکوردی را که در فهرست حذف دائمی است دوباره ذخیره کند.
-  applyNezamDeletionManifestToState();
-  var storageEntries = [
-    ["nezam636_unified_cases", casesDB],
-    ["nezam636_letters", lettersDB],
-    [NEZAM_DELETION_MANIFEST_KEY, readNezamDeletionManifest()],
-    ["nezam636_tasks", tasksDB],
-    ["nezam636_doc_checklists_v2", DOC_CHECKLISTS],
-    ["nezam636_act_specs_v3", ACT_SPECS],
-    ["nezam636_active_case_id", activeCaseId || ""]
-  ];
-  var failedKeys = [];
-
-  // هر بخش جداگانه ذخیره می‌شود تا خطای یک کلید، ذخیره سایر اطلاعات را متوقف نکند.
-  for (var i = 0; i < storageEntries.length; i++) {
-    try {
-      var serialized = JSON.stringify(storageEntries[i][1]);
-      if (storageEntries[i][0] === caseStorageKey) writeObservedCases(serialized);
-      else localStorage.setItem(storageEntries[i][0], serialized);
-      rememberOfficeWrite(storageEntries[i][0], serialized);
-    } catch (storageError) {
-      failedKeys.push(storageEntries[i][0]);
-      console.error("Nezam636 storage write failed:", storageEntries[i][0], storageError);
-    }
-  }
-
-  if (!failedKeys.length) {
-    try {
-      localStorage.removeItem("nezam636_cases_v6");
-      localStorage.removeItem("nezam636_letters_v6");
-    } catch (legacyCleanupError) {}
-  }
-  if (failedKeys.length) {
-    var now = Date.now();
-    var lastWarning = Number(window.__nezam636LastStorageWarningAt || 0);
-    if (typeof showToastMsg === "function" && now - lastWarning > 10000) {
-      window.__nezam636LastStorageWarningAt = now;
-      showToastMsg(
-        "⚠️ ذخیره بخشی از اطلاعات در حافظه مرورگر انجام نشد. فضای ذخیره‌سازی را آزاد کنید و فوراً از بخش پشتیبان‌گیری، فایل JSON تهیه کنید.",
-        true
-      );
-    }
-  } else {
-    window.__nezam636LastStorageWarningAt = 0;
-  }
-
+  try {
+    localStorage.removeItem("nezam636_cases_v6");
+    localStorage.removeItem("nezam636_letters_v6");
+  } catch (_) {}
   refreshAllViews();
-  return failedKeys.length === 0;
+  return true;
 }
 
 /* =========================================================================
@@ -2568,45 +2599,7 @@ function refreshAllViews() {
   renderUnifiedCasesMatrix();
   window.dispatchEvent(new Event("nezam-office-data-ready"));
 }
-function exportFullSystemBackup() {
-  var data = {
-    version: "636-PRO-V3",
-    exportDate: todayShamsi(),
-    casesDB: casesDB,
-    lettersDB: lettersDB,
-    tasksDB: tasksDB,
-    actSpecs: ACT_SPECS,
-    docChecklists: DOC_CHECKLISTS
-  };
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-  a.download = "Backup_Nezam636_Full_" + toEn(todayShamsi()).replace(/\//g, "-") + ".json";
-  a.click();
-  showToastMsg("نسخه پشتیبان کامل (شامل متقاضیان، نقشه‌های کروکی و نامه‌ها) دانلود شد.");
-}
-
-function importFullSystemBackup(e) {
-  var f = e.target.files[0];
-  if (!f) return;
-  var r = new FileReader();
-  r.onload = function(ev) {
-    try {
-      var d = JSON.parse(ev.target.result);
-      if (d.casesDB) casesDB = d.casesDB;
-      if (d.lettersDB) lettersDB = d.lettersDB;
-      if (d.tasksDB) tasksDB = d.tasksDB;
-      if (d.actSpecs) ACT_SPECS = d.actSpecs;
-      if (d.docChecklists) DOC_CHECKLISTS = d.docChecklists;
-      normalizeAllCasesSchema();
-      activeCaseId = casesDB.length ? casesDB[0].id : "";
-      saveAllDB();
-      loadActiveCaseIntoForm();
-      showToastMsg("پشتیبان کامل سامانه با موفقیت بازیابی شد.");
-    } catch (err) { alert("فایل پشتیبان نامعتبر است."); }
-  };
-  r.readAsText(f);
-}
-
+// Private backup export and recovery are handled by office-recovery.js.
 /* دانلود نسخه تک‌فایلی مستقل ویندوز (HTML خودکفا که روی هر مرورگری با دابل‌کلیک باز می‌شود و شامل کل اطلاعات فعلی است) */
 window.downloadStandaloneWindowsHTML = async function() {
   try {
@@ -2771,38 +2764,15 @@ if (document.readyState === "loading") {
    ========================================================================= */
 window.flushInMemoryStateToLocalStorage = function() {
   try {
-    if (!officeStorageMatches()) throw new Error(caseConflictMessage);
     applyNezamDeletionManifestToState();
-    window.__gdriveInternalFlush = true;
-    writeObservedCases(JSON.stringify(casesDB));
-    var nextLetters = JSON.stringify(lettersDB);
-    localStorage.setItem("nezam636_letters", nextLetters);
-    observedLettersRaw = nextLetters;
-    localStorage.setItem(NEZAM_DELETION_MANIFEST_KEY, JSON.stringify(readNezamDeletionManifest()));
-    var nextTasks = JSON.stringify(tasksDB);
-    localStorage.setItem("nezam636_tasks", nextTasks);
-    observedTasksRaw = nextTasks;
-    localStorage.setItem("nezam636_doc_checklists_v2", JSON.stringify(DOC_CHECKLISTS));
-    localStorage.setItem("nezam636_act_specs_v3", JSON.stringify(ACT_SPECS));
-    localStorage.setItem("nezam636_active_case_id", activeCaseId || "");
-    if (typeof brandCfg !== "undefined" && brandCfg) {
-      localStorage.setItem("nezam636_branding_cfg", JSON.stringify(brandCfg));
-    }
-    if (typeof tplCfg !== "undefined" && tplCfg) {
-      localStorage.setItem("nezam636_templates_cfg", JSON.stringify(tplCfg));
-    }
-    if (typeof currentPaperSize !== "undefined" && currentPaperSize) {
-      localStorage.setItem("nezam636_paper_size", currentPaperSize);
-    }
+    var extra = [];
+    if (typeof brandCfg !== "undefined" && brandCfg) extra.push(["nezam636_branding_cfg", JSON.stringify(brandCfg)]);
+    if (typeof tplCfg !== "undefined" && tplCfg) extra.push(["nezam636_templates_cfg", JSON.stringify(tplCfg)]);
+    if (typeof currentPaperSize !== "undefined" && currentPaperSize) extra.push(["nezam636_paper_size", String(currentPaperSize)]);
+    commitOfficeStorage(extra, true);
     return true;
-  } catch (e) {
-    console.error("Flush to localStorage failed; cloud snapshot must be stopped:", e);
-    return false;
-  } finally {
-    window.__gdriveInternalFlush = false;
-  }
+  } catch (_) { return false; }
 };
-
 window.reloadAllStateFromLocalStorage = function() {
   try {
     window.__gdriveInternalFlush = true;

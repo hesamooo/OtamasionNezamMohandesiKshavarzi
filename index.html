@@ -1317,6 +1317,10 @@
         <div class="px-3 py-1 rounded" style="background:rgba(0,0,0,0.32);border:1px solid rgba(233,196,106,0.4);">
           🕒 <span id="live-clock" class="fw-bold text-warning">--:--:--</span> | <small id="live-date">۱۴۰۵/۰۲/۱۳</small>
         </div>
+        <button type="button" id="office-recovery-open" class="btn btn-sm btn-light fw-bold" aria-haspopup="dialog">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v4H4zM6 8v12h12V8M10 12h4"/></svg>
+          پشتیبان و بازیابی
+        </button>
         <button type="button" class="btn btn-sm btn-warning fw-bold nezam-windows-export-btn" aria-label="دانلود نسخه مستقل ویندوز" onclick="downloadStandaloneWindowsHTML()" data-tip="دانلود کل اتوماسیون در یک فایل HTML مستقل برای اجرا روی هر ویندوز بدون اینترنت">
           💻 نسخه ویندوز
         </button>
@@ -3322,7 +3326,8 @@
   <div id="smart-mouse-tooltip"></div>
 
   <!-- ماژول‌های اصلی اتوماسیون مرکز خدمات ۶۳۶ خفر -->
-  <script src="./nezam-core.js?v=khafr-636-r1"></script>
+  <script src="./nezam-core.js?v=khafr-636-r2"></script>
+  <script src="./office-recovery.js?v=khafr-636-r2"></script>
   <script src="./nezam-establishment-flow.js?v=linear-establishment-1"></script>
   <script src="./nezam-regulatory-case.js?v=linear-establishment-1"></script>
   <script defer src="./nezam-field-guides.js?v=guide-1"></script>
@@ -3455,6 +3460,8 @@
 
       requireJsonArray('nezam636_unified_cases', 'پرونده‌ها');
       requireJsonArray('nezam636_letters', 'نامه‌ها');
+      requireJsonArray('nezam636_tasks', 'پیگیری‌ها');
+      for (const key of ['nezam636_unified_cases','nezam636_letters','nezam636_tasks']) readDriveRecordList(storageData, key);
 
       const rawManifest = storageData['nezam636_deletion_manifest_v1'];
       if (typeof rawManifest !== 'string') throw new Error('فهرست حذف دائمی موجود نیست؛ ذخیره ابری متوقف شد.');
@@ -3536,26 +3543,33 @@
     function readDriveRecordList(storage, key) {
       if (!storage || typeof storage[key] !== 'string') throw new Error('نسخه مبنای درایو خواندنی نیست.');
       const rows = JSON.parse(storage[key]);
-      if (!Array.isArray(rows) || rows.some(row => !row || !row.id ||
-          (key === 'nezam636_unified_cases' && row.code != null && !['string', 'number'].includes(typeof row.code)))) {
-        throw new Error('ساختار رکورد در نسخه پشتیبان معتبر نیست.');
+      const seen = new Set();
+      if (!Array.isArray(rows)) throw new Error('فهرست پشتیبان نامعتبر است.');
+      for (const row of rows) {
+        if (!row || !['string','number'].includes(typeof row.id) || !String(row.id).trim() ||
+            (key === 'nezam636_unified_cases' && row.code != null && !['string','number'].includes(typeof row.code))) {
+          throw new Error('ساختار رکورد در نسخه پشتیبان معتبر نیست.');
+        }
+        const id = String(row.id).trim();
+        if (seen.has(id)) throw new Error('شناسه تکراری در فهرست اطلاعات وجود دارد. عملیات متوقف شد.');
+        seen.add(id);
       }
       return rows;
     }
-
     function requireCompleteDriveSnapshot(remote, next) {
       if (!remote || !remote.storage) throw new Error('نسخه مبنای درایو خواندنی نیست.');
 
       const manifest = JSON.parse(next.nezam636_deletion_manifest_v1 || '{}');
+      const priorDeletes = JSON.parse(remote.storage.nezam636_deletion_manifest_v1 || '{"cases":[],"letters":[]}');
       for (const [key, group] of [['nezam636_unified_cases','cases'],['nezam636_letters','letters']]) {
         const previous = readDriveRecordList(remote.storage, key);
         const proposed = readDriveRecordList(next, key);
-        if (group === 'cases') {
-          // Older Apps Script deployments enforce the revision, but do not check case codes.
+        {
+          // Permit historical duplicates only within their original membership.
           const members = rows => {
             const groups = new Map();
             for (const row of rows) {
-              const code = caseCodeKey(row.code);
+              const code = caseCodeKey(group === 'cases' ? row.code : row.registryNo || '');
               if (!code) continue;
               if (!groups.has(code)) groups.set(code, []);
               groups.get(code).push(row.id);
@@ -3568,13 +3582,17 @@
             const allowed = existing.get(code) || [];
             for (const id of ids) {
               const index = allowed.indexOf(id);
-              if (index < 0) throw new Error('کلاسه تکراری است؛ پرونده جدید را بررسی کنید.');
+              if (index < 0) throw new Error(group === 'cases' ? 'کلاسه تکراری است؛ پرونده جدید را بررسی کنید.' : 'شماره ثبت دبیرخانه تکراری است.');
               allowed.splice(index, 1);
             }
           }
         }
         const ids = new Set(proposed.map(item => String(item.id)));
         const deleted = new Set((manifest[group] || []).map(item => String(item.id)));
+        if (!Array.isArray(priorDeletes[group]) || priorDeletes[group].some(item=>!deleted.has(String(item.id))) ||
+            proposed.some(item=>deleted.has(String(item.id)))) {
+          throw new Error('سوابق حذف با درایو سازگار نیست. پیش از ذخیره، بازخوانی کنید.');
+        }
         const missing = previous.filter(item => !item.id || (!ids.has(String(item.id)) && !deleted.has(String(item.id))));
         if (missing.length) {
           throw new Error('ذخیره متوقف شد. ' + missing.length.toLocaleString('fa-IR') +
@@ -3692,6 +3710,9 @@
         localStorage.setItem('__gdrive_has_local_data', '1');
         if (getLocalChangeTimestamp() <= snapshotMutationAt) {
           localStorage.removeItem('__gdrive_local_change_ts');
+        } else {
+          localStorage.setItem('__gdrive_local_change_ts', String(Math.max(getLocalChangeTimestamp(), confirmedTs + 1)));
+          syncRequestedWhileBusy = true;
         }
 
         setCloudStatus('✅ ذخیره در درایو انجام شد', '#15803d');
@@ -4043,6 +4064,12 @@
         if (bestSyncRecord) {
           readDriveRecordList(bestSyncRecord.storage, 'nezam636_unified_cases');
           readDriveRecordList(bestSyncRecord.storage, 'nezam636_letters');
+          if ('nezam636_tasks' in bestSyncRecord.storage) readDriveRecordList(bestSyncRecord.storage, 'nezam636_tasks');
+          else if (JSON.parse(localStorage.getItem('nezam636_tasks') || '[]').length)
+            throw new Error('نسخهٔ درایو فاقد فهرست پیگیری‌هاست. اطلاعات دستگاه حفظ شد.');
+          checkedOfficeManifest(localStorage.getItem('nezam636_deletion_manifest_v1'));
+          if ('nezam636_deletion_manifest_v1' in bestSyncRecord.storage)
+            checkedOfficeManifest(bestSyncRecord.storage.nezam636_deletion_manifest_v1);
         }
         if (!bestSyncRecord && !freshDatabase) syncConflictDetected = true;
         cloudReadSucceeded = !!bestSyncRecord || freshDatabase;
@@ -4091,9 +4118,10 @@
           const confirmRemoteRestore = confirm(
             'در این دستگاه تغییرات محلیِ ذخیره‌نشده وجود دارد یا نسخه Google Drive از نسخه تأییدشده محلی قدیمی‌تر است.\n' +
             'بازخوانی اجباری، اطلاعات محلی را با نسخه Google Drive جایگزین می‌کند.\n\n' +
-            'قبل از ادامه از اطلاعات محلی نسخه پشتیبان تهیه کرده‌اید؟'
+            'یک پشتیبان از سوابق ثبت‌شدهٔ این مرورگر دانلود شود؟ فایل را خصوصی نگه دارید.'
           );
-          if (!confirmRemoteRestore) {
+          if (!confirmRemoteRestore || !officeStorageMatches() || !window.exportFullSystemBackup() ||
+              !confirm('پس از اطمینان از دانلود پشتیبان، جایگزینی اطلاعات دستگاه با نسخهٔ Drive را تأیید می‌کنید؟')) {
             syncConflictDetected = true;
             setCloudStatus('⚠️ تغییرات محلی حفظ شد؛ بازخوانی لغو شد', '#b45309');
             return;
@@ -4144,6 +4172,8 @@
               throw new Error('نسخه درایو همه رکوردهای محلی را ندارد. اطلاعات دستگاه حفظ شد.');
             }
           }
+          if (protectedKeys.some((key, i) => localStorage.getItem(key) !== beforeRead[i]))
+            throw new Error('اطلاعات دستگاه هنگام بررسی تغییر کرد. بازخوانی را تکرار کنید.');
           const rollbackKeys = Array.from(new Set(
             entries.map(([k]) => k).concat([
               'nezam636_deletion_manifest_v1',
@@ -4200,6 +4230,9 @@
               expected.cases, expected.letters, window.casesDB, window.lettersDB, shownIds
             );
   
+            if ('nezam636_tasks' in bestSyncRecord.storage &&
+                JSON.stringify(window.tasksDB) !== JSON.stringify(JSON.parse(bestSyncRecord.storage.nezam636_tasks)))
+              throw new Error('پیگیری‌ها کامل بازخوانی نشدند.');
           } catch (restoreError) {
             const rollbackFailures = [];
             for (let i = rollbackKeys.length - 1; i >= 0; i--) {
@@ -4291,6 +4324,18 @@
     }
 
     // ۶. اتصال هوشمند به تغییرات حافظه    // ۶. اتصال هوشمند به تغییرات حافظه (فقط پس از اتمام بارگذاری اولیه از گوگل درایو)
+    window.queueOfficeDriveSync = function() {
+      if (!isInitialLoadDone || isRestoring || window.__gdriveInternalFlush) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => syncAllDataToDrive(false), 1800);
+    };
+
+    window.canRecoverOfficeRecords = function() {
+      return isInitialLoadDone && !isRestoring && !isSyncInProgress && !syncConflictDetected &&
+        lastKnownCloudTs !== null && lastKnownCloudTs === Number(localStorage.getItem('__gdrive_sync_ts') || 0) &&
+        !getLocalChangeTimestamp() && !window.__officeRollbackFailed && officeStorageMatches();
+    };
+
     const origSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key, value) {
       origSetItem.apply(this, arguments);
@@ -4301,7 +4346,7 @@
       if (!isInitialLoadDone || isRestoring || window.__gdriveInternalFlush) return;
 
       const previousDirtyTs = getLocalChangeTimestamp();
-      const nextDirtyTs = Math.max(Date.now(), previousDirtyTs + 1);
+      const nextDirtyTs = Math.max(Date.now(), previousDirtyTs + 1, Number(localStorage.getItem('__gdrive_sync_ts') || 0) + 1);
       try {
         origSetItem.call(window.localStorage, '__gdrive_local_change_ts', String(nextDirtyTs));
       } catch (dirtyMarkerError) {
@@ -4312,11 +4357,9 @@
         }
       }
 
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => syncAllDataToDrive(false), 1800);
+      window.queueOfficeDriveSync();
     };
 
-    // در دسترس قرار دادن توابع در سطح window    // در دسترس قرار دادن توابع در سطح window
     window.syncAllDataToDrive = syncAllDataToDrive;
     window.syncDeletionToDrive = function() {
       // حذف باید فوراً ارسال شود، نه اینکه پشت debounce معمول ۱٫۸ ثانیه‌ای بماند.
