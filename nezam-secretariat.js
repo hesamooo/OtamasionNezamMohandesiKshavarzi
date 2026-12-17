@@ -379,6 +379,37 @@
   }
 
   function installWrappers() {
+    // Use the shared case revision guard for both letter editors. No document
+    // content or session data is included in the warning.
+    if (window.officeStorageMatches && window.writeObservedCases && window.rememberOfficeWrite) {
+      window.persistLetterAndCaseData = function () {
+        var key = "nezam636_letters";
+        var before, next;
+        try {
+          if (!window.officeStorageMatches()) {
+            notify("اطلاعات دفتر تغییر کرده است. متن نامه را نگه دارید و پس از بازخوانی دوباره بررسی کنید.", true);
+            return false;
+          }
+          before = localStorage.getItem(key);
+          next = JSON.stringify(letters());
+          localStorage.setItem(key, next);
+          window.writeObservedCases(JSON.stringify(cases()));
+          window.rememberOfficeWrite(key, next);
+        } catch (error) {
+          try {
+            if (next !== undefined && localStorage.getItem(key) === next) {
+              if (before === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, before);
+            }
+          } catch (rollbackError) {
+            notify("بازگردانی محلی نامه کامل نشد. پیش از تکرار، سوابق را بررسی کنید.", true);
+          }
+          return false;
+        }
+        try { window.refreshAllViews(); } catch (error) { notify("فهرست را دوباره بررسی کنید.", true); }
+        return true;
+      };
+    }
     original.updateUI = window.updateLetterScopeUI;
     if (typeof original.updateUI === "function") {
       window.updateLetterScopeUI = function () {

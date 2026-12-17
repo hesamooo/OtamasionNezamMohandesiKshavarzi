@@ -498,6 +498,17 @@ function mergeSavedDocChecklists(savedDocs) {
 // Keep the bytes actually loaded, before schema normalization changes casesDB.
 var caseStorageKey = "nezam636_unified_cases";
 var observedCasesRaw;
+var observedLettersRaw, observedTasksRaw;
+function officeStorageMatches() {
+  return caseStorageMatches() &&
+    localStorage.getItem("nezam636_letters") === observedLettersRaw &&
+    localStorage.getItem("nezam636_tasks") === observedTasksRaw;
+}
+
+function rememberOfficeWrite(key, serialized) {
+  if (key === "nezam636_letters") observedLettersRaw = serialized;
+  if (key === "nezam636_tasks") observedTasksRaw = serialized;
+}
 var draftStorageConflict = false;
 var caseConflictMessage = "فهرست پرونده‌ها در زبانه دیگری تغییر کرده است. مشخصات واردشده را کپی کنید، صفحه را تازه‌سازی کنید و پس از بررسی آخرین پرونده‌ها دوباره ذخیره کنید.";
 
@@ -530,6 +541,8 @@ try {
   }
   observedCasesRaw = initialCasesRaw;
   var initialLettersRaw = readCanonicalOrMigrateLegacy("nezam636_letters", "nezam636_letters_v6");
+  observedLettersRaw = initialLettersRaw;
+  observedTasksRaw = localStorage.getItem("nezam636_tasks");
   if (initialLettersRaw !== null) {
     var loadedLetters = JSON.parse(initialLettersRaw);
     if (Array.isArray(loadedLetters)) lettersDB = loadedLetters;
@@ -618,6 +631,10 @@ function normalizeAllCasesSchema() {
 normalizeAllCasesSchema();
 
 function saveAllDB() {
+  if (!officeStorageMatches()) {
+    showToastMsg("اطلاعات دفتر در زبانهٔ دیگری تغییر کرده است. ذخیره متوقف شد. قبل از تازه‌سازی، تغییرات واردشده را جداگانه نگه دارید.", true);
+    return false;
+  }
   // هیچ نسخه قدیمی/بازیابی‌شده‌ای نباید رکوردی را که در فهرست حذف دائمی است دوباره ذخیره کند.
   applyNezamDeletionManifestToState();
   var storageEntries = [
@@ -637,6 +654,7 @@ function saveAllDB() {
       var serialized = JSON.stringify(storageEntries[i][1]);
       if (storageEntries[i][0] === caseStorageKey) writeObservedCases(serialized);
       else localStorage.setItem(storageEntries[i][0], serialized);
+      rememberOfficeWrite(storageEntries[i][0], serialized);
     } catch (storageError) {
       failedKeys.push(storageEntries[i][0]);
       console.error("Nezam636 storage write failed:", storageEntries[i][0], storageError);
@@ -1661,9 +1679,11 @@ function uploadCaseDocFile(event, docCode, docTitle, replaceFileId) {
         var successText = context.versioned
           ? "نسخه جدید در Google Drive ذخیره شد؛ " + toFa(supersededCount) + " نسخه قبلی غیرفعال و برای سابقه نگهداری شدند."
           : successCount + " فایل با موفقیت در Google Drive ذخیره شد.";
-        showToastMsg(failureCount
-          ? successText + " " + failureCount + " فایل ناموفق بود. جزئیات را در گزارش بارگذاری ببینید."
-          : successText, !!failureCount);
+        if (!successCount) {
+          showToastMsg("ذخیرهٔ فایل تأیید نشد. پیش از تکرار، فهرست بایگانی این پرونده را بازخوانی کنید.", true);
+        } else {
+          showToastMsg(successText + (failureCount ? " ذخیرهٔ " + toFa(failureCount) + " فایل تأیید نشد." : ""), !!failureCount);
+        }
       }
       if (failureCount) console.warn("Drive document upload failures:", result.failures);
       if (typeof renderActiveCaseDocsChecklist === "function") renderActiveCaseDocsChecklist();
@@ -1810,8 +1830,9 @@ function renderActiveCaseDocsChecklist() {
       try {
         var result = await window.NezamDriveDocuments.retryFailed();
         var failed = result.failures ? result.failures.length : 0;
-        showToastMsg((result.successes ? result.successes.length : 0) + " فایل در تلاش مجدد ذخیره شد." +
-          (failed ? " " + failed + " فایل همچنان ناموفق است." : ""), !!failed);
+          var savedCount = result.successes ? result.successes.length : 0;
+          showToastMsg((savedCount ? toFa(savedCount) + " فایل در تلاش مجدد ذخیره شد." : "") +
+            (failed ? " ذخیرهٔ " + toFa(failed) + " فایل تأیید نشد." : ""), !!failed);
         renderActiveCaseDocsChecklist();
       } catch (error) {
         showToastMsg(error.message || "تلاش مجدد ناموفق بود.", true);
@@ -2452,16 +2473,23 @@ function addOfficeTask() {
   var c = getActiveCase();
   var title = document.getElementById("tsk-title").value.trim();
   if (!title) return;
+  var owner = document.getElementById("tsk-owner");
   tasksDB.unshift({
-    id: "T-" + new Date().getTime(),
+    id: "T-" + new Date().getTime() + "-" + crypto.getRandomValues(new Uint32Array(1))[0],
+    assignee: owner ? owner.value.trim() : "",
     caseId: c ? c.id : "",
     title: title + (c ? " (" + c.name + ")" : ""),
     cat: document.getElementById("tsk-cat").value,
     due: document.getElementById("tsk-due").value,
     status: "در حال پیگیری"
   });
+  if (!saveAllDB()) {
+    if (localStorage.getItem("nezam636_tasks") !== JSON.stringify(tasksDB)) tasksDB.shift();
+    refreshAllViews();
+    return;
+  }
   document.getElementById("tsk-title").value = "";
-  saveAllDB();
+  if (owner) owner.value = "";
 }
 
 function refreshAllViews() {
@@ -2529,7 +2557,7 @@ function refreshAllViews() {
       var tk = tasksDB[t] || {};
       var done = tk.status === "انجام شده";
       tHtml += '<div class="col-md-6"><div class="p-2 border rounded d-flex justify-content-between align-items-center ' + (done ? 'bg-success-subtle' : 'bg-white') + '">' +
-        '<div class="small"><span class="badge bg-secondary me-1">' + escapeHtmlCore(tk.cat) + '</span> <b>' + escapeHtmlCore(tk.title) + '</b> <small class="text-muted">(' + escapeHtmlCore(toFa(tk.due)) + ')</small></div>' +
+        '<div class="small"><span class="badge bg-secondary me-1">' + escapeHtmlCore(tk.cat) + '</span> <b>' + escapeHtmlCore(tk.title) + '</b><div class="text-muted">مسئول ' + escapeHtmlCore(tk.assignee || "تعیین نشده") + ' · سررسید ' + escapeHtmlCore(toFa(tk.due || "تعیین نشده")) + '</div></div>' +
         '<div class="d-flex gap-1"><button type="button" class="btn btn-sm btn-outline-success py-0" onclick="tasksDB[' + t + '].status=\'انجام شده\';saveAllDB();" aria-label="علامت‌گذاری انجام شد">✔</button><button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="tasksDB.splice(' + t + ',1);saveAllDB();" aria-label="حذف پیگیری">✕</button></div>' +
       '</div></div>';
     }
@@ -2583,7 +2611,12 @@ function importFullSystemBackup(e) {
 window.downloadStandaloneWindowsHTML = async function() {
   try {
     showToastMsg("⏳ در حال ساخت نسخه مستقل ویندوز و آماده‌سازی فایل‌های برنامه...");
-    var docClone = document.documentElement.cloneNode(true);
+    // Read the clean application shell. A live DOM clone contains transient forms,
+    // opened panels, and a navigation tree whose listeners cannot be serialized.
+    var templateResponse = await fetch("./index.html", {cache:"no-store", mode:"same-origin"});
+    if (!templateResponse.ok) throw new Error("دریافت پوستهٔ دفتر ممکن نشد.");
+    var docClone = new DOMParser().parseFromString(await templateResponse.text(), "text/html").documentElement;
+    if (!docClone.querySelector('script[src^="./khafr-ui.js"]')) throw new Error("پوستهٔ دفتر کامل نیست.");
     var bodyEl = docClone.querySelector("body");
     if (!bodyEl) throw new Error("ساختار صفحه برای تهیه نسخه مستقل کامل نیست.");
 
@@ -2627,13 +2660,27 @@ window.downloadStandaloneWindowsHTML = async function() {
 
     // ماژول‌ها در همان جای اصلی خود به اسکریپت داخلی تبدیل می‌شوند تا ترتیب وابستگی‌ها حفظ شود.
     var externalScripts = Array.prototype.slice.call(docClone.querySelectorAll("script[src]"));
-    var bundledNames = ["nezam-core.js", "nezam-customizer.js", "nezam-ai-assistant.js", "nezam-drive-documents.js", "nezam-regulatory-case.js", "nezam-beneficiary-information.js"];
+    var bundledNames = externalScripts.map(node => node.getAttribute("src").split("?")[0]);
+    if (!bundledNames.includes("./nezam-core.js")) throw new Error("هستهٔ برنامه پیدا نشد.");
+    var styles = Array.from(docClone.querySelectorAll('link[rel="stylesheet"]'));
+    await Promise.all(styles.map(async function(link) {
+      var target = link.getAttribute("href");
+      if (!/^\.\/[\w-]+\.css(?:\?|$)/.test(target)) throw new Error("مسیر پوسته نامعتبر است.");
+      var response = await fetch(target,{cache:"no-store",mode:"same-origin"});
+      if (!response.ok) throw new Error("فایل پوسته دریافت نشد.");
+      var css = await response.text();
+      if (!css.trim() || /<\/style|<html/i.test(css)) throw new Error("فایل پوسته معتبر نیست.");
+      var style = docClone.ownerDocument.createElement("style");
+      if (link.media) style.media = link.media;
+      style.textContent = css;
+      link.replaceWith(style);
+    }));
     var bundledCount = 0;
 
     for (var i = 0; i < externalScripts.length; i++) {
       var oldScript = externalScripts[i];
       var src = oldScript.getAttribute("src") || "";
-      if (!bundledNames.some(function(name) { return src.indexOf(name) !== -1; })) continue;
+      if (!/^\.\/[\w-]+\.js(?:\?|$)/.test(src)) throw new Error("مسیر ماژول نامعتبر است.");
 
       var response = await fetch(src, { cache: "no-store" });
       if (!response.ok) {
@@ -2642,8 +2689,14 @@ window.downloadStandaloneWindowsHTML = async function() {
       var scriptText = await response.text();
       if (!scriptText.trim()) throw new Error("فایل برنامه خالی است: " + src);
 
-      var inlineScript = document.createElement("script");
-      inlineScript.textContent = scriptText.replace(/<\/script/gi, "<\\/script");
+      var inlineScript = docClone.ownerDocument.createElement("script");
+      inlineScript.defer = oldScript.defer;
+      var bytes = new TextEncoder().encode(scriptText);
+      var binary = "";
+      for (var offset=0;offset<bytes.length;offset+=8192) {
+        binary += String.fromCharCode.apply(null,bytes.subarray(offset,offset+8192));
+      }
+      inlineScript.src = "data:text/javascript;charset=utf-8;base64," + btoa(binary);
       oldScript.parentNode.replaceChild(inlineScript, oldScript);
       bundledCount++;
     }
@@ -2718,12 +2771,17 @@ if (document.readyState === "loading") {
    ========================================================================= */
 window.flushInMemoryStateToLocalStorage = function() {
   try {
+    if (!officeStorageMatches()) throw new Error(caseConflictMessage);
     applyNezamDeletionManifestToState();
     window.__gdriveInternalFlush = true;
     writeObservedCases(JSON.stringify(casesDB));
-    localStorage.setItem("nezam636_letters", JSON.stringify(lettersDB));
+    var nextLetters = JSON.stringify(lettersDB);
+    localStorage.setItem("nezam636_letters", nextLetters);
+    observedLettersRaw = nextLetters;
     localStorage.setItem(NEZAM_DELETION_MANIFEST_KEY, JSON.stringify(readNezamDeletionManifest()));
-    localStorage.setItem("nezam636_tasks", JSON.stringify(tasksDB));
+    var nextTasks = JSON.stringify(tasksDB);
+    localStorage.setItem("nezam636_tasks", nextTasks);
+    observedTasksRaw = nextTasks;
     localStorage.setItem("nezam636_doc_checklists_v2", JSON.stringify(DOC_CHECKLISTS));
     localStorage.setItem("nezam636_act_specs_v3", JSON.stringify(ACT_SPECS));
     localStorage.setItem("nezam636_active_case_id", activeCaseId || "");
@@ -2763,6 +2821,8 @@ window.reloadAllStateFromLocalStorage = function() {
     if (caseDraft && rawCases !== observedCasesRaw) draftStorageConflict = true;
     observedCasesRaw = rawCases;
     var rawLetters = localStorage.getItem("nezam636_letters");
+    observedLettersRaw = rawLetters;
+    observedTasksRaw = localStorage.getItem("nezam636_tasks");
     if (rawLetters !== null) {
       var loadedLetters = JSON.parse(rawLetters);
       if (Array.isArray(loadedLetters)) lettersDB = loadedLetters;

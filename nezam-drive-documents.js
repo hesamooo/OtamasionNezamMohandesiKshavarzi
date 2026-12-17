@@ -441,7 +441,7 @@
     if (typeof window.renderActiveCaseDocsChecklist === 'function') window.renderActiveCaseDocsChecklist();
     if (successes.length && typeof window.logCaseAction === 'function') {
       var active = window.getActiveCase ? window.getActiveCase() : null;
-      if (active) window.logCaseAction(active,'بارگذاری '+successes.length+' فایل مدرک در Google Drive');
+      if (active && String(active.id) === String(context.caseId)) window.logCaseAction(active,'بارگذاری '+successes.length+' فایل مدرک در Google Drive');
     }
     return {successes:successes,failures:failures};
   }
@@ -494,6 +494,33 @@
   async function retryFailed() {
     if (!lastFailedFiles.length) throw new Error('فایل ناموفقی برای تلاش مجدد باقی نمانده است.');
     var pending = lastFailedFiles.slice();
+    var context = pending[0].context;
+    function checkDestination() {
+      var active = window.getActiveCase && window.getActiveCase();
+      if (!active || String(active.id) !== String(context.caseId) ||
+          pending.some(function(item) { return item.context.caseId !== context.caseId ||
+            item.context.docCode !== context.docCode; })) {
+        throw new Error('ابتدا پروندهٔ مبدأ را باز کنید و مقصد فایل را بررسی کنید.');
+      }
+    }
+    checkDestination();
+    var inventory = await list(context);
+    if (String(inventory.caseId) !== String(context.caseId)) throw new Error('مقصد بایگانی تأیید نشد.');
+    if (!window.crypto?.subtle) throw new Error('تطبیق فایل ممکن نیست. فهرست بایگانی را بررسی کنید.');
+    for (var item of pending) {
+      var digest = await window.crypto.subtle.digest('SHA-256', await item.file.arrayBuffer());
+      var hash = Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,'0')).join('');
+      if (inventory.documents.some(function(doc) {
+        if (doc.legacy || !doc.sha256) return (doc.fileName || doc.name) === item.file.name;
+        return doc.docCode === context.docCode && String(doc.sha256).toLowerCase() === hash;
+      })) {
+        throw new Error('فایل مشابه در بایگانی پیدا شد. ارسال مجدد متوقف شد. نسخه و وضعیت فایل را بررسی کنید.');
+      }
+    }
+    checkDestination();
+    if (pending.length !== lastFailedFiles.length || pending.some((entry,i)=>entry !== lastFailedFiles[i])) {
+      throw new Error('صف بارگذاری تغییر کرده است. دوباره بررسی کنید.');
+    }
     lastFailedFiles = [];
     return uploadFiles(pending.map(function(item) { return item.file; }), pending[0].context);
   }
