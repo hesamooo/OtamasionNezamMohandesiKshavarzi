@@ -1765,7 +1765,7 @@
     if (stageSelect && stageSelect.dataset.bound !== '1') {
       stageSelect.dataset.bound = '1';
       stageSelect.addEventListener('change', function () {
-        var c = getCase(), state = guideState(c);
+        var c = formCase(), state = guideState(c);
         state.permitStage = stageSelect.value;
         requestOptions(c);
         state.requestType = (byId('nrc-request-type') || {}).value || 'issue';
@@ -1787,7 +1787,7 @@
     if (request && request.dataset.bound !== '1') {
       request.dataset.bound = '1';
       request.addEventListener('change', function () {
-        var c = getCase();
+        var c = formCase();
         var state = guideState(c);
         state.requestGroup = getGroup(c);
         state.requestType = request.value;
