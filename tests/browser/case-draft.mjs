@@ -205,6 +205,34 @@ try {
   assert.equal(await otherTab.evaluate(k => localStorage.getItem(k), key), null);
   await click(save);
   assert.deepEqual((await rows()).map(c => c.name), ['شروع با حافظه خالی']);
+  // The permit stage in a fresh livestock draft must survive rendering and saving.
+  await click('[data-cc-new="LIVESTOCK_POULTRY_FISHERIES"]');
+  const stage = page.locator('#nrc-permit-stage');
+  const action = page.locator('#nrc-request-type');
+  await stage.selectOption('existing_operation');
+  assert.equal(await stage.inputValue(), 'existing_operation');
+  assert.deepEqual(await action.locator('option').evaluateAll(options => options.map(o => o.value)), ['issue']);
+  await page.evaluate(() => window.renderNezamRegulatoryCasePanel(window.caseDraft));
+  assert.equal(await stage.inputValue(), 'existing_operation');
+  await click('#cancel-case-draft');
+  assert.equal((await rows()).length, 1);
+  await click('[data-cc-new="LIVESTOCK_POULTRY_FISHERIES"]');
+  assert.equal(await stage.inputValue(), 'establishment');
+  await stage.selectOption('existing_operation');
+  await set('#c-name', 'پرونده آزمایشی بهره‌برداری');
+  await set('#c-nid', '9876543210');
+  await click(save);
+  const existing = (await rows()).find(row => row.name === 'پرونده آزمایشی بهره‌برداری');
+  assert.ok(existing);
+  const storedGuide = await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k))
+    .find(row => row.id === id).regulatoryProfile.permitGuide, [key, existing.id]);
+  assert.equal(storedGuide.permitStage, 'existing_operation');
+  assert.equal(storedGuide.requestType, 'issue');
+  assert.equal(storedGuide.isExistingOperation, true);
+  await page.reload();
+  await click('#nav-btn-cases');
+  await page.evaluate(id => selectActiveCase(id), existing.id);
+  assert.equal(await stage.inputValue(), 'existing_operation');
   await otherTab.close();
   console.log('Two-tab edit, deletion, removed key, stale opening, retained draft and normalized legacy retry passed.');
   console.log('Case Center draft, cancellation, creation, editing, educational preview and duplicate checks passed.');
