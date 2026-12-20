@@ -28,6 +28,7 @@ try {
   await page.evaluate(() => {
     const sample = {id:'sample-case', code:'آزمون-۱/۶۳۶', name:'متقاضی نمونه', nid:'', branch:'livestock'};
     window.getActiveCase = () => sample;
+    window.Nezaam636BeneficiaryInformation.render();
     window.__caseId = 'sample-case';
     document.getElementById('nezam636-otp-login-overlay')?.remove(); // Synthetic browser harness only.
     window.__calls = [];
