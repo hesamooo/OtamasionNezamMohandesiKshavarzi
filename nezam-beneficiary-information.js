@@ -354,18 +354,13 @@
       '<title>' + esc(title) + '</title><style>' + css + '</style></head><body>' +
       '<header class="nbi-header">' + officialHeader + '</header>' + content +
       '<footer class="nbi-footer">' + officialFooter + '</footer>' +
-      '<script>window.onload=function(){var fonts=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();Promise.resolve(fonts).then(function(){setTimeout(function(){window.focus();window.print();},350);});};<\/script></body></html>';
+      '</body></html>';
   }
   function printRecord(record) {
-    var win=window.open('','_blank');
-    if(!win){notify('مرورگر پنجره چاپ را مسدود کرده است؛ اجازه بازشدن پنجره را فعال کن.',true);return;}
     try {
-      var outputHtml = printHtml(record);
-      win.document.open();
-      win.document.write(outputHtml);
-      win.document.close();
+      if (!window.NezamCaseFileAccess) throw new Error('پیش‌نمایش بارگذاری نشده است؛ صفحه را تازه‌سازی کنید.');
+      window.NezamCaseFileAccess.showPrint(record.title || 'پیش‌نمایش برگه', printHtml(record));
     } catch(error) {
-      try { win.close(); } catch(closeError) {}
       notify(error && error.message ? error.message : 'آماده‌سازی چاپ با سربرگ رسمی ناموفق بود.', true);
     }
   }

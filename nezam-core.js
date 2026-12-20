@@ -2073,6 +2073,12 @@ function renderActiveCaseDocsChecklist() {
     });
   }
 
+  function officeFileButtons(file, viewLabel, downloadLabel) {
+    return window.NezamCaseFileAccess
+      ? window.NezamCaseFileAccess.buttons(file, String(c.id), viewLabel, downloadLabel)
+      : null;
+  }
+
   function renderDriveLibrary(cloudFiles, cloudError, folderUrl) {
     if (requestNumber !== documentRequestNumber || !getActiveCase() || String(getActiveCase().id) !== String(c.id)) return;
     if (libraryBody) {
@@ -2107,7 +2113,7 @@ function renderActiveCaseDocsChecklist() {
             : (status === "LEGACY" ? '<span class="badge bg-light text-dark border">فایل قدیمی</span>' : '<span class="badge bg-success">نسخه فعال</span>');
           var viewUrl = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
           var downloadUrl = /^https:\/\/drive\.google\.com\//.test(String(file.downloadUrl || "")) ? String(file.downloadUrl) : "";
-          var links = (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
+          var links = officeFileButtons(file, "👁️ مشاهده", "⬇️ دانلود") || (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
             (downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(downloadUrl) + '">⬇️ دانلود</a>' : '');
           var replace = (!inactive && !file.legacy && docCode !== "LEGACY")
             ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.html,.htm"></label>' : '';
@@ -2199,10 +2205,11 @@ function renderActiveCaseDocsChecklist() {
           var sizeLabel = size ? (size >= 1048576 ? (size / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(size / 1024)) + " KB") : "";
           var viewUrl = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
           var downloadUrl = /^https:\/\/drive\.google\.com\//.test(String(file.downloadUrl || "")) ? String(file.downloadUrl) : "";
+          var actions = officeFileButtons(file, "👁️ " + (file.fileName || file.name || "فایل"), "دریافت");
           return '<div class="d-flex flex-wrap align-items-center gap-1 border rounded p-1 mb-1 bg-white">' +
-            (viewUrl ? '<a class="small fw-bold text-decoration-none" href="' + escapeHtmlCore(viewUrl) + '" target="_blank" rel="noopener noreferrer">👁️ ' + safeName + '</a>' : '<span class="small fw-bold">' + safeName + '</span>') +
+            (actions || (viewUrl ? '<a class="small fw-bold text-decoration-none" href="' + escapeHtmlCore(viewUrl) + '" target="_blank" rel="noopener noreferrer">👁️ ' + safeName + '</a>' : '<span class="small fw-bold">' + safeName + '</span>')) +
             '<small class="text-muted">' + escapeHtmlCore(sizeLabel) + (Number(file.version || 1) > 1 ? ' · نسخه ' + escapeHtmlCore(toFa(file.version)) : '') + '</small>' +
-            (downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-1" href="' + escapeHtmlCore(downloadUrl) + '" target="_blank" rel="noopener noreferrer">دریافت</a>' : '') +
+            (!actions && downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-1" href="' + escapeHtmlCore(downloadUrl) + '" target="_blank" rel="noopener noreferrer">دریافت</a>' : '') +
             (!file.legacy ? '<label class="btn btn-sm btn-outline-primary py-0 px-1 m-0" title="نسخه جدید ذخیره می‌شود؛ نسخه قبلی غیرفعال و در سوابق نگهداری می‌شود">جایگزینی<input type="file" data-doc-action="replace" data-doc-code="' + safeCode + '" data-doc-title="' + safeTitle + '" data-file-id="' + safeId + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp" hidden></label>' : '') +
             '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" data-doc-action="remove-file" data-doc-code="' + safeCode + '" data-file-id="' + safeId + '">حذف</button>' +
             '</div>';
@@ -2255,7 +2262,7 @@ function renderActiveCaseDocsChecklist() {
               : (status === "LEGACY" ? '<span class="badge bg-light text-dark border">فایل قدیمی</span>' : '<span class="badge bg-success">نسخه فعال</span>');
             var viewUrl = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
             var downloadUrl = /^https:\/\/drive\.google\.com\//.test(String(file.downloadUrl || "")) ? String(file.downloadUrl) : "";
-            var links = (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
+            var links = officeFileButtons(file, "👁️ مشاهده", "⬇️ دانلود") || (viewUrl ? '<a class="btn btn-sm btn-outline-primary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(viewUrl) + '">👁️ مشاهده</a>' : '') +
               (downloadUrl ? '<a class="btn btn-sm btn-outline-secondary py-0 px-2" target="_blank" rel="noopener noreferrer" href="' + escapeHtmlCore(downloadUrl) + '">⬇️ دانلود</a>' : '');
             var replace = (!inactive && !file.legacy && docCode !== "LEGACY")
               ? '<label class="btn btn-sm btn-outline-warning py-0 px-2 m-0">جایگزینی<input type="file" hidden data-library-action="replace" data-file-id="' + safeId + '" data-doc-code="' + docCode + '" data-doc-title="' + docTitle + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.html,.htm"></label>'
@@ -2311,9 +2318,9 @@ function renderActiveCaseDocsChecklist() {
             legacyFiles.map(function(file) {
               var url = /^https:\/\/drive\.google\.com\//.test(String(file.webViewLink || "")) ? String(file.webViewLink) : "";
               return '<div class="d-flex flex-wrap align-items-center gap-2 small mb-1">' +
-                (url ? '<a href="' + escapeHtmlCore(url) + '" target="_blank" rel="noopener noreferrer">' : '') +
-                '📎 ' + escapeHtmlCore(file.fileName || file.name || "فایل قدیمی") +
-                (url ? '</a>' : '') +
+                (officeFileButtons(file, "📎 " + (file.fileName || file.name || "فایل قدیمی"), "") ||
+                  ((url ? '<a href="' + escapeHtmlCore(url) + '" target="_blank" rel="noopener noreferrer">' : '') +
+                  '📎 ' + escapeHtmlCore(file.fileName || file.name || "فایل قدیمی") + (url ? '</a>' : ''))) +
                 '<button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" data-legacy-delete="' + escapeHtmlCore(file.fileId || file.id || "") + '">حذف</button>' +
                 '<span class="text-muted">برای تکمیل چک‌لیست، فایل را از مسیر افزودن فایل به مدرک مربوط متصل کنید.</span></div>';
             }).join("")
