@@ -11,6 +11,7 @@
   var blockSeq = 0;
   var formCaseKey = '';
   var guideLoaded = false;
+  var requestCaseKey = '';
   function byId(id) { return document.getElementById(id); }
   function activeCase() { return typeof window.getActiveCase === 'function' ? window.getActiveCase() : null; }
   function esc(value) {
@@ -41,7 +42,7 @@
       '#' + ROOT + ' .nbi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}',
       '#' + ROOT + ' .nbi-field{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:#4f6255;min-width:0}',
       '#' + ROOT + ' .nbi-field input,#' + ROOT + ' .nbi-field select,#' + ROOT + ' .nbi-field textarea{width:100%;min-width:0;border:1px solid #d7e1d9;border-radius:8px;padding:9px 10px;background:#fff;color:#203629;font:12px Tahoma,Arial,sans-serif}',
-      '#' + ROOT + ' .nbi-field textarea{line-height:1.9;resize:vertical}',
+      '#' + ROOT + ' .nbi-field textarea{line-height:1.9;resize:vertical;direction:rtl;text-align:right;font-size:14px}',
       '#' + ROOT + ' .nbi-span-2{grid-column:span 2}',
       '#' + ROOT + ' .nbi-span-4{grid-column:span 4}',
       '#' + ROOT + ' .nbi-divider{height:1px;background:#e8eee9;margin:15px 0}',
@@ -75,11 +76,11 @@
   // Editorial guidance for the office, not a substitute for an official checklist.
   var ALLOCATION_GUIDE = [
     {title:'حضور در دوره آموزشی ویژه بهره‌برداران',body:
-      'از دفتر، موضوع دوره، مرکز برگزارکننده، نحوه ثبت‌نام و نوع گواهی قابل ارائه را بپرسید. در دوره متناسب با فعالیت شرکت کنید و رسید ثبت‌نام یا گواهی پایان دوره را برای درج در پرونده تحویل دهید. برای طرح گوسفند داشتی، درباره مدیریت گله مولد، تغذیه، بهداشت، پیشگیری از بیماری و ثبت سوابق سؤال کنید. دفتر وضعیت دوره و گواهی را ثبت می‌کند؛ معرفی به دوره یا ثبت‌نام، جای گواهی پایان دوره را نمی‌گیرد.'},
+      'از دفتر، موضوع دوره، مرکز برگزارکننده، نحوه ثبت‌نام و نوع گواهی قابل ارائه را بپرسید. در دوره متناسب با فعالیت شرکت کنید و رسید ثبت‌نام یا گواهی پایان دوره را برای درج در پرونده تحویل دهید. درباره مدیریت تخصصی واحد، بهداشت، ایمنی، مصرف منابع و ثبت سوابق متناسب با فعالیت خود سؤال کنید. دفتر وضعیت دوره و گواهی را ثبت می‌کند؛ معرفی به دوره یا ثبت‌نام، جای گواهی پایان دوره را نمی‌گیرد.'},
     {title:'ثبت‌نام موافقت اصولی',body:
       'مشخصات متقاضی، نوع فعالیت، ظرفیت طرح و مساحت پیشنهادی را با مدارک هویتی و اطلاعات محل تطبیق دهید. از دفتر بخواهید عنوان خدمت و مسیر ثبت مربوط به همین درخواست را مشخص کند. پس از ثبت، شماره پیگیری و فهرست نواقص را نگه دارید و تغییر ظرفیت یا محل را به دفتر اطلاع دهید. ثبت درخواست یا دریافت کد پیگیری به معنی صدور موافقت اصولی، تخصیص یا اجازه تصرف در زمین نیست.'},
     {title:'تهیه نظریه مشاور',body:
-      'پس از هماهنگی با دفتر، اطلاعات طرح و قطعه پیشنهادی را به مشاور واجد صلاحیت معرفی‌شده برای پرونده بدهید. از مشاور بخواهید موضوع طرح، ظرفیت کل و تعداد مولد، سطح موردنیاز، جانمایی پیشنهادی، نیاز آب و زیرساخت و محدودیت‌های محل را روشن کند و فرض‌ها و موارد نیازمند استعلام را جدا بنویسد. نسخه مکتوب، تاریخ‌دار و امضاشده را تحویل دهید تا در پرونده بایگانی و موارد نیازمند تکمیل مشخص شود. نظریه مشاور تأیید نهایی محل یا مساحت نیست.'},
+      'پس از هماهنگی با دفتر، اطلاعات طرح و قطعه پیشنهادی را به مشاور واجد صلاحیت معرفی‌شده برای پرونده بدهید. از مشاور بخواهید موضوع طرح، ظرفیت کل و اجزای ظرفیت در صورت کاربرد، سطح موردنیاز، جانمایی پیشنهادی، نیاز آب و زیرساخت و محدودیت‌های محل را روشن کند و فرض‌ها و موارد نیازمند استعلام را جدا بنویسد. نسخه مکتوب، تاریخ‌دار و امضاشده را تحویل دهید تا در پرونده بایگانی و موارد نیازمند تکمیل مشخص شود. نظریه مشاور تأیید نهایی محل یا مساحت نیست.'},
     {title:'اعلام نظر کارشناس رسمی درباره اهلیت اعتباری برای واگذاری',body:
       'مسیر ارجاع و فهرست مستندات را از دفتر و مرجع واگذاری بگیرید. مدارکی را که مرجع ارجاع برای ارزیابی توان تأمین سرمایه و اجرای طرح می‌خواهد، از مسیر اعلام‌شده ارائه کنید. نظر کتبی کارشناس رسمی باید با موضوع ارجاع و مشخصات همین طرح تطبیق داشته باشد. دفتر رسید و وضعیت وصول نظر را پیگیری می‌کند و اگر استعلام یا مدرکی ناقص باشد، آن را جداگانه اعلام می‌کند. نظر کارشناس تصمیم نهایی درباره واگذاری، تأمین اعتبار یا صدور مجوز نیست.'}
   ];
@@ -93,10 +94,58 @@
     {title:'رفع نقص و پیگیری نتیجه',body:
       'پس از اعلام نقص، مدرک اصلاحی را با ذکر کلاسه پرونده تحویل دهید. برای اطلاع از وضعیت، همان کلاسه را به دفتر اعلام کنید. نتیجه نهایی را از مرجع مسئول یا مسیر رسمی اعلام‌شده دریافت کنید.'}
   ];
-  function suggestedGuide(c) {
-    var subject = String(c.project || '').replace(/[‌ـ]/g,' ');
-    return /واگذاری\s+زمین/.test(subject) && /اراضی\s+ملی/.test(subject) ? 'national-land' : 'general';
+  var RENEWAL_GUIDE = [
+    {title:'ثبت درخواست تمدید و مشخصات مجوز',body:'تصویر خوانای مجوز فعلی، شماره یا شناسه و تاریخ اعتبار آن را ارائه کنید. عنوان فعالیت، مرحله مجوز و مشخصات مالک یا بهره‌بردار با پرونده تطبیق داده می‌شود. علت درخواست تمدید و وضعیت اجرای طرح را به‌صورت کتبی توضیح دهید. ثبت درخواست به معنی تمدید اعتبار نیست.'},
+    {title:'تکمیل مدارک هویتی و محل اجرای طرح',body:'مدارک هویتی و مستندات حق استفاده از محل طرح را مطابق فهرست اعلامی دفتر ارائه کنید. در صورت تغییر مالک، محل، ظرفیت، نوع محصول یا شرایط قرارداد، تغییر را صریحاً اعلام کنید تا مسیر صحیح درخواست تعیین شود.'},
+    {title:'بررسی مستندات آب و زیرساخت',body:'در صورت ارتباط با فعالیت، مدارک تأمین آب، اعتبار پروانه یا قرارداد و سهم مجاز بهره‌بردار و مشخصات محل و نقشه را ارائه کنید. دفتر اعتبار، ارتباط مستند با طرح و موارد نیازمند استعلام را بررسی می‌کند؛ تأیید نهایی با مرجع مسئول است.'},
+    {title:'بررسی فنی و وضعیت اجرای طرح',body:'شرح پیشرفت یا فعالیت موجود و تغییرات نسبت به مجوز را آماده کنید. اگر بازدید، گزارش مشاور یا نظر کارشناسی و استعلام لازم باشد، زمان و مستندات آن را با دفتر هماهنگ کنید. پیش از نتیجه بررسی، تغییرات تأییدنشده را قطعی تلقی نکنید.'},
+    {title:'آموزش و رفع نواقص',body:'اگر دوره یا گواهی آموزشی طبق نوع درخواست لازم باشد، زمان و مدرک قابل قبول را از دفتر بپرسید. نواقص اعلام‌شده را با کلاسه پرونده تکمیل کنید. از دفتر بخواهید دریافت هر مدرک و موارد باقی‌مانده را مشخص کند.'},
+    {title:'پیگیری نتیجه تمدید',body:'درخواست و مدارک تکمیل‌شده از مسیر تعیین‌شده پیگیری می‌شود. کلاسه پرونده و شماره پیگیری را نگه دارید. تمدید تنها پس از تصمیم مرجع ذی‌صلاح و دریافت مجوز معتبر محقق می‌شود.'}
+  ];
+  var ACTIONS = {issue:'صدور',new:'احداث',operation:'صدور',existing_operation:'صدور',renewal:'تمدید',correction:'اصلاح',rename:'تغییر نام',change:'تغییر یا اصلاح',expansion:'توسعه',transfer:'انتقال',cancel:'ابطال'};
+  var STAGES = {approval:'موافقت اصولی',establishment:'پروانه تأسیس',operation:'پروانه بهره‌برداری',existing_operation:'پروانه بهره‌برداری موجود'};
+  function requestInfo(c) {
+    var state = c && c.regulatoryProfile && c.regulatoryProfile.permitGuide || {};
+    return {action:ACTIONS[state.requestType] || '', stage:STAGES[state.permitStage] || ''};
   }
+  function suggestedGuide(c) {
+    var subject = String(c && c.project || '').replace(/[‌ـ]/g,' ');
+    if (/واگذاری\s+زمین/.test(subject) && /اراضی\s+ملی/.test(subject)) return 'national-land';
+    return requestInfo(c).action === 'تمدید' || /تمدید/.test(subject) ? 'renewal' : 'general';
+  }
+  function buildRequestDraft(c) {
+    if (!caseKey(c)) return null;
+    var info = requestInfo(c), project = String(c.project || '').trim();
+    var allocation = suggestedGuide(c) === 'national-land';
+    if (!info.action && /تمدید/.test(project)) info.action = 'تمدید';
+    var title = 'درخواست کتبی' + (allocation ? ' صدور موافقت اصولی واگذاری زمین' : info.action ? ' ' + info.action + (info.stage ? ' ' + info.stage : ' مجوز') : '');
+    var description = allocation ? 'صدور موافقت اصولی واگذاری زمین برای طرح فوق' : info.action ? info.action + (info.stage ? ' ' + info.stage : ' مجوز') + ' برای طرح فوق' : 'بررسی و پیگیری درخواست درج‌شده برای طرح فوق';
+    var lines = ['ریاست / مسئول محترم دفتر خدمات کشاورزی و منابع طبیعی شهرستان خفر (۶۳۶)', 'با سلام و احترام',
+      'اینجانب ' + (String(c.name || '').trim() || '……………………') + '، متقاضی پرونده به کلاسه ' + (String(c.code || '').trim() || '……………………') + ' با موضوع «' + (project || '……………………') + '»، تقاضای ' + description + ' را دارم. خواهشمند است دستور فرمایید مدارک و شرایط درخواست برابر مقررات قابل اعمال بررسی و نتیجه اعلام شود.'];
+    if (c.loc) lines.push('محل اجرای طرح: ' + String(c.loc));
+    if (c.landParcel) lines.push('مشخصات ثبتی/قطعه: ' + String(c.landParcel));
+    if (c.mobile) lines.push('شماره تماس: ' + String(c.mobile));
+    if (info.action === 'تمدید' || /تمدید/.test(project)) lines.push('شماره یا شناسه مجوز فعلی: ……………………', 'علت تقاضای تمدید و وضعیت اجرای طرح: ……………………');
+    else lines.push('شرح تکمیلی درخواست: ……………………');
+    lines.push('با تشکر');
+    return {title:title, body:lines.join('\n\n')};
+  }
+  function resetRequest(c) {
+    requestCaseKey = caseKey(c);
+    var draft = buildRequestDraft(c);
+    byId('nbi-request-title').value = draft ? draft.title : '';
+    byId('nbi-request-body').value = draft ? draft.body : '';
+  }
+  function previewRequest() {
+    var c = activeCase();
+    if (!caseKey(c)) { notify('ابتدا پرونده متقاضی را انتخاب کنید.',true); return; }
+    if (requestCaseKey !== caseKey(c)) { resetRequest(c); notify('پرونده فعال تغییر کرد؛ متن جدید را بررسی کنید.',true); return; }
+    var title=byId('nbi-request-title').value.trim(), body=byId('nbi-request-body').value.trim();
+    if (!title || !body) { notify('عنوان و متن درخواست را تکمیل کنید.',true); return; }
+    printRecord({title:title, requestDraft:true, requestBody:body, recordNo:'ثبت‌نشده', date:'', applicantSnapshot:{code:c.code,name:c.name}});
+  }
+  window.NezamRoutineForms = {buildRequestDraft:buildRequestDraft,suggestedGuide:suggestedGuide};
+
   function loadGuide() {
     var c = activeCase();
     syncFormCase(c);
@@ -106,12 +155,14 @@
     var hasDraft = ['nbi-title','nbi-summary','nbi-followup','nbi-notes'].some(function(id){return byId(id).value.trim();}) ||
       existing.some(function(input){return input.value.trim();}) || byId('nbi-files').files.length;
     if (hasDraft) { notify('برای حفظ متن فعلی، ابتدا آن را چاپ یا ثبت کنید و سپس «فرم جدید» بزنید.',true); return; }
-    var allocation = byId('nbi-guide-profile').value === 'national-land';
+    var profile = byId('nbi-guide-profile').value;
+    var allocation = profile === 'national-land';
+    var renewal = profile === 'renewal';
     var land = allocation && window.NezamTechnicalFacts && window.NezamTechnicalFacts.read(c).land;
     var project = String(c.project || '').trim();
     var summary = project ? 'طرح و درخواست ثبت‌شده: ' + project : 'عنوان و شرح کوتاه طرح را پیش از تحویل تکمیل کنید.';
     if (allocation && land > 0) summary += '\nمساحت درج‌شده برای درخواست: ' + fa(land) + ' مترمربع؛ این عدد به معنی تأیید مساحت قابل واگذاری نیست.';
-    byId('nbi-title').value = allocation ? 'راهنمای آموزشی مراحل درخواست واگذاری اراضی ملی' : 'راهنمای آموزشی و مراحل پیگیری درخواست';
+    byId('nbi-title').value = allocation ? 'راهنمای آموزشی مراحل درخواست واگذاری اراضی ملی' : renewal ? 'فرم آموزشی مراحل تمدید' : 'راهنمای آموزشی و مراحل پیگیری درخواست';
     byId('nbi-category').selectedIndex = 0;
     byId('nbi-summary').value = summary;
     byId('nbi-recipient').value = String(c.name || '');
@@ -120,7 +171,7 @@
     byId('nbi-method').value = '';
     byId('nbi-items').textContent = '';
     blockSeq = 0;
-    (allocation ? ALLOCATION_GUIDE : GENERAL_GUIDE).forEach(addItem);
+    (allocation ? ALLOCATION_GUIDE : renewal ? RENEWAL_GUIDE : GENERAL_GUIDE).forEach(addItem);
     byId('nbi-followup').value = allocation ?
       'ابتدا زمان و محل دوره آموزشی و مسیر ثبت موافقت اصولی را با دفتر هماهنگ کنید. کلاسه پرونده را در تمام مراجعات همراه داشته باشید.' :
       'دفتر و متقاضی اقدام بعدی، مدرک موردنیاز و زمان پیگیری را هنگام ارائه راهنما مشخص می‌کنند.';
@@ -135,12 +186,16 @@
 
   function formMarkup() {
     return '<section id="' + ROOT + '">' +
-      '<div class="nbi-head"><div><strong>📝 ثبت اطلاعات، راهنمایی و مدارک تحویل‌شده به بهره‌بردار</strong>' +
+      '<div class="nbi-head"><div><strong>📝 فرم‌های روتین متقاضی و ثبت راهنمایی</strong>' +
       '<small>هر توضیح، آموزش، دستورالعمل، پاسخ، فهرست مدارک، اخطار، نقشه یا فایل ارسالی را در یک سابقه مستقل ثبت کن؛ این فرم محدود به یک نوع مشاوره نیست.</small></div>' +
       '<span class="badge bg-success">متصل به پرونده فعال</span></div>' +
       '<div class="nbi-form"><div id="nbi-case-summary" class="small text-muted mb-3"></div>' +
-      '<div class="nbi-item" aria-labelledby="nbi-guide-title"><div class="nbi-subhead"><div><strong id="nbi-guide-title">فرم آموزشی و راهنمای مراحل درخواست</strong><small>یک راهنمای قابل ویرایش برای هر پرونده؛ مراحل را متناسب با درخواست انتخاب کنید.</small></div></div>' +
-      '<div class="nbi-grid"><label class="nbi-field nbi-span-2">نوع راهنما<select id="nbi-guide-profile"><option value="general">راهنمای عمومی درخواست‌ها</option><option value="national-land">موافقت اصولی و واگذاری اراضی ملی</option></select></label>' +
+      '<div class="nbi-item" dir="rtl" aria-labelledby="nbi-request-heading"><div class="nbi-subhead"><div><strong id="nbi-request-heading">۱. فرم درخواست کتبی متقاضی</strong><small>اطلاعات از پرونده فعال؛ ویرایش، چاپ و ذخیره PDF. بدون ثبت یا ارسال رسمی.</small></div></div>' +
+      '<div class="nbi-grid"><label class="nbi-field nbi-span-4">عنوان درخواست<input id="nbi-request-title" type="text" dir="rtl"></label>' +
+      '<label class="nbi-field nbi-span-4">متن درخواست<textarea id="nbi-request-body" dir="rtl" rows="7"></textarea></label></div>' +
+      '<div class="nbi-actions"><button type="button" class="nbi-btn nbi-btn-primary" id="nbi-request-preview">🖨️ پیش‌نمایش و چاپ درخواست کتبی</button><button type="button" class="nbi-btn" id="nbi-request-reset">بازخوانی متن از پرونده</button></div></div>' +
+      '<div class="nbi-item" aria-labelledby="nbi-guide-title"><div class="nbi-subhead"><div><strong id="nbi-guide-title">۲. فرم آموزشی و راهنمای مراحل درخواست</strong><small>یک راهنمای قابل ویرایش برای هر پرونده؛ مراحل را متناسب با درخواست انتخاب کنید.</small></div></div>' +
+      '<div class="nbi-grid"><label class="nbi-field nbi-span-2">نوع راهنما<select id="nbi-guide-profile"><option value="general">راهنمای عمومی درخواست‌ها</option><option value="renewal">تمدید مجوز یا پروانه</option><option value="national-land">موافقت اصولی و واگذاری اراضی ملی</option></select></label>' +
       '<div class="nbi-actions nbi-span-2"><button type="button" class="nbi-btn" id="nbi-load-guide">آماده‌سازی متن آموزشی</button></div></div></div>' +
       '<div class="nbi-grid">' +
         '<label class="nbi-field nbi-span-2">عنوان برگه / موضوع تحویل‌شده<input id="nbi-title" type="text" placeholder="مثلاً راهنمای تکمیل مدارک پروانه تأسیس گلخانه"></label>' +
@@ -326,6 +381,7 @@
     var applicant = record.applicantSnapshot || {};
     var applicantName = applicant.name || active.name || '';
     var caseCode = applicant.code || active.code || '';
+    var requestDraft = record.requestDraft === true;
     var draft = record.educationalGuide === true && record.recordNo === 'پیش‌نمایش';
     var attachmentCount = (record.attachments || []).length;
     var attachmentLabel = attachmentCount ? fa(attachmentCount) + ' فایل' : 'ندارد';
@@ -349,7 +405,7 @@
 
     var footerNotice = footerNode.querySelector('.f-warn');
     if (footerNotice) {
-      footerNotice.textContent = draft ? 'این پیش‌نویس آموزشی است و سند تحویل، مجوز یا موافقت با واگذاری نیست.' : 'این برگه سابقه ارائه اطلاعات و مدارک به بهره‌بردار است و جایگزین مجوز یا تأیید مرجع صادرکننده نیست.';
+      footerNotice.textContent = requestDraft ? 'پیش‌نویس درخواست؛ اعتبار آن منوط به بررسی و امضای متقاضی و ثبت رسمی است.' : draft ? 'این پیش‌نویس آموزشی است و سند تحویل، مجوز یا موافقت با واگذاری نیست.' : 'این برگه سابقه ارائه اطلاعات و مدارک به بهره‌بردار است و جایگزین مجوز یا تأیید مرجع صادرکننده نیست.';
     }
 
     var items = (record.items || []).map(function(item,index) {
@@ -368,7 +424,11 @@
     var warnings = (record.attachmentWarnings || []).length
       ? '<p class="warning">فایل‌های بارگذاری‌نشده: ' + esc(record.attachmentWarnings.join('؛ ')) + '</p>' : '';
 
-    var content = '<main class="nbi-print-content">' +
+    var content = requestDraft ?
+      '<main class="nbi-print-content" dir="rtl"><h1>' + esc(title) + '</h1><p class="warning">پیش‌نویس درخواست؛ ثبت دبیرخانه نشده</p>' +
+      '<div class="request-body">' + String(record.requestBody || '').split(/\n\s*\n/).map(function(part){return '<p>' + esc(part).replace(/\r?\n/g,'<br>') + '</p>';}).join('') + '</div>' +
+      '<div class="signature"><div>متقاضی / بهره‌بردار<span>نام، امضا و اثر انگشت</span></div><div>تاریخ<span>……………………</span></div></div></main>' :
+      '<main class="nbi-print-content" dir="rtl">' +
       '<h1>' + esc(title) + '</h1>' +
       (draft ? '<p class="warning">پیش‌نویس راهنما، تحویل‌نشده</p>' : '') +
       '<div class="meta">' +
@@ -396,9 +456,9 @@
     var officialHeader = headerNode.outerHTML;
     var officialFooter = footerNode.outerHTML;
     var css = [
-      '*{box-sizing:border-box;font-family:"B Nazanin",Vazirmatn,Tahoma,Arial,sans-serif;}',
-      'html,body{margin:0!important;padding:0!important;direction:rtl;background:#fff;color:#172a1d;}',
-      'body{font-size:10pt;line-height:1.75;}',
+      '*{box-sizing:border-box;font-family:Tahoma,"Segoe UI","Noto Sans Arabic",Arial,sans-serif;}',
+      'html,body{margin:0!important;padding:0!important;direction:rtl;text-align:right;background:#fff;color:#172a1d;}',
+      'body{font-size:12pt;line-height:1.75;}',
       '.lh-top{width:100%;color:#fff;padding:5mm 8mm;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #f3e06b;flex-shrink:0;}',
       '.lh-r{width:42%;text-align:right;}.lh-sub{font-size:8.5pt;font-weight:700;}.lh-main{font-size:10.5pt;font-weight:900;color:#f3e06b;}',
       '.lh-c{width:20%;text-align:center;font-size:12pt;font-weight:900;}.lh-l{width:34%;font-size:9pt;background:rgba(0,0,0,.18);padding:2.5mm 3.5mm;border-radius:6px;}',
@@ -407,12 +467,12 @@
       '.f-warn{text-align:center;font-weight:800;color:#f3e06b;margin-bottom:1mm;}.f-info{display:flex;justify-content:space-between;align-items:center;gap:4mm;}',
       '.nbi-print-content{width:100%;margin:0;padding:0;min-width:0;}',
       '.nbi-print-content h1{text-align:center;font-size:15pt;line-height:1.5;margin:0 0 5mm;color:#1b4332;break-after:avoid;page-break-after:avoid;}',
-      '.nbi-print-content h2{font-size:11pt;line-height:1.5;color:#245b3a;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid;}',
-      '.nbi-print-content p{margin:1.5mm 0;text-align:justify;line-height:1.75;overflow-wrap:anywhere;orphans:3;widows:3;}',
+      '.nbi-print-content h2{font-size:12pt;line-height:1.5;color:#245b3a;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid;}',
+      '.nbi-print-content p{margin:1.5mm 0;text-align:right;line-height:1.75;overflow-wrap:anywhere;orphans:3;widows:3;}',
       '.nbi-print-content .meta{display:grid;grid-template-columns:1fr 1fr;gap:2mm 4mm;padding:3mm;margin:0 0 4mm;border:1px solid #cdd8cf;border-radius:2mm;break-inside:avoid;page-break-inside:avoid;}',
       '.nbi-print-content .meta>div{min-width:0;overflow-wrap:anywhere;}',
       '.nbi-print-content .item{margin:2.5mm 0;padding:2.5mm 3mm;border:1px solid #d7e1d9;border-radius:2mm;break-inside:auto;page-break-inside:auto;}',
-      '.nbi-print-content .item h3{margin:0 0 1mm;font-size:10.5pt;line-height:1.5;color:#22583a;break-after:avoid;page-break-after:avoid;}',
+      '.nbi-print-content .item h3{margin:0 0 1mm;font-size:12pt;line-height:1.5;color:#22583a;break-after:avoid;page-break-after:avoid;}',
       '.nbi-print-content .source{font-size:8.5pt;color:#647368;margin-bottom:1mm;overflow-wrap:anywhere;}',
       '.nbi-print-content .warning{background:#fff8e9;padding:2.5mm;border:1px solid #ead8a8;}',
       '.nbi-print-content .signature{margin-top:7mm;display:grid;grid-template-columns:1fr 1fr;gap:12mm;text-align:center;break-inside:avoid;page-break-inside:avoid;}',
@@ -452,6 +512,7 @@
     var summary=byId('nbi-case-summary');
     if(!host) return;
     syncFormCase(c);
+    if(requestCaseKey !== caseKey(c)) resetRequest(c);
     if(!c) {
       if(summary) summary.textContent='ابتدا یک پرونده فعال انتخاب شود.';
       host.innerHTML='<div class="text-muted small">پرونده‌ای انتخاب نشده است.</div>';
@@ -482,6 +543,12 @@
     var anchor=pane.querySelector('.a4-stage-bg');
     if(!anchor) return;
     anchor.insertAdjacentHTML('beforebegin',formMarkup());
+    byId('nbi-request-preview').addEventListener('click',previewRequest);
+    byId('nbi-request-reset').addEventListener('click',function(){
+      if (byId('nbi-request-body').value && !window.confirm('متن فعلی با اطلاعات پرونده جایگزین شود؟')) return;
+      resetRequest(activeCase());
+    });
+    resetRequest(activeCase());
     byId('nbi-load-guide').addEventListener('click',loadGuide);
     byId('nbi-add-item').addEventListener('click',function(){addItem();});
     byId('nbi-items').addEventListener('click',function(event){
