@@ -11,13 +11,14 @@ test("professional secretariat extension is loaded after existing application mo
   const html = read("index.html");
   const source = read("nezam-secretariat.js");
   const center = html.indexOf('src="./nezam-case-center.js?');
-  const secretariat = html.indexOf('src="./nezam-secretariat.js?v=office-r4"');
+  const secretariat = html.indexOf('src="./nezam-secretariat.js?v=rubika-inquiry-1"');
   assert.ok(center >= 0 && secretariat > center);
   assert.match(source, /شماره ثبت اندیکاتور/);
   assert.match(source, /startIncomingSecretariatLetter/);
   assert.match(source, /ثبت اقدام و ارجاع مکاتبه/);
   assert.match(source, /activityLog/);
   assert.match(source, /exportCsv/);
+  assert.match(source, /<option>روبیکا<\/option>/);
   assert.match(source, /function overdue/);
 });
 

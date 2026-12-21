@@ -21,11 +21,24 @@
       c.technicalFacts??c.regulatoryProfile?.technicalFacts??null]);
   }
   function reviewOk(x,allowNA=false){return ['OK',...(allowNA?['NA']:[])].includes(x?.status)&&!!clean(x?.ref);}
+  const utilityTemplate=key=>key==='elec'?'ELECTRIC':key==='gas'?'GAS':null;
+  const utilityFields={
+    sentNo:'شماره نامهٔ ارسالی', sentDate:'تاریخ ارسال نامه', followDate:'آخرین پیگیری در روبیکا',
+    nextDate:'تاریخ یادآوری پیشنهادی دفتر', replyDate:'تاریخ پاسخ کتبی'
+  };
+  function validUtilityInquiry(key,row,legacy=false){
+    if(!utilityTemplate(key))return true;
+    if(!row)return false;
+    if(row.status==='NA')return !!clean(row.ref);
+    if(!['OK','REJ'].includes(row.status))return true;
+    if(legacy&&!Object.hasOwn(row,'evidence'))return !!clean(row.ref);
+    return row.evidence==='written'&&!!clean(row.ref)&&!!clean(row.replyDate);
+  }
   function evaluate(c,s=state(c)){
     const keys=reviewKeys(c);
     const fresh=!s.basis||s.basis===signature(c);
     const docs=documentKeys.filter(k=>!fresh||!reviewOk(s.docs?.[k]));
-    const unresolved=keys.filter(k=>!fresh||!reviewOk(s.inquiries?.[k],true));
+    const unresolved=keys.filter(k=>!fresh||!reviewOk(s.inquiries?.[k],true)||!validUtilityInquiry(k,s.inquiries?.[k],true));
     const status={
       'sub-info':!!clean(c?.nid)&&!!clean(c?.name)&&c.name!=='متقاضی جدید'&&!!clean(c?.project)&&!!clean(c?.actType)
         &&!!clean(c?.loc)&&(number(c.count)>0||number(c.land)>0||number(c.technicalFacts?.land)>0),
@@ -66,7 +79,7 @@
       stage:key==='visit'?'بازدید اولیه':'تأسیس',legalRef:'عنوان بایگانی در مسیر داخلی پرونده، نه اعلام الزام قانونی'
     }));
   }
-  const api={isApplicable,evaluate,reviewKeys,signature,aggregateWater,block,codes,extraDocs,steps};
+  const api={isApplicable,evaluate,reviewKeys,signature,aggregateWater,block,codes,extraDocs,steps,utilityTemplate,validUtilityInquiry};
   root.NezamEstablishmentFlow=api;
   if(typeof document==='undefined')return;
   const titles={docs:'تطبیق مدارک اولیه',visit:'نتیجهٔ بازدید اولیه',technical:'بررسی طرح فنی و برآورد آب',inquiries:'استعلام‌های همین پرونده',
@@ -108,7 +121,12 @@
   function readPanel(panel,key){
     const sel=panel.querySelector('[data-wf-status="'+key+'"]');
     const ref=panel.querySelector('[data-wf-ref="'+key+'"]');
-    return {status:sel.value,ref:clean(ref.value)};
+    const row={status:sel.value,ref:clean(ref.value)};
+    const utility=panel.querySelector('[data-utility-editor="'+key+'"]');
+    if(utility){
+      for(const input of utility.querySelectorAll('[data-utility-field]'))row[input.dataset.utilityField]=clean(input.value,160);
+    }
+    return row;
   }
   function persist(expectedId,kind,panel){
     const c=active(), liveState=state(c);
@@ -133,6 +151,8 @@
     }
     if(kind!=='final'){
       const saved=kind==='docs'||kind==='inquiries'?Object.values(next[kind]):[next[kind]];
+      if(kind==='inquiries'&&reviewKeys(c).some(key=>!validUtilityInquiry(key,next.inquiries[key])))
+        return toast('برای پاسخ مثبت یا منفی برق و گاز، نوع مدرک «پاسخ کتبی»، شماره و تاریخ پاسخ را وارد کنید. پیام گروه پاسخ رسمی نیست.');
       if(saved.some(x=>!allowed[kind].includes(x.status)||(['OK','NA','REJ'].includes(x.status)&&!x.ref)))
         return toast('برای پاسخ مثبت، منفی یا عدم شمول، مرجع یا شرح مستند وارد کنید.');
       delete next.readyAt;delete next.readyBasis;delete next.permitReference;
@@ -174,13 +194,53 @@
       const x=el('option',key==='visit'&&code==='WAIT'?'بازدید برنامه‌ریزی شده':label);x.value=code;select.append(x);
     }
     select.value=allowed[kind].includes(value.status)?value.status:'NONE';l.append(select);
-    const referenceLabel=el('label',kind==='inquiries'?'شماره نامه یا دلیل عدم شمول':'شناسهٔ مدرک یا شرح نتیجه','form-label');
+    const referenceLabel=el('label',kind==='inquiries'?(utilityTemplate(key)?'شماره پاسخ کتبی یا دلیل عدم شمول':'شماره نامه یا دلیل عدم شمول'):'شناسهٔ مدرک یا شرح نتیجه','form-label');
     const ref=el('input','','form-control form-control-sm');ref.type='text';ref.maxLength=300;
     ref.dataset.wfRef=key;ref.id='est-flow-'+key+'-ref';ref.value=clean(value.ref);
     referenceLabel.htmlFor=ref.id;referenceLabel.append(ref);
     row.append(l,referenceLabel);
     if(kind==='docs'||kind==='visit'||kind==='technical')row.append(button('مدرک در بایگانی','btn btn-sm btn-outline-success',()=>openDocs(key)));
     host.append(row);
+    if(kind==='inquiries'&&utilityTemplate(key))utilityEditor(host,key,value);
+  }
+  function utilityEditor(host,key,value){
+    const box=el('details','','border rounded px-2 py-2 mb-2');
+    box.dataset.utilityEditor=key;
+    box.append(el('summary','مکاتبه و پیگیری '+labels[key],'fw-semibold small'));
+    box.append(el('p','ارسال و پیگیری روبیکا را جدا از پاسخ کتبی ثبت کنید. تاریخ یادآوری صرفاً یادداشت داخلی است و پیام خودکار ایجاد نمی‌کند.','small mb-2'));
+    if(['OK','REJ'].includes(value.status)&&!Object.hasOwn(value,'evidence'))
+      box.append(el('p','این وضعیت از ثبت قدیمی آمده است. برای ذخیرهٔ دوباره، شماره و تاریخ پاسخ کتبی را تطبیق دهید.','small text-warning'));
+    const inputs=el('div','','row g-2');
+    for(const [field,title] of Object.entries(utilityFields)){
+      const label=el('label',title,'col-md-4 small');
+      const input=el('input','','form-control form-control-sm');input.type='text';
+      input.dataset.utilityField=field;input.value=clean(value[field],160);input.maxLength=160;
+      if(field.endsWith('Date'))input.placeholder='۱۴۰۵/۱۰/۰۱';
+      label.append(input);inputs.append(label);
+    }
+    for(const [field,title,choices] of [
+      ['channel','کانال ثبت ارسال',[['','انتخاب نشده'],['روبیکا','روبیکا'],['رسمی','مسیر رسمی دیگر']]],
+      ['evidence','مبنای پاسخ',[['','هنوز پاسخ کتبی ثبت نشده'],['rubika','پیام یا پیگیری در گروه'],['written','پاسخ کتبی مرجع']]]
+    ]){
+      const label=el('label',title,'col-md-4 small');
+      const select=el('select','','form-select form-select-sm');
+      select.dataset.utilityField=field;
+      for(const [v,name] of choices){const option=el('option',name);option.value=v;select.append(option);}
+      select.value=value[field]||'';label.append(select);inputs.append(label);
+    }
+    box.append(inputs);
+    const id=caseId(active());
+    box.append(button('آماده‌سازی پیش‌نویس '+labels[key],'btn btn-sm btn-outline-primary mt-2',()=>{
+      if(!id||caseId(active())!==id)return toast('پروندهٔ فعال تغییر کرده است.');
+      if(typeof root.selectInquiryTemplate!=='function'||typeof root.switchMainPane!=='function')
+        return toast('ویرایشگر مکاتبه در دسترس نیست.');
+      if(root.selectInquiryTemplate(utilityTemplate(key))!==true)return;
+      const subject=$('l-subject');
+      if(subject){subject.value='استعلام '+labels[key];subject.dispatchEvent(new Event('input',{bubbles:true}));}
+      root.switchMainPane('pane-letters');
+      toast('پیش‌نویس آماده شد. گیرنده، شماره و جدول مختصات را بازبینی کنید. هنوز نامه‌ای ثبت یا ارسال نشده است.',false);
+    }));
+    host.append(box);
   }
   function panel(c,kind,id,e){
     const host=$(id);
