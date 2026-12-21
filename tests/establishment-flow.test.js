@@ -34,3 +34,38 @@ test('prepared status becomes stale if the parcel or capacity changes',()=>{
  assert.notEqual(w.signature({...record,landParcel:'قطعه دیگر'}),fp);
  assert.equal(w.signature({...record,history:[{action:'آزمون'}]}),fp);
 });
+
+test('Rubika follow-up is not written clearance and each utility uses its own draft',()=>{
+ const w=get();
+ assert.equal(w.utilityTemplate('elec'),'ELECTRIC');
+ assert.equal(w.utilityTemplate('gas'),'GAS');
+ assert.equal(w.utilityTemplate('waterSetback'),null);
+ const follow={status:'WAIT',ref:'',sentNo:'OUT-1',sentDate:'1405/10/01',channel:'روبیکا',followDate:'1405/10/02',nextDate:'1405/10/07'};
+ assert.equal(w.validUtilityInquiry('gas',follow),true);
+ assert.equal(w.validUtilityInquiry('gas',{...follow,status:'OK',ref:'پیام گروه'}),false);
+ assert.equal(w.validUtilityInquiry('gas',{...follow,status:'REJ',ref:'IN-1',replyDate:'1405/10/03',evidence:'rubika'}),false);
+ assert.equal(w.validUtilityInquiry('gas',{...follow,status:'OK',ref:'IN-1',replyDate:'1405/10/03',evidence:'written'}),true);
+ assert.equal(w.validUtilityInquiry('elec',{status:'NA',ref:'مبنای مستند'}),true);
+});
+test('structured utility row without written evidence does not complete final review',()=>{
+ const w=get(), record=c();
+ const docs={land:check(),water:check(),map:check()};
+ const all=Object.fromEntries(Array.from(w.reviewKeys(record),k=>[k,check()]));
+ const run=(gas)=>w.evaluate(record,{docs,visit:check(),technical:check(),inquiries:{...all,gas}});
+ assert.equal(run({status:'OK',ref:'پیام گروه',evidence:'rubika'}).ready,false);
+ assert.equal(run({status:'OK',ref:'IN-2',evidence:'written',replyDate:'1405/10/03'}).ready,true);
+});
+
+test('default utility letters separate the authority and request a written reply without exposing national ID by default',()=>{
+ const src=fs.readFileSync('nezam-customizer.js','utf8');
+ const electric=src.match(/  ELECTRIC: \{([\s\S]*?)\n  \},/)?.[1]||'';
+ const gas=src.match(/  GAS: \{([\s\S]*?)\n  \},/)?.[1]||'';
+ assert.match(electric,/حقوقی برق منطقه‌ای فارس/);
+ assert.match(gas,/منطقه ۵ عملیات انتقال گاز/);
+ assert.match(electric,/حریم شبکه و خطوط برق/);
+ assert.match(gas,/حریم خطوط انتقال گاز/);
+ for(const letter of [electric,gas]){
+  assert.match(letter,/کتباً/);
+  assert.doesNotMatch(letter,/کد ملی|کدملی/);
+ }
+});

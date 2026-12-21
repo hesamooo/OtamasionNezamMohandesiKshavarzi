@@ -128,7 +128,7 @@
       '<div class="col-md-4"><label for="l-priority">اولویت</label><select id="l-priority" class="form-select form-select-sm"><option>عادی</option><option>مهم</option><option>فوری</option></select></div>',
       '<div class="col-md-4"><label for="l-assignee">مسئول اقدام / پیگیری</label><input id="l-assignee" class="form-control form-control-sm" maxlength="120" placeholder="نام مسئول"></div>',
       '<div class="col-md-4"><label for="l-deadline">مهلت اقدام / پاسخ</label><input id="l-deadline" class="form-control form-control-sm" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۱"></div>',
-      '<div class="col-md-4"><label for="l-method">روش دریافت / ارسال</label><select id="l-method" class="form-select form-select-sm"><option>حضوری</option><option>پست</option><option>پست الکترونیکی</option><option>سامانه اتوماسیون</option><option>سایر</option></select></div>',
+      '<div class="col-md-4"><label for="l-method">روش دریافت / ارسال</label><select id="l-method" class="form-select form-select-sm"><option>حضوری</option><option>پست</option><option>پست الکترونیکی</option><option>سامانه اتوماسیون</option><option>روبیکا</option><option>سایر</option></select></div>',
       '<div class="col-md-4"><label for="l-classification">طبقه‌بندی</label><select id="l-classification" class="form-select form-select-sm"><option>عادی</option><option>محرمانه</option></select></div>',
       '</div></section>'
     ].join("");
