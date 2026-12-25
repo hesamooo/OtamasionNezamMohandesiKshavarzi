@@ -214,7 +214,7 @@
           var label = point.label || ("P" + (index + 1));
           pointsHtml += '<div class="croquis-utm-coordinate-point"><b>' + html(label) +
             '</b><span class="croquis-utm-coordinate-values" dir="ltr">X: ' + x.toFixed(2) +
-            ' | Y: ' + y.toFixed(2) + '</span></div>';
+            ' | Y: ' + y.toFixed(2) + ' | Zone: ' + html(point.zone || zone) + '</span></div>';
           left--;
         });
       });
@@ -563,14 +563,35 @@
       var current = shapePoints[i], next = shapePoints[(i + 1) % shapePoints.length];
       var dx = Number(next.x) - Number(current.x), dy = Number(next.y) - Number(current.y);
       var length = Math.hypot(dx, dy);
-      if (!placementPointInPolygon(current, parcelPoints)) return false;
-      var steps = Math.max(1, Math.min(400, Math.ceil(length)));
-      for (var sample = 1; sample < steps; sample++) {
-        var ratio = sample / steps;
-        if (!placementPointInPolygon({
-          x: Number(current.x) + dx * ratio,
-          y: Number(current.y) + dy * ratio
-        }, parcelPoints)) return false;
+      var x = Number(current.x), y = Number(current.y);
+      if (![x,y,dx,dy].every(Number.isFinite) || !placementPointInPolygon(current, parcelPoints)) return false;
+      if (!length) continue;
+      // Split at every boundary intersection instead of sampling at metre
+      // intervals. A narrow concave notch can otherwise go undetected.
+      // Midpoint checks retain the existing 2 cm boundary tolerance.
+      var breaks = [0,1], length2 = length*length;
+      var cross = function(ax,ay,bx,by) { return ax*by-ay*bx; };
+      var add = function(t) { if (t>=-1e-9 && t<=1+1e-9) breaks.push(Math.max(0,Math.min(1,t))); };
+      for (var j=0;j<parcelPoints.length;j++) {
+        var a=parcelPoints[j], b=parcelPoints[(j+1)%parcelPoints.length];
+        var qx=Number(a.x)-x, qy=Number(a.y)-y, sx=Number(b.x)-Number(a.x), sy=Number(b.y)-Number(a.y);
+        if (![qx,qy,sx,sy].every(Number.isFinite)) return false;
+        var denominator=cross(dx,dy,sx,sy);
+        var parallelTolerance=1e-12*Math.max(1,length*Math.hypot(sx,sy));
+        if (Math.abs(denominator)>parallelTolerance) {
+          var t=cross(qx,qy,sx,sy)/denominator, u=cross(qx,qy,dx,dy)/denominator;
+          if (u>=-1e-9 && u<=1+1e-9) add(t);
+        } else if (Math.abs(cross(qx,qy,dx,dy))<=1e-9*Math.max(1,length)) {
+          // Boundary-collinear segments: include both projected endpoints.
+          add((qx*dx+qy*dy)/length2);
+          add(((qx+sx)*dx+(qy+sy)*dy)/length2);
+        }
+      }
+      breaks.sort(function(a,b){return a-b;});
+      for (var k=1;k<breaks.length;k++) {
+        if (breaks[k]-breaks[k-1]<=1e-12) continue;
+        var ratio=(breaks[k]+breaks[k-1])/2;
+        if (!placementPointInPolygon({x:x+dx*ratio,y:y+dy*ratio},parcelPoints)) return false;
       }
     }
     return true;
