@@ -5157,7 +5157,7 @@ function printUtmSketchSheet() {
       '<tbody>' + coordRows + '</tbody>' +
     '</table>' +
     '<div class="croquis-expert-certificate" style="font-size:' + (isA5Sheet ? '7.2pt' : '8.3pt') + ';background:#fffbeb;border:1px solid #fde68a;padding:' + (isA5Sheet ? '1.4mm 2mm' : '2mm 2.5mm') + ';border-radius:4px;line-height:1.65;">' +
-      '<b>گواهی فنی کارشناس:</b> صحت انطباق مختصات فوق با اراضی متقاضی و دستورالعمل‌های فنی نظام مهندسی کشاورزی و منابع طبیعی استان فارس مورد تأیید است.' +
+      '<b>وضعیت بررسی مختصات:</b> این خروجی نیازمند بررسی و تأیید مستند کارشناس مجاز است؛ چاپ جدول به معنی تأیید انطباق یا مالکیت نیست.' +
     '</div>';
 
   var page1Html = buildSingleA4HTML("", sheet1Content, d.num + "/۱", d.date, "کروکی (شیت ۱)", "", false, true, currentPaperSize, false, "شیت ۱ از ۲ (نقشه)", undefined, "NONE");
