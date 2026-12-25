@@ -42,7 +42,104 @@
     return prefix+(kind==='both'?doc+' '+timing:kind==='document'?doc:kind==='schedule'?timing:
       'لطفاً موضوع درخواست خود را کوتاه توضیح دهید. کد ملی یا تصویر مدرک نفرستید.');
   }
-  root.NezamOfficeSmsInbox={mobile,intent,match,draft,candidateDays};
+  // The current read-only provider projection exposes no message ID. Hash its
+  // exact deduplicated tuple in the browser and retain only the deterministic
+  // existing-schema task ID, not the sender, SMS body, or a second inbox.
+  async function followupId(m) {
+    if (!m || !mobile(m.mobile) || typeof m.text!=='string' || !m.text.trim() ||
+        !Number.isSafeInteger(m.receivedAt) || m.receivedAt<946684800 || m.receivedAt>4102444800)
+      throw new Error('invalid SMS');
+    const bytes=new TextEncoder().encode(JSON.stringify(['sms.ir','office636',mobile(m.mobile),m.receivedAt,m.text]));
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    return 'T-SMS-'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  function checkedAssociation(m,expectedId) {
+    const current=match(m.mobile,root.casesDB);
+    if(current.state!=='matched'||current.id!==expectedId)return 'mismatch';
+    try {
+      const raw=root.localStorage.getItem('nezam636_deletion_manifest_v1');
+      const manifest=raw===null?{cases:[],letters:[]}:JSON.parse(raw);
+      if(!manifest||![manifest.cases,manifest.letters].every(rows=>Array.isArray(rows)&&
+        rows.every(t=>t&&['string','number'].includes(typeof t.id)&&String(t.id).trim())))return 'unknown';
+      const c=root.casesDB.find(t=>t&&String(t.id)===current.id);
+      if(manifest.cases.some(t=>String(t.id)===current.id||
+        (current.id.startsWith('CASE-DRV-')&&t.nid&&String(t.nid)===String(c.nid||''))))return 'mismatch';
+      return 'matched';
+    }catch(_){return 'unknown';}
+  }
+  function persistedState(id,expectedId) {
+    try{
+      const raw=root.localStorage.getItem('nezam636_tasks');
+      const rows=raw===null?[]:JSON.parse(raw);
+      if(!Array.isArray(rows))return 'unknown';
+      const same=rows.filter(t=>t&&t.id===id);
+      if(same.length>1||same.length===1&&String(same[0].caseId)!==expectedId)return 'mismatch';
+      return same.length===1?'duplicate':'absent';
+    }catch(_){return 'unknown';}
+  }
+  function followupState(m,id,expectedId) {
+    const association=checkedAssociation(m,expectedId);
+    if(association!=='matched')return association;
+    const saved=persistedState(id,expectedId);
+    if(saved!=='absent')return saved;
+    if((Array.isArray(root.tasksDB)?root.tasksDB:[]).some(t=>t&&t.id===id))return 'unknown';
+    return 'absent';
+  }
+  async function registerFollowup(m,expectedId,token,isCurrent=()=>true) {
+    const ready=()=>token && root.NezamDriveDocuments?.getAccessKey()===token &&
+      root.__nezamDriveReady!==false && isCurrent();
+    if(!ready())return 'mismatch';
+    let id;
+    try{id=await followupId(m);}catch(_){return 'failed';}
+    if(!ready())return 'mismatch';
+    const state=followupState(m,id,expectedId);
+    if(state!=='absent')return state;
+    const tasks=root.tasksDB;
+    if(!Array.isArray(tasks)||typeof root.saveAllDB!=='function'||!root.NezamOfficeCalendar?.keyAt)return 'failed';
+    const today=root.NezamOfficeCalendar.keyAt(Date.now());
+    if(!/^1[34]\d\d\/\d{2}\/\d{2}$/.test(today))return 'failed';
+    const titles={schedule:'پیگیری پیامک: هماهنگی زمان مراجعه',document:'پیگیری پیامک: بررسی مدرک مورد نیاز',
+      both:'پیگیری پیامک: بررسی مدرک و هماهنگی زمان مراجعه',review:'پیگیری پیامک: بررسی درخواست و تعیین گام بعد'};
+    const task={id,assignee:'دفتر ۶۳۶',caseId:expectedId,title:titles[intent(m.text)],
+      cat:'یادآوری به متقاضی',due:today,status:'در حال پیگیری'};
+    tasks.unshift(task);
+    let ok=false;
+    try{ok=root.saveAllDB()===true;}catch(_){}
+    let persisted=persistedState(id,expectedId);
+    // An absent durable row proves that only our own in-memory insertion can
+    // be removed, even after session loss. Never mutate persisted/unknown
+    // state on logout, and never refresh a now-inactive view.
+    if(persisted==='absent'){
+      const at=tasks.indexOf(task);if(at>=0)tasks.splice(at,1);
+      if(!ready())return 'unknown';
+      if(root.tasksDB===tasks&&typeof root.refreshAllViews==='function')root.refreshAllViews();
+      const current=checkedAssociation(m,expectedId);
+      return current==='mismatch'?'mismatch':current==='unknown'?'unknown':'failed';
+    }
+    if(!ready())return 'unknown';
+    const current=checkedAssociation(m,expectedId);
+    if(current==='matched'&&ok&&persisted==='duplicate')return 'saved';
+    // The core may apply the deletion manifest during save. Compensate only
+    // this newly created task, and never claim a commit or rollback if unverified.
+    if(current==='mismatch'&&persisted==='duplicate'&&root.tasksDB===tasks){
+      const at=tasks.indexOf(task);
+      if(at>=0){
+        tasks.splice(at,1);
+        let rollback=false;
+        try{rollback=root.saveAllDB()===true;}catch(_){}
+        persisted=persistedState(id,expectedId);
+        if(rollback&&persisted==='absent')return 'mismatch';
+        if(persisted!=='absent'&&!tasks.some(t=>t&&t.id===id))tasks.splice(at,0,task);
+      }
+    }
+    return 'unknown';
+  }
+  function followupBadge(state) {
+    if(state==='duplicate'||state==='saved')return 'پیگیری محلی ثبت شده';
+    if(state==='failed'||state==='absent')return 'ثبت پیگیری در کارتابل دفتر';
+    return 'پیگیری نیازمند بررسی';
+  }
+  root.NezamOfficeSmsInbox={mobile,intent,match,draft,candidateDays,followupId,followupState,followupBadge,registerFollowup};
   const doc=root.document;
   if(!doc)return;
   function init() {
@@ -69,7 +166,7 @@
     root.addEventListener('nezam-office-data-ready',()=>{panel.hidden=!docs.getAccessKey();});
     nav.addEventListener('click',()=>{panel.hidden=!docs.getAccessKey();});
     reset();
-    function row(m) {
+    function row(m,token,version) {
       const item=el('li','','list-group-item');
       const summary=el('strong','فرستنده: …'+fa(m.mobile.slice(-4))+' · '+new Intl.DateTimeFormat('fa-IR',{
         timeZone:'Asia/Tehran',dateStyle:'short',timeStyle:'short'
@@ -95,6 +192,35 @@
           if(current.state!=='matched'||current.id!==association.id){description.textContent='تطبیق تغییر کرده است؛ پیام‌ها را دوباره بخوانید.';return;}
           root.selectActiveCase(current.id);root.switchMainPane('pane-cases');
         }));
+      }
+      if(open) {
+        const stillCurrent=()=>generation===version && docs.getAccessKey()===token;
+        const follow=btn('ثبت پیگیری در کارتابل دفتر',async()=>{
+          follow.disabled=true;
+          const result=await registerFollowup(m,association.id,token,stillCurrent);
+          if(!stillCurrent())return;
+          description.textContent={
+            saved:'پیگیری در حافظه دفتر تأیید شد؛ وضعیت همگام‌سازی Drive هنوز تأیید نشده است.',
+            duplicate:'ثبت محلی پیگیری برای همین پرونده تأیید شد؛ وضعیت Drive مستقل است.',
+            mismatch:'پرونده یا نشست تغییر کرده است؛ پیش از هر اقدام، کارتابل را دستی بررسی کنید.',
+            failed:'ثبت پیگیری تأیید نشد؛ ذخیره اطلاعات دفتر را بررسی کنید.',
+            unknown:'نتیجه ثبت یا جبران روشن نیست؛ پیگیری نیازمند بررسی دستی است. ثبت دوباره انجام ندهید.'
+          }[result];
+          follow.textContent=followupBadge(result);
+          if(result==='failed')follow.disabled=false;
+        });
+        follow.disabled=true;
+        followupId(m).then(id=>{
+          if(!stillCurrent())return;
+          const state=followupState(m,id,association.id);
+          follow.textContent=followupBadge(state);
+          if(state==='duplicate'){description.textContent='ثبت محلی پیگیری برای همین پرونده تأیید شد؛ وضعیت Drive مستقل است.';return;}
+          if(state==='absent')follow.disabled=false;
+          else {
+            description.textContent='تطبیق یا ثبت محلی قابل تأیید نیست؛ پیش از اقدام کارتابل را بررسی کنید.';
+          }
+        }).catch(()=>{if(stillCurrent())description.textContent='شناسه امن پیام ایجاد نشد؛ پیگیری ثبت نمی‌شود.';});
+        buttons.append(follow);
       }
       buttons.append(btn('پیش‌نویس پاسخ',()=>{
         select.replaceChildren();select.hidden=true;
@@ -124,7 +250,7 @@
         if(version!==generation||docs.getAccessKey()!==token)return;
         const valid=rows.slice(0,25).filter(m=>m&&/^09\d{9}$/.test(m.mobile)&&typeof m.text==='string'&&
           Number.isSafeInteger(m.receivedAt)&&m.receivedAt>=946684800&&m.receivedAt<=4102444800);
-        valid.forEach(m=>list.append(row(m)));
+        valid.forEach(m=>list.append(row(m,token,version)));
         status.textContent=valid.length?fa(valid.length)+' پیام دریافتی از خط دفتر':'در آخرین دستهٔ پیام‌های پنل، پیامی برای این خط پیدا نشد.';
       } catch (_) {
         if(version===generation&&docs.getAccessKey()===token)
