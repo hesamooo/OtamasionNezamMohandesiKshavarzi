@@ -529,6 +529,7 @@
       '<div class="nrc-block nrc-case-document-copy"><h4 class="nrc-block-title">مدارکی که متقاضی باید آماده کند</h4>' +
       '<div class="nrc-status">مدارک بر اساس نوع فعالیت، شخصیت متقاضی و چک‌لیست اختصاصی سامانه فهرست می‌شوند. عنوان و مرحله هر مدرک در فرم چاپی درج خواهد شد.</div>' +
       '<div id="nrc-document-list"></div></div>' +
+      '<div class="nrc-block nrc-note no-print" id="nrc-pilot-advisory" role="note" aria-live="polite" hidden></div>' +
       '<div class="nrc-block"><h4 class="nrc-block-title">مراحل و راهنمای قانونی</h4>' +
       '<div class="nrc-status">مراحل فرم از چک‌لیست دفتر تنظیم می‌شود. نتایج جست‌وجوی مخزن را پیش از استناد با اصل دستورالعمل تطبیق دهید.</div>' +
       '<label class="nrc-control" style="margin-top:10px">توضیح یا وضعیت خاص پرونده<textarea id="nrc-case-question" placeholder="مثلاً متقاضی زمین دارد، آب از چاه تأمین می‌شود، ظرفیت درخواستی ۲۰۰ رأس است..."></textarea></label>' +
@@ -1061,7 +1062,54 @@
     }));
   }
 
+  // Read-only research guidance. Deliberately OUTSIDE the actual document
+  // checklist, form generation, approval checks and database. No form fields.
+  function renderPilotAdvisory(c) {
+    var panel = byId('nrc-pilot-advisory');
+    if (!panel) return;
+    panel.hidden = true;
+    panel.innerHTML = '';
+    if (!c) return;
+    var profile = c.regulatoryProfile && c.regulatoryProfile.permitGuide || {};
+    var group = getGroup(c), activity = getActivity(c).key;
+    if (group !== c.mainGroup || activity !== c.actType) return;
+    var stage = String((byId('nrc-permit-stage') || {}).value || profile.permitStage || '');
+    var action = String((byId('nrc-request-type') || {}).value || profile.requestType || '');
+    var title = '', rows = [];
+    if (group === 'GREENHOUSE_MUSHROOM' && /^greenhouse_/.test(activity) &&
+        action === 'renewal' && ['establishment','operation'].indexOf(stage) >= 0) {
+      title = 'بررسی داخلی تمدید ' + (stage === 'operation' ? 'بهره‌برداری' : 'تأسیس') + ' گلخانه';
+      rows = [
+        'نسخه پروانه فعلی و تاریخ اعتبار؛ نقشه قبلی و تغییرات را جداگانه تطبیق دهید.',
+        'مدرک تأمین آب: مستقل از پاسخ استعلام حریم آب؛ هرکدام فقط حسب شمول مستند.',
+        'قرارداد یا معرفی مسئول فنی: مستقل از شواهد حضور واقعی؛ قرارداد اثبات حضور نیست.',
+        'نسخه کاربرگ متناسب با همین مرحله و مرجع صادرکننده را بررسی کنید.'
+      ];
+    } else if (group === 'LIVESTOCK_POULTRY_FISHERIES' &&
+        ['sheep_high','lamb','goat','cow','calf','camel'].indexOf(activity) >= 0 &&
+        /کارت شناسایی دامداری|دامداری روستایی|دامداری غیر ?صنعتی|(?:نه|عدم) (?:دامداری )?روستایی|روستایی.*صنعتی/.test(String(c.project || '').replace(/[‌\s]+/g,' ').replace(/ي/g,'ی').replace(/ك/g,'ک'))) {
+      title = 'بررسی عنوان کارت شناسایی دامداری روستایی و غیرصنعتی';
+      rows = [
+        'عنوان و شمول مسیر روستایی یا صنعتی احراز نشده است؛ از نام پروژه، محل یا ظرفیت نتیجه رسمی نگیرید.',
+        'تعداد کل دام، تعداد دام مولد و مساحت عرصه / جایگاه: سه مستند مستقل؛ مقدار قبلی را به دیگری نسبت ندهید.',
+        'کاربرگ معتبر جاری و مرجع صادرکننده باید با موضوع واقعی درخواست تطبیق داده شوند.'
+      ];
+    } else if (group === 'CLINIC_PHARMACY' && ['pharmacy','clinic_plant'].indexOf(activity) >= 0 && action === 'renewal') {
+      title = 'بررسی داخلی تمدید ' + (activity === 'pharmacy' ? 'داروخانه' : 'کلینیک') + ' گیاه‌پزشکی';
+      rows = [
+        'عنوان پروانه فعلی، مالکیت یا اجاره محل و نشانی / دارنده را مستقل تطبیق دهید.',
+        'صلاحیت و معرفی مسئول فنی، شواهد حضور واقعی و تاریخ اعتبار پروانه یا معرفی: سه مستند مستقل.',
+        'شمول هر مورد و نسخه معتبر کاربرگ را از مرجع صادرکننده بررسی کنید؛ قرارداد به تنهایی حضور نیست.'
+      ];
+    }
+    if (!rows.length) return;
+    panel.innerHTML = '<strong>' + esc(title) + '</strong><p>راهنمای پژوهشی دفتر؛ کاربرگ رسمی جاری تأیید نشده است. این راهنما فاقد اثر در چک‌لیست، اعلام نقص، صدور، تأیید، بایگانی و مسیر رسمی است؛ الزام تازه‌ای ایجاد نمی‌کند.</p><ul>' +
+      rows.map(function(row) { return '<li>' + esc(row) + '</li>'; }).join('') + '</ul>';
+    panel.hidden = false;
+  }
+
   function renderDocuments(c) {
+    renderPilotAdvisory(c);
     var root = byId('nrc-document-list');
     if (!root) return;
     var docs = docListForCase(c);
@@ -1889,7 +1937,7 @@
 
   function render(c) {
     c = c || getCase();
-    if (!c) return;
+    if (!c) { renderPilotAdvisory(null); return; }
     var host = byId('case-regulatory-workspace') || byId('sub-guide') || byId('sub-info');
     if (!host) return;
     var panel = byId(PANEL_ID);
